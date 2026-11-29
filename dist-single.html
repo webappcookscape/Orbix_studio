@@ -5435,15 +5435,17 @@ body.role-employee #adminCreateEmpBox,
           Sign In to Workspace
         </button>
 
-        <div style="display:flex;align-items:center;justify-content:center;margin:14px 0 8px;gap:10px;">
-          <span style="height:1px;background:#334155;flex:1;"></span>
-          <span style="font-size:11px;color:#64748B;text-transform:uppercase;letter-spacing:0.5px;">Or</span>
-          <span style="height:1px;background:#334155;flex:1;"></span>
-        </div>
+        <div id="authOfflineWrap" style="display:none;">
+          <div style="display:flex;align-items:center;justify-content:center;margin:14px 0 8px;gap:10px;">
+            <span style="height:1px;background:#334155;flex:1;"></span>
+            <span style="font-size:11px;color:#64748B;text-transform:uppercase;letter-spacing:0.5px;">Or</span>
+            <span style="height:1px;background:#334155;flex:1;"></span>
+          </div>
 
-        <button type="button" class="btn secondary big" id="authOfflineBtn" style="width:100%;margin-top:2px;display:flex;align-items:center;justify-content:center;gap:8px;background:#1E293B;border:1px solid #334155;color:#E2E8F0;font-weight:600;padding:11px;border-radius:8px;cursor:pointer;">
-          <span>💻</span> Continue in Offline / Local Mode
-        </button>
+          <button type="button" class="btn secondary big" id="authOfflineBtn" style="width:100%;margin-top:2px;display:flex;align-items:center;justify-content:center;gap:8px;background:#1E293B;border:1px solid #334155;color:#E2E8F0;font-weight:600;padding:11px;border-radius:8px;cursor:pointer;">
+            <span>💻</span> Continue in Offline / Local Mode
+          </button>
+        </div>
       </form>
     </div>
   </div>
@@ -8322,9 +8324,11 @@ body.role-employee #adminCreateEmpBox,
 
       this.hookSetView();
 
-      // Direct router click listeners for all navbar tabs
+      // Direct router click listeners for all navbar tabs (guarded against duplicate binding)
       var navTabs = document.querySelectorAll('.topbar .views .vtab');
       navTabs.forEach(function (btn) {
+        if (btn._orbixNavBound) return;
+        btn._orbixNavBound = true;
         btn.addEventListener('click', function (e) {
           e.preventDefault();
           var v = btn.getAttribute('data-view');
@@ -8465,6 +8469,17 @@ body.role-employee #adminCreateEmpBox,
           showToast('Access restricted: Activity Logs are available only for admin@cookscape.com');
         }
         v = 'home';
+      }
+
+      // Skip redundant re-entry if user clicks the already-active view tab
+      if (!replace && v !== 'users' && v !== 'login') {
+        var curViewEl = document.getElementById('view-' + v);
+        var authEl = document.getElementById('authScreen');
+        var authVisible = !!(authEl && authEl.style.display && authEl.style.display !== 'none');
+        if (curViewEl && curViewEl.classList.contains('is-on') && !authVisible) {
+          try { this.updateUrl(v, false); } catch (_) { }
+          return;
+        }
       }
 
       // If user jumps directly from Home to a workspace tab before clicking a project card,
@@ -8800,9 +8815,6 @@ body.role-employee #adminCreateEmpBox,
       if (!options.headers) {
         options.headers = {};
       }
-      if (self.currentUser && self.currentUser.id && !options.headers['x-user-id']) {
-        options.headers['x-user-id'] = self.currentUser.id;
-      }
       var base = self.getApiBase();
       var fullUrl = (url.indexOf('http://') === 0 || url.indexOf('https://') === 0)
         ? url
@@ -8830,6 +8842,10 @@ body.role-employee #adminCreateEmpBox,
 
     SESSION_TTL_MS: 3 * 24 * 60 * 60 * 1000, // 3 days session duration
 
+    isOfflineLocalAllowed: function () {
+      return !!(window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:'));
+    },
+
     isLocalSessionValid: function () {
       try {
         var saved = localStorage.getItem('orbix_current_user');
@@ -8838,8 +8854,13 @@ body.role-employee #adminCreateEmpBox,
         var parsed = JSON.parse(saved);
         var exp = Number(expRaw);
         if (!parsed || !parsed.id || !exp || isNaN(exp)) return false;
+        if (parsed.id === 'usr_local' && !this.isOfflineLocalAllowed()) {
+          localStorage.removeItem('orbix_current_user');
+          localStorage.removeItem('orbix_session_expires_at');
+          return false;
+        }
         if (Date.now() > exp) {
-          if (parsed.id === 'usr_local') {
+          if (parsed.id === 'usr_local' && this.isOfflineLocalAllowed()) {
             // Indefinite renewal for local offline desktop sessions
             localStorage.setItem('orbix_session_expires_at', String(Date.now() + (365 * 24 * 60 * 60 * 1000)));
             return true;
@@ -8903,11 +8924,7 @@ body.role-employee #adminCreateEmpBox,
                   self.saveActiveProject();
                 }
               } else {
-                if (self.currentUser && self.currentUser.id === 'usr_local') {
-                  self._cloudSyncPaused = true;
-                  return;
-                }
-                if (window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
+                if (self.isOfflineLocalAllowed()) {
                   self._cloudSyncPaused = true;
                   return;
                 }
@@ -8919,11 +8936,7 @@ body.role-employee #adminCreateEmpBox,
               }
             });
           } else if (r.status === 401) {
-            if (self.currentUser && self.currentUser.id === 'usr_local') {
-              self._cloudSyncPaused = true;
-              return;
-            }
-            if (window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
+            if (self.isOfflineLocalAllowed()) {
               console.warn('[OrbixProjects] Cloud session unauthenticated; continuing in local desktop mode.');
               self._cloudSyncPaused = true;
               return;
@@ -8934,11 +8947,8 @@ body.role-employee #adminCreateEmpBox,
             self.clearAuthStorage();
             self.showLogin();
           } else if (r.status >= 500) {
-            console.warn('[OrbixProjects] Server temporarily unreachable (HTTP ' + r.status + '), preserving local session.');
-            if (self.isLocalSessionValid()) {
-              self.showApp();
-              self.updateUserUI();
-            } else if (window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
+            console.warn('[OrbixProjects] Server temporarily unreachable (HTTP ' + r.status + ').');
+            if (self.isOfflineLocalAllowed()) {
               self.showApp();
             } else {
               self.currentUser = null;
@@ -8949,11 +8959,9 @@ body.role-employee #adminCreateEmpBox,
         })
         .catch(function (err) {
           console.warn('[OrbixProjects] Session verification offline:', err.message);
-          if (self.isLocalSessionValid()) {
+          if (self.isOfflineLocalAllowed()) {
             self.showApp();
             self.updateUserUI();
-          } else if (window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
-            self.showApp();
           } else {
             self.currentUser = null;
             self.clearAuthStorage();
@@ -9096,56 +9104,18 @@ body.role-employee #adminCreateEmpBox,
     },
 
     loadCachedUser: function () {
+      // On web (http/https), NEVER unlock the app UI from client-side localStorage before server /api/me confirms the signed session!
+      if (!this.isOfflineLocalAllowed()) {
+        this.currentUser = null;
+        this.showLogin();
+        return;
+      }
       try {
-        if (!this.isLocalSessionValid()) {
-          if (window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
-            var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
-            this.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
-            this.showApp();
-            this.updateUserUI();
-            return;
-          }
-          this.currentUser = null;
-          this.clearAuthStorage();
-          this.showLogin();
-          return;
-        }
-        var saved = localStorage.getItem('orbix_current_user');
-        if (saved) {
-          this.currentUser = JSON.parse(saved);
-          // If cached user is an obsolete demo account, force fresh sign-in
-          if (this.currentUser.id === 'usr_alex' || (this.currentUser.email && this.currentUser.email.indexOf('@orbixstudio.io') !== -1)) {
-            this.currentUser = null;
-            this.clearAuthStorage();
-            this.showLogin();
-            return;
-          }
-          if (this.currentUser.id === 'usr_admin' || this.currentUser.id === 'usr_local') {
-            this.currentUser.role = 'admin';
-          } else if (!this.currentUser.role || (this.currentUser.role !== 'admin' && this.currentUser.role !== 'employee')) {
-            this.currentUser.role = 'employee';
-          }
-          this.showApp();
-          this.updateUserUI();
-        } else {
-          if (window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
-            var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
-            this.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
-            this.showApp();
-            this.updateUserUI();
-            return;
-          }
-          this.currentUser = null;
-          this.showLogin();
-        }
+        var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
+        this.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
+        this.showApp();
+        this.updateUserUI();
       } catch (e) {
-        if (window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
-          var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
-          this.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
-          this.showApp();
-          this.updateUserUI();
-          return;
-        }
         this.currentUser = null;
         this.clearAuthStorage();
         this.showLogin();
@@ -12127,8 +12097,7 @@ body.role-employee #adminCreateEmpBox,
           OrbixProjects.apiFetch('/api/projects', {
             method: 'POST',
             headers: {
-              'Content-Type': 'application/json',
-              'x-user-id': self.currentUser ? self.currentUser.id : 'usr_admin'
+              'Content-Type': 'application/json'
             },
             body: JSON.stringify(payload)
           })
@@ -12545,21 +12514,7 @@ body.role-employee #adminCreateEmpBox,
               } else {
                 if (errAlert) {
                   var errMsg = data.error || 'Invalid credentials. Please try again.';
-                  if (res.status === 429) {
-                    errMsg = '⏳ ' + errMsg + '<br><button type="button" id="authErrorOfflineBtn" style="margin-top:8px;background:#2563EB;color:#fff;border:none;padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:12px;">💻 Continue in Offline Mode</button>';
-                    errAlert.innerHTML = errMsg;
-                    var errOfflineBtn = document.getElementById('authErrorOfflineBtn');
-                    if (errOfflineBtn) {
-                      errOfflineBtn.onclick = function () {
-                        var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
-                        self.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
-                        self.showApp();
-                        if (root.OrbixRouter) root.OrbixRouter.navigateTo('home', true);
-                      };
-                    }
-                  } else {
-                    errAlert.textContent = errMsg;
-                  }
+                  errAlert.textContent = (res.status === 429 ? '⏳ ' : '') + errMsg;
                   errAlert.style.display = 'block';
                 }
               }
@@ -12573,26 +12528,27 @@ body.role-employee #adminCreateEmpBox,
                 var isTimeout = err && err.name === 'AbortError';
                 var errMsg = isTimeout
                   ? 'Authentication timed out (server took too long to respond). Please try again.'
-                  : (err && err.httpStatus ? ('Authentication server error (HTTP ' + err.httpStatus + '). Please try again.') : 'Unable to reach authentication server.');
-                errAlert.innerHTML = errMsg + '<br><button type="button" id="authErrorOfflineBtn" style="margin-top:8px;background:#2563EB;color:#fff;border:none;padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:12px;">💻 Continue in Offline Mode</button>';
+                  : (err && err.httpStatus ? ('Authentication server error (HTTP ' + err.httpStatus + '). Please try again.') : 'Unable to reach authentication server. Please try again.');
+                errAlert.textContent = errMsg;
                 errAlert.style.display = 'block';
-                var errOfflineBtn = document.getElementById('authErrorOfflineBtn');
-                if (errOfflineBtn) {
-                  errOfflineBtn.onclick = function () {
-                    var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
-                    self.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
-                    self.showApp();
-                    if (root.OrbixRouter) root.OrbixRouter.navigateTo('home', true);
-                  };
-                }
               }
             });
         });
       }
 
+      // Offline / Local Mode is strictly restricted to Electron Desktop or file:// — NEVER enabled on web deployments
+      var offlineWrap = document.getElementById('authOfflineWrap');
+      if (offlineWrap) {
+        offlineWrap.style.display = self.isOfflineLocalAllowed() ? 'block' : 'none';
+      }
+
       var closeAuthBtn = document.getElementById('closeAuthScreenBtn');
       if (closeAuthBtn) {
+        if (!self.isOfflineLocalAllowed()) {
+          closeAuthBtn.style.display = 'none';
+        }
         closeAuthBtn.addEventListener('click', function () {
+          if (!self.isOfflineLocalAllowed()) return;
           if (!self.currentUser || !self.isLocalSessionValid()) {
             var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
             self.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
@@ -12607,6 +12563,7 @@ body.role-employee #adminCreateEmpBox,
       var offlineBtn = document.getElementById('authOfflineBtn');
       if (offlineBtn) {
         offlineBtn.addEventListener('click', function () {
+          if (!self.isOfflineLocalAllowed()) return;
           var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
           self.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
           self.showApp();
@@ -14166,7 +14123,7 @@ body.role-employee #adminCreateEmpBox,
       "H": 650,
       "D": 500
     },
-    "elevation": 850,
+    "elevation": 0,
     "bounds": {
       "min": [
         -0.0,
@@ -14727,7 +14684,7 @@ body.role-employee #adminCreateEmpBox,
       "H": 800,
       "D": 400
     },
-    "elevation": 850,
+    "elevation": 0,
     "bounds": {
       "min": [
         -64320.3,
@@ -14760,7 +14717,7 @@ body.role-employee #adminCreateEmpBox,
       "H": 750,
       "D": 350
     },
-    "elevation": 850,
+    "elevation": 0,
     "bounds": {
       "min": [
         2421.3,
@@ -14822,9 +14779,9 @@ body.role-employee #adminCreateEmpBox,
     "modelUrl": "assets/decors/bed_windsor_1.glb",
     "thumbnailUrl": "assets/decors/bed_windsor_1_thumb.png",
     "dimensions": {
-      "W": 2050,
-      "H": 1150,
-      "D": 2150
+      "W": 2950,
+      "H": 1120,
+      "D": 2050
     },
     "elevation": 0,
     "bounds": {
@@ -15387,7 +15344,7 @@ body.role-employee #adminCreateEmpBox,
       "H": 1315.6,
       "D": 955.7
     },
-    "elevation": 850,
+    "elevation": 0,
     "bounds": {
       "min": [
         -1039.3,
@@ -28983,8 +28940,12 @@ body.role-employee #adminCreateEmpBox,
     var dpr = Math.min(1.5, window.devicePixelRatio || 1);
     var w = this.container.clientWidth || 800;
     var h = this.container.clientHeight || 600;
-    this.canvas.width = Math.round(w * dpr);
-    this.canvas.height = Math.round(h * dpr);
+    var targetW = Math.round(w * dpr);
+    var targetH = Math.round(h * dpr);
+    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+      this.canvas.width = targetW;
+      this.canvas.height = targetH;
+    }
     if (this.ctx.setTransform) {
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     } else {
@@ -34406,18 +34367,17 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
       clearcoatRoughness: 0.1
     });
 
-    // Physical Glass: True physical transmission, optical IOR, clearcoat and subtle tint
+    // Single-pass architectural glass (avoids Three.js extra full-scene transmission render pass per frame)
     this.materials.glass = new THREE.MeshPhysicalMaterial({
       color: 0xD8ECF8,
       transparent: true,
       opacity: 0.28,
-      roughness: 0.02,
-      metalness: 0.02,
-      transmission: 0.94,
-      ior: 1.52,
+      roughness: 0.05,
+      metalness: 0.08,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.02,
+      clearcoatRoughness: 0.04,
       reflectivity: 0.85,
+      depthWrite: false,
       side: THREE.DoubleSide
     });
   };
@@ -36222,24 +36182,27 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
       else if (gTint.indexOf('grey') !== -1 || gTint.indexOf('smoke') !== -1) glassTintHex = 0x64748B;
       else if (gTint.indexOf('frost') !== -1) glassTintHex = 0xE2E8F0;
 
+      // Single-pass transparent glass avoids Three.js multi-pass transmission overhead during live 2D<->3D & orbiting
       var glassMat = (typeof THREE.MeshPhysicalMaterial === 'function') ?
         new THREE.MeshPhysicalMaterial({
           color: glassTintHex,
           transparent: true,
-          opacity: (gTint.indexOf('frost') !== -1) ? 0.65 : 0.22,
-          roughness: (gTint.indexOf('frost') !== -1) ? 0.35 : 0.02,
-          metalness: 0.05,
-          transmission: (gTint.indexOf('frost') !== -1) ? 0.72 : 0.94,
-          ior: 1.52,
+          opacity: (gTint.indexOf('frost') !== -1) ? 0.65 : 0.26,
+          roughness: (gTint.indexOf('frost') !== -1) ? 0.35 : 0.05,
+          metalness: 0.08,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05,
           reflectivity: 0.85,
-          envMapIntensity: 1.4
+          envMapIntensity: 1.35,
+          depthWrite: false
         }) :
         new THREE.MeshStandardMaterial({
           color: glassTintHex,
           transparent: true,
-          opacity: 0.38,
+          opacity: 0.36,
           roughness: 0.08,
-          metalness: 0.1
+          metalness: 0.1,
+          depthWrite: false
         });
 
       var glassPane = new THREE.Mesh(new THREE.BoxGeometry(shW - 2 * frameW + 12, shH - 2 * frameW + 12, 4), glassMat);
@@ -36365,19 +36328,56 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
       // Deep clone the cached scene
       var model = sourceScene.clone(true);
       model.name = '__decor_model__';
+
+      // Strip stray SketchUp scale-figure people (Derrick, Steve, etc.) and floating Image# reference billboards
+      var strayRegex = /(__|^)(derrick|steve|chris|sophie|sang|lisanne|stacy|helen|marc|laura|heather|ty|nirvana|josh|susan|bryce|marcus|lauren|niraj|tiffany|image#\d+)(__|_|\b)/i;
+      var strayNodes = [];
+      var realMeshCount = 0;
+      model.traverse(function (child) {
+        if (child.isMesh) {
+          if (child.name && strayRegex.test(child.name)) {
+            strayNodes.push(child);
+          } else {
+            realMeshCount++;
+          }
+        }
+      });
+      if (realMeshCount > 0 && strayNodes.length > 0) {
+        strayNodes.forEach(function (n) {
+          if (n.parent) n.parent.remove(n);
+        });
+      }
+
       model.updateMatrixWorld(true);
 
-      // Compute bounding box
+      // Compute clean bounding box
       var bbox = new THREE.Box3().setFromObject(model);
       var size = new THREE.Vector3();
       bbox.getSize(size);
+
+      // Auto-align 90deg Y-rotation if elongated GLB footprint is swapped relative to target dims (W vs D)
+      if (dims && dims.W > 10 && dims.D > 10 && size.x > 0.001 && size.z > 0.001) {
+        var rawAspect = Math.max(size.x, size.z) / Math.min(size.x, size.z);
+        var tgtAspect = Math.max(dims.W, dims.D) / Math.min(dims.W, dims.D);
+        if (rawAspect > 1.25 && tgtAspect > 1.25) {
+          var err0 = Math.max((dims.W / size.x) / (dims.D / size.z), (dims.D / size.z) / (dims.W / size.x));
+          var err90 = Math.max((dims.W / size.z) / (dims.D / size.x), (dims.D / size.x) / (dims.W / size.z));
+          if (err90 * 1.45 < err0) {
+            model.rotation.y = Math.PI / 2;
+            model.updateMatrixWorld(true);
+            bbox = new THREE.Box3().setFromObject(model);
+            bbox.getSize(size);
+          }
+        }
+      }
+
       var center = new THREE.Vector3();
       bbox.getCenter(center);
 
       var wrapper = new THREE.Group();
       wrapper.name = '__decor_wrapper__';
 
-      // Center horizontally, ground bottom to 0
+      // Center horizontally, ground bottom cleanly to 0
       model.position.set(-center.x, -bbox.min.y, -center.z);
 
       // Enable realistic shadows and materials (FrontSide enables GPU backface culling for 60fps)
@@ -36403,17 +36403,30 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
         }
       });
 
-      // Scale proportionally: maintain true aspect ratio without squishing
+      // Smart proportional scaling so models match real-world dimensions without shrinking tiny
       if (dims && dims.W && dims.H && dims.D && size.x > 0.001 && size.y > 0.001 && size.z > 0.001) {
         var sx = dims.W / size.x;
         var sy = dims.H / size.y;
         var sz = dims.D / size.z;
         var maxRatio = Math.max(sx / sy, sy / sx, sx / sz, sz / sx, sy / sz, sz / sy);
-        if (maxRatio > 1.35) {
-          var sUniform = Math.min(sx, sy, sz);
-          wrapper.scale.set(sUniform, sUniform, sUniform);
-        } else if (Math.abs(sx - 1) > 0.05 || Math.abs(sy - 1) > 0.05 || Math.abs(sz - 1) > 0.05) {
-          wrapper.scale.set(sx, sy, sz);
+        if (maxRatio <= 1.55) {
+          // Gentle fit directly to target W x H x D box
+          if (Math.abs(sx - 1) > 0.03 || Math.abs(sy - 1) > 0.03 || Math.abs(sz - 1) > 0.03) {
+            wrapper.scale.set(sx, sy, sz);
+          }
+        } else if (dims.D <= 120) {
+          // Thin wall-mounted items (TV, mirror, wall art): fit W and H cleanly without depth distorting scale
+          var sWall = Math.min(sx, sy);
+          wrapper.scale.set(sWall, sWall, Math.min(sz, sWall * 1.5));
+        } else if (dims.H <= 120) {
+          // Flat items (gas hob, cutlery tray, rug): fit horizontal W x D footprint cleanly
+          var sFlat = Math.min(sx, sz);
+          wrapper.scale.set(sFlat, Math.min(sy, sFlat * 1.5), sFlat);
+        } else {
+          // General furniture/decor: fit horizontal footprint W x D, cap height smoothly so nothing shrinks tiny
+          var sFoot = Math.min(sx, sz);
+          var sFinal = (size.y * sFoot > dims.H * 1.35) ? (dims.H * 1.2 / size.y) : sFoot;
+          wrapper.scale.set(sFinal, sFinal, sFinal);
         }
       }
 
@@ -36677,35 +36690,70 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
                                             (name.indexOf('tv') !== -1) ? 'tv' : 'general'
     );
 
+    var isWallMountedDecor = (decorType === 'chimney' || decorType === 'hood' || decorType === 'tv' ||
+      decorType === 'mirror' || decorType === 'wall_art' || decorType === 'ro_purifier' ||
+      name.indexOf('wall art') !== -1 || name.indexOf('wall feature') !== -1 || name.indexOf('wall relief') !== -1);
+
+    var isFloorStandingDecor = !isWallMountedDecor && (
+      decorType === 'bed' || decorType === 'mariam_bed' || decorType === 'kid_bed' ||
+      decorType === 'sofa' || decorType === 'sofa_collection' || decorType === 'dining_table' ||
+      decorType === 'fridge' || decorType === 'washing_machine' || decorType === 'dishwasher' ||
+      decorType === 'chair' || decorType === 'stool' || decorType === 'floor_lamp' ||
+      decorType === 'partition' || decorType === 'ice_box' ||
+      (dims && (parseFloat(dims.H) >= 650 || parseFloat(dims.W) >= 950 || parseFloat(dims.D) >= 700))
+    );
+
     var defDecorElev = (decorType === 'chimney' || decorType === 'hood') ? 1500 :
       (decorType === 'ro_purifier') ? 1200 :
         (decorType === 'microwave') ? 1200 :
           (decorType === 'mirror') ? 800 :
-            (decorType === 'sink' || decorType === 'gas_hob') ? 850 : 0;
-    var elev = (furn.elevation !== undefined && furn.elevation !== null && furn.elevation !== '' && parseFloat(furn.elevation) > 0) ?
-      parseFloat(furn.elevation) :
-      ((furn.pos && furn.pos.z !== undefined && furn.pos.z !== null && parseFloat(furn.pos.z) > 0) ?
-        parseFloat(furn.pos.z) :
-        ((furn.elevation !== undefined && furn.elevation !== null && furn.elevation !== '') ? parseFloat(furn.elevation) : defDecorElev));
+            (decorType === 'sink' || decorType === 'gas_hob') ? 820 : 0;
 
-    // If still at floor level (0mm) but sitting on a modular unit (counter, table, desk, shelf), snap to unit top elevation
-    var isFloorStandingDecor = (decorType === 'bed' || decorType === 'mariam_bed' || decorType === 'kid_bed' ||
-      decorType === 'sofa' || decorType === 'sofa_collection' || decorType === 'dining_table' ||
-      decorType === 'fridge' || decorType === 'washing_machine' || decorType === 'dishwasher');
-    if (elev === 0 && !isFloorStandingDecor && this.currentPlan && Array.isArray(this.currentPlan.furniture)) {
+    var hasExplicitElev = (furn.elevation !== undefined && furn.elevation !== null && furn.elevation !== '');
+    var rawElev = hasExplicitElev ? parseFloat(furn.elevation) :
+      ((furn.pos && furn.pos.z !== undefined && furn.pos.z !== null && furn.pos.z !== '') ? parseFloat(furn.pos.z) : defDecorElev);
+    if (isNaN(rawElev)) rawElev = defDecorElev;
+
+    // Ground floor-standing decors that were accidentally elevated by older catalog defaults or auto-snap bugs
+    var elev = rawElev;
+    if (isFloorStandingDecor && !furn._userElevated && (elev === 850 || elev === 820 || elev === 720 || elev >= 700)) {
+      var slugL = String(furn.slug || '').toLowerCase();
+      var isLegacyBadElev = (slugL === 'decor_2' || slugL === 'x1' || slugL === 'x1_1' || slugL === 'group_338' ||
+        decorType === 'bed' || decorType === 'sofa' || decorType === 'chair' || decorType === 'stool' ||
+        decorType === 'dining_table' || decorType === 'fridge' || decorType === 'washing_machine' ||
+        decorType === 'dishwasher' || decorType === 'floor_lamp' || decorType === 'partition' ||
+        (decorType === 'plant' && dims && parseFloat(dims.H) >= 650));
+      if (isLegacyBadElev) elev = 0;
+    }
+
+    // Countertop snap: ONLY small tabletop/kitchen items snap to underlying FLOOR-LEVEL base/counter units (never wall/tall units!)
+    var canSnapCountertop = !isFloorStandingDecor && !isWallMountedDecor &&
+      (elev === 0 || decorType === 'sink' || decorType === 'gas_hob' || decorType === 'kitchen_decor');
+    if (canSnapCountertop && this.currentPlan && Array.isArray(this.currentPlan.furniture)) {
       var Core = (typeof window !== 'undefined' && window.OrbixCore) ? window.OrbixCore : null;
       var fX = (furn.pos && furn.pos.x) || 0;
       var fY = (furn.pos && furn.pos.y) || 0;
+      var matchedCounterTop = 0;
       for (var fIdx = 0; fIdx < this.currentPlan.furniture.length; fIdx++) {
         var oUnit = this.currentPlan.furniture[fIdx];
-        if (oUnit.id === furn.id || oUnit.isDecor || oUnit.category === 'decor' || oUnit.category === 'appliance_decor') continue;
+        if (!oUnit || oUnit.id === furn.id || oUnit.isDecor || oUnit.category === 'decor' || oUnit.category === 'appliance_decor') continue;
+        var oElev = (oUnit.elevation !== undefined && oUnit.elevation !== null && oUnit.elevation !== '') ? parseFloat(oUnit.elevation) : 0;
+        var oH = (oUnit.dimensions && oUnit.dimensions.H) ? parseFloat(oUnit.dimensions.H) : 720;
+        // Strictly ignore overhead wall/loft cabinets (oElev >= 300) and tall wardrobes/units (oH > 1150)
+        if (oElev >= 300 || oH < 300 || oH > 1150) continue;
         if (Core && Core.Vec2 && Core.getFurniturePolygon) {
           if (Core.Vec2.pointInPolygon({ x: fX, y: fY }, Core.getFurniturePolygon(oUnit))) {
-            var unitTop = (oUnit.elevation !== undefined && oUnit.elevation !== null ? parseFloat(oUnit.elevation) : 0) +
-              (oUnit.dimensions && oUnit.dimensions.H ? parseFloat(oUnit.dimensions.H) : 850);
-            if (unitTop > elev) elev = unitTop;
+            // Standard FM kitchen base carcass (700-740mm) has 100mm plinth + 20mm granite counter = 820mm finished top
+            var oCat = String(oUnit.category || '').toLowerCase();
+            var oName = String(oUnit.name || '').toLowerCase();
+            var isKitchenFmBase = (oCat.indexOf('kitchen') !== -1 || /(^|\b|_|-)(fm|fcm|fbcm)($|\b|_|-|\d+)/i.test(oName));
+            var unitTop = (isKitchenFmBase && oElev === 0 && oH >= 680 && oH <= 760) ? 820 : (oElev + oH);
+            if (unitTop > matchedCounterTop) matchedCounterTop = unitTop;
           }
         }
+      }
+      if (matchedCounterTop > 0) {
+        elev = matchedCounterTop;
       }
     }
 
@@ -38346,20 +38394,22 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
       roughness: 0.2
     });
 
-    // Balustrade tempered glass material
+    // Balustrade tempered glass material (single-pass transparent glass for smooth live WebGL FPS)
     var glassMat = (typeof THREE.MeshPhysicalMaterial === 'function') ?
       new THREE.MeshPhysicalMaterial({
         color: 0xE0F2FE,
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.36,
         roughness: 0.05,
-        transmission: 0.85,
-        ior: 1.5
+        metalness: 0.08,
+        clearcoat: 1.0,
+        depthWrite: false
       }) :
       new THREE.MeshStandardMaterial({
         color: 0xBAE6FD,
         transparent: true,
-        opacity: 0.4
+        opacity: 0.4,
+        depthWrite: false
       });
 
     // Flight 1 Steps (Ascending from Y=0 to landing at Y=f1*riserH)
@@ -43431,7 +43481,10 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
           if (wInp) wInp.addEventListener('change', updateDims);
           if (hInp) hInp.addEventListener('change', updateDims);
           if (dInp) dInp.addEventListener('change', updateDims);
-          if (elevInp) elevInp.addEventListener('change', updateDims);
+          if (elevInp) elevInp.addEventListener('change', function () {
+            fn._userElevated = true;
+            updateDims();
+          });
 
           var rotBtn = document.getElementById('inspDecorRotateBtn');
           if (rotBtn) {
@@ -46088,42 +46141,69 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
       }
 
       var Core = window.OrbixCore || root.OrbixCore;
-      var initElev = (preset.elevation !== undefined && preset.elevation !== null) ? parseFloat(preset.elevation) :
-                     ((preset.elev !== undefined && preset.elev !== null) ? parseFloat(preset.elev) : 0);
-
-      // If a modular unit is selected or hovered, position decor directly on top of that unit
-      var selItem = this.editor && this.editor.selected && this.editor.selected.find(function (s) { return s.type === 'furniture'; });
-      var selUnit = selItem ? (plan.furniture || []).find(function (u) { return u.id === selItem.id; }) : null;
-      if (selUnit && !selUnit.isDecor && selUnit.category !== 'decor') {
-        if (selUnit.pos) {
-          cX = selUnit.pos.x;
-          cY = selUnit.pos.y;
-        }
-        var topZ = (selUnit.elevation !== undefined && selUnit.elevation !== null ? parseFloat(selUnit.elevation) : 0) +
-                   (selUnit.dimensions && selUnit.dimensions.H ? parseFloat(selUnit.dimensions.H) : 850);
-        if (topZ > 0) {
-          initElev = topZ;
-        }
-      } else {
-        // Auto-detect if center falls inside any underlying unit
-        var allUnits = plan.furniture || [];
-        var maxTopZ = 0;
-        for (var ui = 0; ui < allUnits.length; ui++) {
-          var un = allUnits[ui];
-          if (un.isDecor || un.category === 'decor' || un.category === 'appliance_decor') continue;
-          if (Core && Core.Vec2 && Core.getFurniturePolygon && Core.Vec2.pointInPolygon({ x: cX, y: cY }, Core.getFurniturePolygon(un))) {
-            var tz = (un.elevation !== undefined && un.elevation !== null ? parseFloat(un.elevation) : 0) +
-                     (un.dimensions && un.dimensions.H ? parseFloat(un.dimensions.H) : 850);
-            if (tz > maxTopZ) maxTopZ = tz;
-          }
-        }
-        if (maxTopZ > 0) initElev = maxTopZ;
-      }
-
       var dims = Object.assign({ W: 900, H: 1800, D: 700 }, preset.dimensions || {});
       if (preset.w !== undefined) dims.W = parseFloat(preset.w);
       if (preset.h !== undefined) dims.H = parseFloat(preset.h);
       if (preset.d !== undefined) dims.D = parseFloat(preset.d);
+
+      var pType = String(preset.decorType || 'general').toLowerCase();
+      var pName = String(preset.name || '').toLowerCase();
+      var isWallMountedPreset = (pType === 'chimney' || pType === 'hood' || pType === 'tv' ||
+        pType === 'mirror' || pType === 'wall_art' || pType === 'ro_purifier' ||
+        pName.indexOf('wall art') !== -1 || pName.indexOf('wall feature') !== -1 || pName.indexOf('wall relief') !== -1);
+      var isFloorStandingPreset = !isWallMountedPreset && (
+        pType === 'bed' || pType === 'mariam_bed' || pType === 'kid_bed' ||
+        pType === 'sofa' || pType === 'sofa_collection' || pType === 'dining_table' ||
+        pType === 'fridge' || pType === 'washing_machine' || pType === 'dishwasher' ||
+        pType === 'chair' || pType === 'stool' || pType === 'floor_lamp' ||
+        pType === 'partition' || pType === 'ice_box' ||
+        (dims.H >= 650 || dims.W >= 950 || dims.D >= 700)
+      );
+
+      var initElev = isFloorStandingPreset ? 0 :
+        ((preset.elevation !== undefined && preset.elevation !== null) ? parseFloat(preset.elevation) :
+          ((preset.elev !== undefined && preset.elev !== null) ? parseFloat(preset.elev) : 0));
+
+      // Only small tabletop/countertop decors snap on top of floor-level base/counter units (NEVER floor-standing decors or overhead wall/tall units!)
+      if (!isFloorStandingPreset && !isWallMountedPreset) {
+        var getCounterTopHeight = function (u) {
+          if (!u) return 0;
+          var uElev = (u.elevation !== undefined && u.elevation !== null && u.elevation !== '') ? parseFloat(u.elevation) : 0;
+          var uH = (u.dimensions && u.dimensions.H) ? parseFloat(u.dimensions.H) : 720;
+          if (uElev >= 300 || uH < 300 || uH > 1150) return 0;
+          var uCat = String(u.category || '').toLowerCase();
+          var uName = String(u.name || '').toLowerCase();
+          var isKitchenFm = (uCat.indexOf('kitchen') !== -1 || /(^|\b|_|-)(fm|fcm|fbcm)($|\b|_|-|\d+)/i.test(uName));
+          return (isKitchenFm && uElev === 0 && uH >= 680 && uH <= 760) ? 820 : (uElev + uH);
+        };
+
+        var selItem = this.editor && this.editor.selected && this.editor.selected.find(function (s) { return s.type === 'furniture'; });
+        var selUnit = selItem ? (plan.furniture || []).find(function (u) { return u.id === selItem.id; }) : null;
+        if (selUnit && !selUnit.isDecor && selUnit.category !== 'decor') {
+          var topZ = getCounterTopHeight(selUnit);
+          if (topZ > 0) {
+            if (selUnit.pos) {
+              cX = selUnit.pos.x;
+              cY = selUnit.pos.y;
+            }
+            initElev = topZ;
+          }
+        } else {
+          // Auto-detect if center falls inside any floor-level base/counter unit
+          var allUnits = plan.furniture || [];
+          var maxTopZ = 0;
+          for (var ui = 0; ui < allUnits.length; ui++) {
+            var un = allUnits[ui];
+            if (!un || un.isDecor || un.category === 'decor' || un.category === 'appliance_decor') continue;
+            var tz = getCounterTopHeight(un);
+            if (tz <= 0) continue;
+            if (Core && Core.Vec2 && Core.getFurniturePolygon && Core.Vec2.pointInPolygon({ x: cX, y: cY }, Core.getFurniturePolygon(un))) {
+              if (tz > maxTopZ) maxTopZ = tz;
+            }
+          }
+          if (maxTopZ > 0) initElev = maxTopZ;
+        }
+      }
 
       var newDecor = Core.createFurniturePlacement({
         id: fId,
@@ -50015,7 +50095,7 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
       this.syncProjectUnitsTo3DStudio();
     },
 
-    render3DHome: function (keepCamera, isolatedRoomId, targetFurnId, forceHardRefresh) {
+    render3DHome: function (keepCamera, isolatedRoomId, targetFurnId, forceHardRefresh, skipImmediateRender) {
       if (typeof THREE === 'undefined' || !window.__cc || !window.__cc.gl) return;
       var gl = window.__cc.gl;
       var scene = gl.getScene ? gl.getScene() : null;
@@ -50113,10 +50193,12 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
             gl.gizmoSet(foundMesh, selFurnId);
           }
         }
-        if (!keepCamera && gl.frame) gl.frame();
-        if (gl.apply) gl.apply();
-        if (gl.settle) gl.settle();
-        if (gl.updateWallCutaway) gl.updateWallCutaway(true);
+        if (!skipImmediateRender) {
+          if (!keepCamera && gl.frame) gl.frame();
+          if (gl.updateWallCutaway) gl.updateWallCutaway(true);
+          if (gl.apply) gl.apply();
+          if (gl.settle) gl.settle();
+        }
       }
       if (typeof this.updateProjectDetailsBadges === 'function') {
         this.updateProjectDetailsBadges();
@@ -65840,6 +65922,40 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
       b.setAttribute("aria-pressed", String(on));
     });
     $all(".view").forEach(function (s) { s.classList.toggle("is-on", s.id === "view-" + v); });
+
+    // Monotonic sequence guard cancels any queued 3D build if user switches away quickly
+    setView._designSwitchSeq = (setView._designSwitchSeq || 0) + 1;
+    var activeSwitchSeq = setView._designSwitchSeq;
+
+    function set3DLoaderVisible(show, label) {
+      var viewDesignEl = document.getElementById("view-design");
+      if (!viewDesignEl) return;
+      var loader = document.getElementById("orbix3dBuildLoader");
+      if (!show) {
+        if (loader) loader.style.display = "none";
+        return;
+      }
+      if (!loader) {
+        loader = document.createElement("div");
+        loader.id = "orbix3dBuildLoader";
+        loader.style.cssText = "position:absolute;inset:0;z-index:140;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,0.34);backdrop-filter:blur(4px);pointer-events:none;";
+        loader.innerHTML =
+          '<div style="display:flex;flex-direction:column;align-items:center;gap:14px;min-width:290px;max-width:90vw;padding:28px 36px;border-radius:18px;background:rgba(15,23,42,0.92);color:#F8FAFC;box-shadow:0 22px 54px rgba(15,23,42,0.42);border:1px solid rgba(255,255,255,0.12);text-align:center;">' +
+            '<span style="width:40px;height:40px;border:3.5px solid rgba(255,255,255,0.2);border-top-color:#EF4444;border-radius:50%;display:inline-block;animation:spin 0.72s linear infinite;"></span>' +
+            '<div class="orbix-3d-loader-txt" style="font-size:17px;font-weight:700;letter-spacing:-0.01em;color:#FFFFFF;"></div>' +
+            '<div style="font-size:12.5px;font-weight:500;color:#94A3B8;margin-top:-6px;">Preparing walls, lighting &amp; modular units</div>' +
+          '</div>';
+        viewDesignEl.appendChild(loader);
+      }
+      var txt = loader.querySelector(".orbix-3d-loader-txt");
+      if (txt) txt.textContent = label || "Building 3D Studio...";
+      loader.style.display = "flex";
+    }
+
+    if (v !== "design") {
+      set3DLoaderVisible(false);
+    }
+
     if (v === "design") {
       var overlay = document.getElementById("transition2DTo3DOverlay");
       if (overlay) {
@@ -65849,56 +65965,92 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
         window._isTransitioningTo3D = false;
       }
 
-      var run3DBackendWork = function () {
-        if (typeof ensureGLReady === 'function') {
-          ensureGLReady();
-        }
-        var curProj = window.OrbixUI && (window.OrbixUI.project || (window.OrbixUI.editor && window.OrbixUI.editor.project));
-        var curProjId = curProj ? String(curProj.id || curProj._projectId || '') : '';
-        var glScene = (GL.ok && GL.getScene) ? GL.getScene() : null;
-        var hasBuiltHome = !!(glScene && glScene.getObjectByName('OrbixHome3D'));
-        var canReuse3D = !!(window.OrbixUI && window.OrbixUI._3dDirty === false && hasBuiltHome && window.OrbixUI._lastRendered3DProjId === curProjId);
-
-        if (window.OrbixUI && typeof window.OrbixUI.update3DStudioRoomOptions === 'function') {
-          window.OrbixUI.update3DStudioRoomOptions();
-        }
-        if (window.OrbixUI && typeof window.OrbixUI.syncProjectUnitsTo3DStudio === 'function') {
-          window.OrbixUI.syncProjectUnitsTo3DStudio();
-        }
-        if (window.OrbixUI && typeof window.OrbixUI.render3DHome === 'function') {
-          window.OrbixUI.render3DHome(true, undefined, undefined, !canReuse3D);
-        } else if (typeof buildScene === 'function') {
-          buildScene();
-        }
-
-        // Frame camera on the active unit or whole home
-        var plan = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function') ? window.OrbixUI.getPlan() : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
-        var actU = U(), rot = 0;
-        if (actU && actU._furnId && plan && plan.furniture) {
-          var f = plan.furniture.find(function (it) { return it.id === actU._furnId; });
-          if (f) rot = f.rotY || 0;
-        }
-        cam.yaw = -(rot * 180 / Math.PI) - 24;
-        cam.pitch = -10;
-        fit(); camApply();
-        if (GL.ok && GL.settle) GL.settle();
-      };
-
+      var curProjPre = window.OrbixUI && (window.OrbixUI.project || (window.OrbixUI.editor && window.OrbixUI.editor.project));
+      var curProjIdPre = curProjPre ? String(curProjPre.id || curProjPre._projectId || '') : '';
+      var glScenePre = (GL.ok && GL.getScene) ? GL.getScene() : null;
+      var hasBuiltHomePre = !!(glScenePre && glScenePre.getObjectByName('OrbixHome3D'));
       var texturesReady = !!(window.ORBIX_DADO_TEXTURES && window.ORBIX_FLOOR_TEXTURES && window.ORBIX_COUNTERTOP_TEXTURES);
-      if (!texturesReady && window.OrbixLazyLoader && typeof window.OrbixLazyLoader.load3DTextures === 'function') {
-        window.OrbixLazyLoader.load3DTextures().then(function () {
+      var canInstantReuse = !!(texturesReady && window.OrbixUI && window.OrbixUI._3dDirty === false && hasBuiltHomePre && window.OrbixUI._lastRendered3DProjId === curProjIdPre);
+
+      if (canInstantReuse) {
+        // Ultra-fast path: 3D scene is already built and clean -> single resize/render pass, no rebuild!
+        try {
+          if (typeof ensureGLReady === 'function') ensureGLReady();
+          if (GL.ok) {
+            GL.apply(true);
+            if (GL.settle) GL.settle();
+          }
+        } catch (err) {
+          console.error("3D Instant Reuse Error:", err);
+        }
+      } else {
+        var run3DBackendWork = function () {
+          if (activeSwitchSeq !== setView._designSwitchSeq) {
+            set3DLoaderVisible(false);
+            return;
+          }
           try {
-            if (window.OrbixUI) window.OrbixUI._3dDirty = true;
-            run3DBackendWork();
+            if (typeof ensureGLReady === 'function') {
+              ensureGLReady();
+            }
+            var curProj = window.OrbixUI && (window.OrbixUI.project || (window.OrbixUI.editor && window.OrbixUI.editor.project));
+            var curProjId = curProj ? String(curProj.id || curProj._projectId || '') : '';
+            var glScene = (GL.ok && GL.getScene) ? GL.getScene() : null;
+            var hasBuiltHome = !!(glScene && glScene.getObjectByName('OrbixHome3D'));
+            var canReuse3D = !!(window.OrbixUI && window.OrbixUI._3dDirty === false && hasBuiltHome && window.OrbixUI._lastRendered3DProjId === curProjId);
+
+            if (window.OrbixUI && typeof window.OrbixUI.update3DStudioRoomOptions === 'function') {
+              window.OrbixUI.update3DStudioRoomOptions();
+            }
+            if (window.OrbixUI && typeof window.OrbixUI.syncProjectUnitsTo3DStudio === 'function') {
+              window.OrbixUI.syncProjectUnitsTo3DStudio();
+            }
+            if (window.OrbixUI && typeof window.OrbixUI.render3DHome === 'function') {
+              // Pass skipImmediateRender=true so camera framing + cutaway + settle run in ONE coalesced WebGL pass
+              window.OrbixUI.render3DHome(true, undefined, undefined, !canReuse3D, true);
+            } else if (typeof buildScene === 'function') {
+              buildScene();
+            }
+
+            // Frame camera on the active unit or whole home, then perform a single render + settle
+            var plan = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function') ? window.OrbixUI.getPlan() : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
+            var actU = U(), rot = 0;
+            if (actU && actU._furnId && plan && plan.furniture) {
+              var f = plan.furniture.find(function (it) { return it.id === actU._furnId; });
+              if (f) rot = f.rotY || 0;
+            }
+            cam.yaw = -(rot * 180 / Math.PI) - 24;
+            cam.pitch = -10;
+            fit();
+            if (GL.ok) {
+              if (GL.updateWallCutaway) GL.updateWallCutaway(true);
+              GL.apply(true);
+              if (GL.settle) GL.settle();
+            } else {
+              camApply();
+            }
           } catch (err) {
             console.error("3D Backend Work Error:", err);
+          } finally {
+            set3DLoaderVisible(false);
           }
-        });
-      } else {
-        try {
-          run3DBackendWork();
-        } catch (err) {
-          console.error("3D Backend Work Error:", err);
+        };
+
+        set3DLoaderVisible(true, texturesReady ? "Building 3D Studio..." : "Loading 3D textures...");
+        if (!texturesReady && window.OrbixLazyLoader && typeof window.OrbixLazyLoader.load3DTextures === 'function') {
+          window.OrbixLazyLoader.load3DTextures().then(function () {
+            if (activeSwitchSeq !== setView._designSwitchSeq) {
+              set3DLoaderVisible(false);
+              return;
+            }
+            if (window.OrbixUI) window.OrbixUI._3dDirty = true;
+            requestAnimationFrame(run3DBackendWork);
+          });
+        } else {
+          // Yield 1 animation frame so the tab switch & loader paint cleanly before heavy WebGL build
+          requestAnimationFrame(function () {
+            setTimeout(run3DBackendWork, 0);
+          });
         }
       }
     }
@@ -65913,8 +66065,8 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
         if (typeof window.OrbixUI.editor.setTool === 'function') window.OrbixUI.editor.setTool('select');
         else window.OrbixUI.editor.activeTool = 'select';
       }
+      // resize() already invokes render() once (and skips canvas reallocation when dimensions are unchanged)
       window.OrbixUI.editor.resize();
-      window.OrbixUI.editor.render();
     }
     if (v === "boq" && window.OrbixUI) { window.OrbixUI.renderBOQ(true); }
     if (v === "quote-history" && window.OrbixQuoteHistory && typeof window.OrbixQuoteHistory.onViewShown === 'function') {
@@ -65926,6 +66078,8 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
   }
   window.setView = setView;
   $all(".vtab").forEach(function (b) {
+    if (b._orbixNavBound) return;
+    b._orbixNavBound = true;
     b.addEventListener("click", function (e) {
       e.preventDefault();
       var target = b.dataset.view;

@@ -3,7 +3,7 @@
    Offline CAD engine, cache-first app shell & resilient background sync
    ═══════════════════════════════════════════════════════════════════════════════ */
 
-const CACHE_NAME = 'orbix-studio-v67';
+const CACHE_NAME = 'orbix-studio-v70';
 const STATIC_ASSETS = [
   './',
   './logo.jpeg',

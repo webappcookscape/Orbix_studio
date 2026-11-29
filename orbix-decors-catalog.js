@@ -545,7 +545,7 @@
       "H": 650,
       "D": 500
     },
-    "elevation": 850,
+    "elevation": 0,
     "bounds": {
       "min": [
         -0.0,
@@ -1106,7 +1106,7 @@
       "H": 800,
       "D": 400
     },
-    "elevation": 850,
+    "elevation": 0,
     "bounds": {
       "min": [
         -64320.3,
@@ -1139,7 +1139,7 @@
       "H": 750,
       "D": 350
     },
-    "elevation": 850,
+    "elevation": 0,
     "bounds": {
       "min": [
         2421.3,
@@ -1201,9 +1201,9 @@
     "modelUrl": "assets/decors/bed_windsor_1.glb",
     "thumbnailUrl": "assets/decors/bed_windsor_1_thumb.png",
     "dimensions": {
-      "W": 2050,
-      "H": 1150,
-      "D": 2150
+      "W": 2950,
+      "H": 1120,
+      "D": 2050
     },
     "elevation": 0,
     "bounds": {
@@ -1766,7 +1766,7 @@
       "H": 1315.6,
       "D": 955.7
     },
-    "elevation": 850,
+    "elevation": 0,
     "bounds": {
       "min": [
         -1039.3,

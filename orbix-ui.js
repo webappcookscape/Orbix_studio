@@ -3114,7 +3114,10 @@
           if (wInp) wInp.addEventListener('change', updateDims);
           if (hInp) hInp.addEventListener('change', updateDims);
           if (dInp) dInp.addEventListener('change', updateDims);
-          if (elevInp) elevInp.addEventListener('change', updateDims);
+          if (elevInp) elevInp.addEventListener('change', function () {
+            fn._userElevated = true;
+            updateDims();
+          });
 
           var rotBtn = document.getElementById('inspDecorRotateBtn');
           if (rotBtn) {
@@ -5771,42 +5774,69 @@
       }
 
       var Core = window.OrbixCore || root.OrbixCore;
-      var initElev = (preset.elevation !== undefined && preset.elevation !== null) ? parseFloat(preset.elevation) :
-                     ((preset.elev !== undefined && preset.elev !== null) ? parseFloat(preset.elev) : 0);
-
-      // If a modular unit is selected or hovered, position decor directly on top of that unit
-      var selItem = this.editor && this.editor.selected && this.editor.selected.find(function (s) { return s.type === 'furniture'; });
-      var selUnit = selItem ? (plan.furniture || []).find(function (u) { return u.id === selItem.id; }) : null;
-      if (selUnit && !selUnit.isDecor && selUnit.category !== 'decor') {
-        if (selUnit.pos) {
-          cX = selUnit.pos.x;
-          cY = selUnit.pos.y;
-        }
-        var topZ = (selUnit.elevation !== undefined && selUnit.elevation !== null ? parseFloat(selUnit.elevation) : 0) +
-                   (selUnit.dimensions && selUnit.dimensions.H ? parseFloat(selUnit.dimensions.H) : 850);
-        if (topZ > 0) {
-          initElev = topZ;
-        }
-      } else {
-        // Auto-detect if center falls inside any underlying unit
-        var allUnits = plan.furniture || [];
-        var maxTopZ = 0;
-        for (var ui = 0; ui < allUnits.length; ui++) {
-          var un = allUnits[ui];
-          if (un.isDecor || un.category === 'decor' || un.category === 'appliance_decor') continue;
-          if (Core && Core.Vec2 && Core.getFurniturePolygon && Core.Vec2.pointInPolygon({ x: cX, y: cY }, Core.getFurniturePolygon(un))) {
-            var tz = (un.elevation !== undefined && un.elevation !== null ? parseFloat(un.elevation) : 0) +
-                     (un.dimensions && un.dimensions.H ? parseFloat(un.dimensions.H) : 850);
-            if (tz > maxTopZ) maxTopZ = tz;
-          }
-        }
-        if (maxTopZ > 0) initElev = maxTopZ;
-      }
-
       var dims = Object.assign({ W: 900, H: 1800, D: 700 }, preset.dimensions || {});
       if (preset.w !== undefined) dims.W = parseFloat(preset.w);
       if (preset.h !== undefined) dims.H = parseFloat(preset.h);
       if (preset.d !== undefined) dims.D = parseFloat(preset.d);
+
+      var pType = String(preset.decorType || 'general').toLowerCase();
+      var pName = String(preset.name || '').toLowerCase();
+      var isWallMountedPreset = (pType === 'chimney' || pType === 'hood' || pType === 'tv' ||
+        pType === 'mirror' || pType === 'wall_art' || pType === 'ro_purifier' ||
+        pName.indexOf('wall art') !== -1 || pName.indexOf('wall feature') !== -1 || pName.indexOf('wall relief') !== -1);
+      var isFloorStandingPreset = !isWallMountedPreset && (
+        pType === 'bed' || pType === 'mariam_bed' || pType === 'kid_bed' ||
+        pType === 'sofa' || pType === 'sofa_collection' || pType === 'dining_table' ||
+        pType === 'fridge' || pType === 'washing_machine' || pType === 'dishwasher' ||
+        pType === 'chair' || pType === 'stool' || pType === 'floor_lamp' ||
+        pType === 'partition' || pType === 'ice_box' ||
+        (dims.H >= 650 || dims.W >= 950 || dims.D >= 700)
+      );
+
+      var initElev = isFloorStandingPreset ? 0 :
+        ((preset.elevation !== undefined && preset.elevation !== null) ? parseFloat(preset.elevation) :
+          ((preset.elev !== undefined && preset.elev !== null) ? parseFloat(preset.elev) : 0));
+
+      // Only small tabletop/countertop decors snap on top of floor-level base/counter units (NEVER floor-standing decors or overhead wall/tall units!)
+      if (!isFloorStandingPreset && !isWallMountedPreset) {
+        var getCounterTopHeight = function (u) {
+          if (!u) return 0;
+          var uElev = (u.elevation !== undefined && u.elevation !== null && u.elevation !== '') ? parseFloat(u.elevation) : 0;
+          var uH = (u.dimensions && u.dimensions.H) ? parseFloat(u.dimensions.H) : 720;
+          if (uElev >= 300 || uH < 300 || uH > 1150) return 0;
+          var uCat = String(u.category || '').toLowerCase();
+          var uName = String(u.name || '').toLowerCase();
+          var isKitchenFm = (uCat.indexOf('kitchen') !== -1 || /(^|\b|_|-)(fm|fcm|fbcm)($|\b|_|-|\d+)/i.test(uName));
+          return (isKitchenFm && uElev === 0 && uH >= 680 && uH <= 760) ? 820 : (uElev + uH);
+        };
+
+        var selItem = this.editor && this.editor.selected && this.editor.selected.find(function (s) { return s.type === 'furniture'; });
+        var selUnit = selItem ? (plan.furniture || []).find(function (u) { return u.id === selItem.id; }) : null;
+        if (selUnit && !selUnit.isDecor && selUnit.category !== 'decor') {
+          var topZ = getCounterTopHeight(selUnit);
+          if (topZ > 0) {
+            if (selUnit.pos) {
+              cX = selUnit.pos.x;
+              cY = selUnit.pos.y;
+            }
+            initElev = topZ;
+          }
+        } else {
+          // Auto-detect if center falls inside any floor-level base/counter unit
+          var allUnits = plan.furniture || [];
+          var maxTopZ = 0;
+          for (var ui = 0; ui < allUnits.length; ui++) {
+            var un = allUnits[ui];
+            if (!un || un.isDecor || un.category === 'decor' || un.category === 'appliance_decor') continue;
+            var tz = getCounterTopHeight(un);
+            if (tz <= 0) continue;
+            if (Core && Core.Vec2 && Core.getFurniturePolygon && Core.Vec2.pointInPolygon({ x: cX, y: cY }, Core.getFurniturePolygon(un))) {
+              if (tz > maxTopZ) maxTopZ = tz;
+            }
+          }
+          if (maxTopZ > 0) initElev = maxTopZ;
+        }
+      }
 
       var newDecor = Core.createFurniturePlacement({
         id: fId,
@@ -9698,7 +9728,7 @@
       this.syncProjectUnitsTo3DStudio();
     },
 
-    render3DHome: function (keepCamera, isolatedRoomId, targetFurnId, forceHardRefresh) {
+    render3DHome: function (keepCamera, isolatedRoomId, targetFurnId, forceHardRefresh, skipImmediateRender) {
       if (typeof THREE === 'undefined' || !window.__cc || !window.__cc.gl) return;
       var gl = window.__cc.gl;
       var scene = gl.getScene ? gl.getScene() : null;
@@ -9796,10 +9826,12 @@
             gl.gizmoSet(foundMesh, selFurnId);
           }
         }
-        if (!keepCamera && gl.frame) gl.frame();
-        if (gl.apply) gl.apply();
-        if (gl.settle) gl.settle();
-        if (gl.updateWallCutaway) gl.updateWallCutaway(true);
+        if (!skipImmediateRender) {
+          if (!keepCamera && gl.frame) gl.frame();
+          if (gl.updateWallCutaway) gl.updateWallCutaway(true);
+          if (gl.apply) gl.apply();
+          if (gl.settle) gl.settle();
+        }
       }
       if (typeof this.updateProjectDetailsBadges === 'function') {
         this.updateProjectDetailsBadges();

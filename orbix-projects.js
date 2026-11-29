@@ -127,9 +127,11 @@
 
       this.hookSetView();
 
-      // Direct router click listeners for all navbar tabs
+      // Direct router click listeners for all navbar tabs (guarded against duplicate binding)
       var navTabs = document.querySelectorAll('.topbar .views .vtab');
       navTabs.forEach(function (btn) {
+        if (btn._orbixNavBound) return;
+        btn._orbixNavBound = true;
         btn.addEventListener('click', function (e) {
           e.preventDefault();
           var v = btn.getAttribute('data-view');
@@ -270,6 +272,17 @@
           showToast('Access restricted: Activity Logs are available only for admin@cookscape.com');
         }
         v = 'home';
+      }
+
+      // Skip redundant re-entry if user clicks the already-active view tab
+      if (!replace && v !== 'users' && v !== 'login') {
+        var curViewEl = document.getElementById('view-' + v);
+        var authEl = document.getElementById('authScreen');
+        var authVisible = !!(authEl && authEl.style.display && authEl.style.display !== 'none');
+        if (curViewEl && curViewEl.classList.contains('is-on') && !authVisible) {
+          try { this.updateUrl(v, false); } catch (_) { }
+          return;
+        }
       }
 
       // If user jumps directly from Home to a workspace tab before clicking a project card,
@@ -605,9 +618,6 @@
       if (!options.headers) {
         options.headers = {};
       }
-      if (self.currentUser && self.currentUser.id && !options.headers['x-user-id']) {
-        options.headers['x-user-id'] = self.currentUser.id;
-      }
       var base = self.getApiBase();
       var fullUrl = (url.indexOf('http://') === 0 || url.indexOf('https://') === 0)
         ? url
@@ -635,6 +645,10 @@
 
     SESSION_TTL_MS: 3 * 24 * 60 * 60 * 1000, // 3 days session duration
 
+    isOfflineLocalAllowed: function () {
+      return !!(window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:'));
+    },
+
     isLocalSessionValid: function () {
       try {
         var saved = localStorage.getItem('orbix_current_user');
@@ -643,8 +657,13 @@
         var parsed = JSON.parse(saved);
         var exp = Number(expRaw);
         if (!parsed || !parsed.id || !exp || isNaN(exp)) return false;
+        if (parsed.id === 'usr_local' && !this.isOfflineLocalAllowed()) {
+          localStorage.removeItem('orbix_current_user');
+          localStorage.removeItem('orbix_session_expires_at');
+          return false;
+        }
         if (Date.now() > exp) {
-          if (parsed.id === 'usr_local') {
+          if (parsed.id === 'usr_local' && this.isOfflineLocalAllowed()) {
             // Indefinite renewal for local offline desktop sessions
             localStorage.setItem('orbix_session_expires_at', String(Date.now() + (365 * 24 * 60 * 60 * 1000)));
             return true;
@@ -708,11 +727,7 @@
                   self.saveActiveProject();
                 }
               } else {
-                if (self.currentUser && self.currentUser.id === 'usr_local') {
-                  self._cloudSyncPaused = true;
-                  return;
-                }
-                if (window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
+                if (self.isOfflineLocalAllowed()) {
                   self._cloudSyncPaused = true;
                   return;
                 }
@@ -724,11 +739,7 @@
               }
             });
           } else if (r.status === 401) {
-            if (self.currentUser && self.currentUser.id === 'usr_local') {
-              self._cloudSyncPaused = true;
-              return;
-            }
-            if (window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
+            if (self.isOfflineLocalAllowed()) {
               console.warn('[OrbixProjects] Cloud session unauthenticated; continuing in local desktop mode.');
               self._cloudSyncPaused = true;
               return;
@@ -739,11 +750,8 @@
             self.clearAuthStorage();
             self.showLogin();
           } else if (r.status >= 500) {
-            console.warn('[OrbixProjects] Server temporarily unreachable (HTTP ' + r.status + '), preserving local session.');
-            if (self.isLocalSessionValid()) {
-              self.showApp();
-              self.updateUserUI();
-            } else if (window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
+            console.warn('[OrbixProjects] Server temporarily unreachable (HTTP ' + r.status + ').');
+            if (self.isOfflineLocalAllowed()) {
               self.showApp();
             } else {
               self.currentUser = null;
@@ -754,11 +762,9 @@
         })
         .catch(function (err) {
           console.warn('[OrbixProjects] Session verification offline:', err.message);
-          if (self.isLocalSessionValid()) {
+          if (self.isOfflineLocalAllowed()) {
             self.showApp();
             self.updateUserUI();
-          } else if (window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
-            self.showApp();
           } else {
             self.currentUser = null;
             self.clearAuthStorage();
@@ -901,56 +907,18 @@
     },
 
     loadCachedUser: function () {
+      // On web (http/https), NEVER unlock the app UI from client-side localStorage before server /api/me confirms the signed session!
+      if (!this.isOfflineLocalAllowed()) {
+        this.currentUser = null;
+        this.showLogin();
+        return;
+      }
       try {
-        if (!this.isLocalSessionValid()) {
-          if (window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
-            var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
-            this.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
-            this.showApp();
-            this.updateUserUI();
-            return;
-          }
-          this.currentUser = null;
-          this.clearAuthStorage();
-          this.showLogin();
-          return;
-        }
-        var saved = localStorage.getItem('orbix_current_user');
-        if (saved) {
-          this.currentUser = JSON.parse(saved);
-          // If cached user is an obsolete demo account, force fresh sign-in
-          if (this.currentUser.id === 'usr_alex' || (this.currentUser.email && this.currentUser.email.indexOf('@orbixstudio.io') !== -1)) {
-            this.currentUser = null;
-            this.clearAuthStorage();
-            this.showLogin();
-            return;
-          }
-          if (this.currentUser.id === 'usr_admin' || this.currentUser.id === 'usr_local') {
-            this.currentUser.role = 'admin';
-          } else if (!this.currentUser.role || (this.currentUser.role !== 'admin' && this.currentUser.role !== 'employee')) {
-            this.currentUser.role = 'employee';
-          }
-          this.showApp();
-          this.updateUserUI();
-        } else {
-          if (window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
-            var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
-            this.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
-            this.showApp();
-            this.updateUserUI();
-            return;
-          }
-          this.currentUser = null;
-          this.showLogin();
-        }
+        var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
+        this.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
+        this.showApp();
+        this.updateUserUI();
       } catch (e) {
-        if (window.OrbixDesktop || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
-          var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
-          this.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
-          this.showApp();
-          this.updateUserUI();
-          return;
-        }
         this.currentUser = null;
         this.clearAuthStorage();
         this.showLogin();
@@ -3932,8 +3900,7 @@
           OrbixProjects.apiFetch('/api/projects', {
             method: 'POST',
             headers: {
-              'Content-Type': 'application/json',
-              'x-user-id': self.currentUser ? self.currentUser.id : 'usr_admin'
+              'Content-Type': 'application/json'
             },
             body: JSON.stringify(payload)
           })
@@ -4350,21 +4317,7 @@
               } else {
                 if (errAlert) {
                   var errMsg = data.error || 'Invalid credentials. Please try again.';
-                  if (res.status === 429) {
-                    errMsg = '⏳ ' + errMsg + '<br><button type="button" id="authErrorOfflineBtn" style="margin-top:8px;background:#2563EB;color:#fff;border:none;padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:12px;">💻 Continue in Offline Mode</button>';
-                    errAlert.innerHTML = errMsg;
-                    var errOfflineBtn = document.getElementById('authErrorOfflineBtn');
-                    if (errOfflineBtn) {
-                      errOfflineBtn.onclick = function () {
-                        var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
-                        self.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
-                        self.showApp();
-                        if (root.OrbixRouter) root.OrbixRouter.navigateTo('home', true);
-                      };
-                    }
-                  } else {
-                    errAlert.textContent = errMsg;
-                  }
+                  errAlert.textContent = (res.status === 429 ? '⏳ ' : '') + errMsg;
                   errAlert.style.display = 'block';
                 }
               }
@@ -4378,26 +4331,27 @@
                 var isTimeout = err && err.name === 'AbortError';
                 var errMsg = isTimeout
                   ? 'Authentication timed out (server took too long to respond). Please try again.'
-                  : (err && err.httpStatus ? ('Authentication server error (HTTP ' + err.httpStatus + '). Please try again.') : 'Unable to reach authentication server.');
-                errAlert.innerHTML = errMsg + '<br><button type="button" id="authErrorOfflineBtn" style="margin-top:8px;background:#2563EB;color:#fff;border:none;padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:12px;">💻 Continue in Offline Mode</button>';
+                  : (err && err.httpStatus ? ('Authentication server error (HTTP ' + err.httpStatus + '). Please try again.') : 'Unable to reach authentication server. Please try again.');
+                errAlert.textContent = errMsg;
                 errAlert.style.display = 'block';
-                var errOfflineBtn = document.getElementById('authErrorOfflineBtn');
-                if (errOfflineBtn) {
-                  errOfflineBtn.onclick = function () {
-                    var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
-                    self.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
-                    self.showApp();
-                    if (root.OrbixRouter) root.OrbixRouter.navigateTo('home', true);
-                  };
-                }
               }
             });
         });
       }
 
+      // Offline / Local Mode is strictly restricted to Electron Desktop or file:// — NEVER enabled on web deployments
+      var offlineWrap = document.getElementById('authOfflineWrap');
+      if (offlineWrap) {
+        offlineWrap.style.display = self.isOfflineLocalAllowed() ? 'block' : 'none';
+      }
+
       var closeAuthBtn = document.getElementById('closeAuthScreenBtn');
       if (closeAuthBtn) {
+        if (!self.isOfflineLocalAllowed()) {
+          closeAuthBtn.style.display = 'none';
+        }
         closeAuthBtn.addEventListener('click', function () {
+          if (!self.isOfflineLocalAllowed()) return;
           if (!self.currentUser || !self.isLocalSessionValid()) {
             var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
             self.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
@@ -4412,6 +4366,7 @@
       var offlineBtn = document.getElementById('authOfflineBtn');
       if (offlineBtn) {
         offlineBtn.addEventListener('click', function () {
+          if (!self.isOfflineLocalAllowed()) return;
           var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
           self.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
           self.showApp();

@@ -5,6 +5,7 @@
 
 const WebSocket = require('ws');
 const { prisma } = require('../config/prisma');
+const userService = require('./userService');
 
 function normalizeSyncAction(action) {
   if (!action) return '';
@@ -70,16 +71,75 @@ class LiveSyncService {
     this.lastTimestampByProject = new Map(); // projectId -> latest accepted timestamp
   }
 
-  init(server) {
+  init(server, sessionMiddleware) {
     if (!server) return;
+    this.sessionMiddleware = sessionMiddleware || null;
 
     this.wss = new WebSocket.Server({ server, path: '/ws' });
-    console.log('[LiveSync] Real-time WebSocket Collaboration Hub initialized on path: /ws');
+    console.log('[LiveSync] Real-time WebSocket Collaboration Hub initialized on path: /ws (session-authenticated)');
 
-    this.wss.on('connection', (ws, req) => {
+    this.wss.on('connection', async (ws, req) => {
+      // Enforce signed Express session authentication on every WebSocket connection
+      let wsUser = null;
+      if (this.sessionMiddleware) {
+        try {
+          await new Promise((resolve) => {
+            const dummyRes = {
+              getHeader() {},
+              setHeader() {},
+              writeHead() {},
+              end() {}
+            };
+            this.sessionMiddleware(req, dummyRes, () => resolve());
+          });
+          if (req.session && req.session.userId) {
+            const exp = Number(req.session.loginExpiresAt || 0);
+            if (!exp || Date.now() <= exp) {
+              wsUser = await userService.getUserById(req.session.userId);
+            }
+          }
+        } catch (authErr) {
+          console.warn('[LiveSync] Session auth error:', authErr.message);
+        }
+      }
+      if (!wsUser) {
+        try {
+          ws.close(4401, 'Authentication required');
+        } catch (_) {}
+        return;
+      }
+
       let currentClientId = null;
       let currentProjectId = null;
+      const authorizedJoinProjects = new Set();
+      const authorizedWriteProjects = new Set();
       ws.isAlive = true;
+
+      const checkProjectAccess = async (projectId, requireWrite) => {
+        const pid = String(projectId || '');
+        if (!pid) return false;
+        if (wsUser.role === 'admin') return true;
+        if (requireWrite && authorizedWriteProjects.has(pid)) return true;
+        if (!requireWrite && authorizedJoinProjects.has(pid)) return true;
+        try {
+          const proj = await prisma.project.findUnique({
+            where: { id: pid },
+            select: { id: true, createdBy: true, isShared: true }
+          });
+          if (!proj) return false;
+          const isOwner = proj.createdBy === wsUser.id;
+          if (isOwner) {
+            authorizedJoinProjects.add(pid);
+            authorizedWriteProjects.add(pid);
+            return true;
+          }
+          if (!requireWrite && proj.isShared) {
+            authorizedJoinProjects.add(pid);
+            return true;
+          }
+        } catch (_) {}
+        return false;
+      };
 
       // Rate limiting & DoS protection per connection
       let msgCountInWindow = 0;
@@ -118,8 +178,12 @@ class LiveSyncService {
               break;
 
             case 'join_project': {
-              const { projectId, clientId, user } = msg;
+              const { projectId, clientId } = msg;
               if (!projectId || !clientId) return;
+              if (!(await checkProjectAccess(projectId, false))) {
+                ws.send(JSON.stringify({ type: 'error', error: 'Access denied for this project' }));
+                return;
+              }
 
               // Leave any previous project room so this client never leaks across projects
               const prevProjectId = this.clientToProject.get(clientId);
@@ -137,9 +201,9 @@ class LiveSyncService {
               const room = this.rooms.get(projectId);
               room.set(clientId, {
                 ws,
-                userId: user ? user.id : 'anon',
-                userName: user ? (user.name || user.username) : 'Collaborator',
-                userRole: user ? user.role : 'user',
+                userId: wsUser.id,
+                userName: wsUser.name || wsUser.username || 'Collaborator',
+                userRole: wsUser.role || 'employee',
                 joinedAt: Date.now()
               });
 
@@ -169,20 +233,24 @@ class LiveSyncService {
                 projectId,
                 peer: {
                   clientId,
-                  userId: user ? user.id : 'anon',
-                  userName: user ? (user.name || user.username) : 'Collaborator',
-                  userRole: user ? user.role : 'user'
+                  userId: wsUser.id,
+                  userName: wsUser.name || wsUser.username || 'Collaborator',
+                  userRole: wsUser.role || 'employee'
                 },
                 peerCount: room.size
               }, clientId);
 
-              console.log(`[LiveSync] Client ${clientId} joined project ${projectId} (${room.size} active peers)`);
+              console.log(`[LiveSync] Client ${clientId} (${wsUser.id}) joined project ${projectId} (${room.size} active peers)`);
               break;
             }
 
             case 'project_change': {
               const { projectId, clientId, action, plan, units, timestamp } = msg;
               if (!projectId || !clientId) return;
+              if (!(await checkProjectAccess(projectId, true))) {
+                ws.send(JSON.stringify({ type: 'error', error: 'Write access denied for this project' }));
+                return;
+              }
 
               // Cross-project protection: reject if payload plan explicitly belongs to a different project
               const planProjId = plan && (plan._projectId || (plan.meta && plan.meta.id));

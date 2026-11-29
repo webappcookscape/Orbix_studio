@@ -8,8 +8,15 @@ const { getDatabaseStatus } = require('../config/prisma');
 const SESSION_DURATION_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
 
 class AuthController {
-  // GET /api/status
+  // GET /api/status (never leak internal DB host/port/errors to unauthenticated callers)
   getStatus(req, res) {
+    const isAdmin = !!(req.user && req.user.role === 'admin');
+    if (!isAdmin) {
+      return res.json({
+        status: 'ok',
+        timestamp: new Date().toISOString()
+      });
+    }
     res.json({
       status: 'ok',
       timestamp: new Date().toISOString(),
@@ -50,8 +57,7 @@ class AuthController {
 
       const user = await userService.authenticateUser(identifier, password);
       if (!user) {
-        const found = await userService.getUserByIdentifier(identifier);
-        console.warn(`[Auth Login 401] Invalid credentials for identifier: "${identifier}". User exists in DB: ${!!found}`);
+        console.warn('[Auth Login 401] Invalid credentials attempt.');
         return res.status(401).json({
           success: false,
           error: 'Invalid username/email or password.'
@@ -91,7 +97,7 @@ class AuthController {
       });
     } catch (err) {
       console.error('Login error:', err);
-      res.status(500).json({ success: false, error: err.message || 'Internal server error' });
+      res.status(500).json({ success: false, error: 'Internal server error' });
     }
   }
 

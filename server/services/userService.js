@@ -233,6 +233,9 @@ class UserService {
     }
 
     if (updates.password && updates.password.trim() !== '') {
+      if (String(updates.password).length < 6) {
+        throw new Error('Password must be at least 6 characters long');
+      }
       data.password = bcrypt.hashSync(updates.password, 10);
     }
 

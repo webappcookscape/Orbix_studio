@@ -170,7 +170,9 @@ const extraOrigins = (process.env.ALLOWED_ORIGINS || '')
 
 function isAllowedOrigin(origin) {
   if (!origin) return true; // Same-origin or non-browser client
-  if (origin === 'null' || origin.startsWith('file://') || origin.startsWith('vscode-file://')) return true;
+  // Reject 'null' origin to prevent sandboxed-iframe credentialed CSRF attacks
+  if (origin === 'null') return false;
+  if (origin.startsWith('file://') || origin.startsWith('vscode-file://')) return true;
   try {
     const u = new URL(origin);
     const host = (u.hostname || '').toLowerCase();
@@ -189,10 +191,16 @@ app.use(cors({
   credentials: true
 }));
 
-// ── Block Direct HTTP Access to Internal Code, Stores, Config & Backups ──
-const BLOCKED_PREFIXES = ['/server', '/db', '/data', '/node_modules', '/tests', '/prisma', '/shots', '/dist-desktop'];
+// ── Block Direct HTTP Access to Internal Code, Stores, Config, Scripts, Renders & Backups ──
+const BLOCKED_PREFIXES = [
+  '/.git', '/server', '/db', '/data', '/node_modules', '/tests', '/prisma',
+  '/shots', '/dist-desktop', '/scripts', '/renders', '/docs', '/scratch',
+  '/src-desktop', '/backups', '/uploads'
+];
 const BLOCKED_EXACT = new Set([
   '/package.json', '/package-lock.json', '/build.py', '/electron-main.js',
+  '/electron-preload.js', '/server.js', '/db.js', '/deploy.sh', '/push.bat',
+  '/units_data.json', '/license', '/readme.md',
   '/.env', '/.sessions_cache.json', '/.session_secret', '/.gitignore'
 ]);
 app.use((req, res, next) => {
@@ -211,7 +219,10 @@ app.use((req, res, next) => {
   if (BLOCKED_PREFIXES.some((p) => cleanPath === p || cleanPath.startsWith(p + '/'))) {
     return res.status(404).send('Not found');
   }
-  if (/\.(bak|backup|sql|log|py|md|env|ts)$/i.test(cleanPath) || cleanPath.includes('.bak') || /_store\.json$/i.test(cleanPath)) {
+  if (/^\/test-[^/]+\.js$/i.test(cleanPath)) {
+    return res.status(404).send('Not found');
+  }
+  if (/\.(bak|backup|sql|log|py|md|env|ts|sh|bat|csv|xlsx|pptx|txt|pdf|map)$/i.test(cleanPath) || cleanPath.includes('.bak') || /_store\.json$/i.test(cleanPath)) {
     return res.status(404).send('Not found');
   }
   next();
@@ -251,85 +262,78 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // ── Session Middleware (3-day session persistence; only runs for API & dynamic routes) ──
-if (session) {
-  app.use(session({
-    store: new ResilientSessionStore(),
-    secret: SESSION_SECRET,
-    name: 'orbix.sid',
-    resave: false,
-    saveUninitialized: false,
-    rolling: false,
-    cookie: {
-      httpOnly: true,
-      secure: 'auto',
-      sameSite: 'lax',
-      maxAge: SESSION_DURATION_MS
-    }
-  }));
-} else {
-  app.use((req, res, next) => {
-    req.session = req.session || {};
-    next();
-  });
-}
+const sessionMiddleware = session
+  ? session({
+      store: new ResilientSessionStore(),
+      secret: SESSION_SECRET,
+      name: 'orbix.sid',
+      resave: false,
+      saveUninitialized: false,
+      rolling: false,
+      cookie: {
+        httpOnly: true,
+        secure: 'auto',
+        sameSite: 'lax',
+        maxAge: SESSION_DURATION_MS
+      }
+    })
+  : (req, res, next) => {
+      req.session = req.session || {};
+      next();
+    };
+app.use(sessionMiddleware);
 
-// ── Session User Hydration Middleware (Strictly session-authenticated, 3-day expiry + Desktop header fallback) ──
+// ── Session User Hydration Middleware (STRICTLY signed server session cookie ONLY — NO header auth bypass) ──
 app.use(async (req, res, next) => {
-  let userId = null;
-  if (req.session && req.session.userId) {
-    if (req.session.loginExpiresAt && Date.now() > Number(req.session.loginExpiresAt)) {
-      try {
-        await new Promise((resolve) => {
-          if (typeof req.session.destroy === 'function') {
-            req.session.destroy(() => resolve());
-          } else {
-            delete req.session.userId;
-            delete req.session.loginExpiresAt;
-            resolve();
-          }
-        });
-      } catch (_) { }
-      res.clearCookie('orbix.sid', { path: '/' });
-      req.user = null;
-      return next();
-    }
-    userId = req.session.userId;
-  } else if (req.headers['x-user-id']) {
-    userId = req.headers['x-user-id'];
+  req.user = null;
+  req.sessionAuthenticated = false;
+
+  if (!req.session || !req.session.userId) {
+    return next();
   }
 
-  if (userId) {
+  if (req.session.loginExpiresAt && Date.now() > Number(req.session.loginExpiresAt)) {
     try {
-      const user = await userService.getUserById(userId);
-      if (user) {
-        req.user = user;
-        req.sessionAuthenticated = true;
-      }
-    } catch (err) {
-      console.warn('Session user hydration notice:', err.message);
+      await new Promise((resolve) => {
+        if (typeof req.session.destroy === 'function') {
+          req.session.destroy(() => resolve());
+        } else {
+          delete req.session.userId;
+          delete req.session.loginExpiresAt;
+          resolve();
+        }
+      });
+    } catch (_) { }
+    res.clearCookie('orbix.sid', { path: '/' });
+    return next();
+  }
+
+  try {
+    const user = await userService.getUserById(req.session.userId);
+    if (user) {
+      req.user = user;
+      req.sessionAuthenticated = true;
+    } else {
+      // Session points to deleted/non-existent user -> invalidate immediately
+      delete req.session.userId;
+      res.clearCookie('orbix.sid', { path: '/' });
     }
+  } catch (err) {
+    console.warn('Session user hydration notice:', err.message);
   }
   next();
 });
 
-// ── Helper: Resolve Real Client IP Behind Cloudflare & Nginx ──
+// ── Helper: Resolve Client IP Safely via Express trust proxy (never blindly trust spoofable headers) ──
 function resolveClientIp(req) {
-  const cf = req.headers['cf-connecting-ip'];
-  if (cf && typeof cf === 'string' && cf.trim()) return cf.trim();
-  const xReal = req.headers['x-real-ip'];
-  if (xReal && typeof xReal === 'string' && xReal.trim()) return xReal.trim();
-  const xff = req.headers['x-forwarded-for'];
-  if (xff && typeof xff === 'string') {
-    const first = xff.split(',')[0].trim();
-    if (first) return first;
-  }
-  return req.ip || (req.socket && req.socket.remoteAddress) || 'unknown';
+  return String(req.ip || (req.socket && req.socket.remoteAddress) || 'unknown');
 }
 
-// ── Brute-Force Rate Limit on POST /api/login (Per-User + Real IP) ──
+// ── Brute-Force Rate Limit on POST /api/login (Both Per-IP and Per-Account) ──
 const loginAttempts = new Map();
 const LOGIN_WINDOW_MS = 5 * 60 * 1000; // 5-minute cooldown window
-const MAX_LOGIN_FAILS = 15; // 15 failed attempts per user+IP
+const MAX_LOGIN_FAILS_PER_IP = 15;
+const MAX_LOGIN_FAILS_PER_ACCOUNT = 10;
 
 // Periodic cleanup of expired rate limit entries
 setInterval(() => {
@@ -342,36 +346,54 @@ setInterval(() => {
 app.post('/api/login', (req, res, next) => {
   const clientIp = resolveClientIp(req);
   const identifier = String(req.body && (req.body.identifier || req.body.email || req.body.username) || '').toLowerCase().trim();
-  const key = identifier ? `${clientIp}::${identifier}` : clientIp;
+  const ipKey = `ip::${clientIp}`;
+  const acctKey = identifier ? `acct::${identifier}` : null;
   const now = Date.now();
 
-  const entry = loginAttempts.get(key);
-  if (entry) {
+  const checkLimit = (key, maxFails) => {
+    if (!key) return null;
+    const entry = loginAttempts.get(key);
+    if (!entry) return null;
     if (entry.resetAt <= now) {
       loginAttempts.delete(key);
-    } else if (entry.count >= MAX_LOGIN_FAILS) {
-      const waitSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
-      return res.status(429).json({
-        success: false,
-        error: `Too many login attempts. Please wait ${waitSec} seconds and try again, or continue offline.`
-      });
+      return null;
     }
+    if (entry.count >= maxFails) {
+      return Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+    }
+    return null;
+  };
+
+  const waitSec = checkLimit(acctKey, MAX_LOGIN_FAILS_PER_ACCOUNT) || checkLimit(ipKey, MAX_LOGIN_FAILS_PER_IP);
+  if (waitSec) {
+    return res.status(429).json({
+      success: false,
+      error: `Too many failed login attempts. Please wait ${waitSec} seconds and try again.`
+    });
   }
 
   res.on('finish', () => {
     const t = Date.now();
     if (res.statusCode === 200) {
-      loginAttempts.delete(key);
-      loginAttempts.delete(clientIp);
+      if (acctKey) loginAttempts.delete(acctKey);
+      loginAttempts.delete(ipKey);
     } else if (res.statusCode === 401 || res.statusCode === 400) {
-      const cur = loginAttempts.get(key);
-      if (!cur || cur.resetAt <= t) {
-        loginAttempts.set(key, { count: 1, resetAt: t + LOGIN_WINDOW_MS });
-      } else {
-        cur.count += 1;
-      }
+      [ipKey, acctKey].filter(Boolean).forEach((k) => {
+        const cur = loginAttempts.get(k);
+        if (!cur || cur.resetAt <= t) {
+          loginAttempts.set(k, { count: 1, resetAt: t + LOGIN_WINDOW_MS });
+        } else {
+          cur.count += 1;
+        }
+      });
     }
   });
+  next();
+});
+
+// ── Prevent Browser/Proxy Caching of Authenticated API Responses ──
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, private');
   next();
 });
 
@@ -452,8 +474,8 @@ const server = app.listen(PORT, () => {
   console.log(`  Database: PostgreSQL on port ${process.env.PGPORT || 5432}`);
   console.log(`═════════════════════════════════════════════════════════════\n`);
 
-  // Initialize Real-time Multi-Device Live Sync WebSocket Hub
-  liveSyncService.init(server);
+  // Initialize Real-time Multi-Device Live Sync WebSocket Hub (session-authenticated)
+  liveSyncService.init(server, sessionMiddleware);
 });
 
 module.exports = { app, server };

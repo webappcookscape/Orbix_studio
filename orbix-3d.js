@@ -1069,18 +1069,17 @@
       clearcoatRoughness: 0.1
     });
 
-    // Physical Glass: True physical transmission, optical IOR, clearcoat and subtle tint
+    // Single-pass architectural glass (avoids Three.js extra full-scene transmission render pass per frame)
     this.materials.glass = new THREE.MeshPhysicalMaterial({
       color: 0xD8ECF8,
       transparent: true,
       opacity: 0.28,
-      roughness: 0.02,
-      metalness: 0.02,
-      transmission: 0.94,
-      ior: 1.52,
+      roughness: 0.05,
+      metalness: 0.08,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.02,
+      clearcoatRoughness: 0.04,
       reflectivity: 0.85,
+      depthWrite: false,
       side: THREE.DoubleSide
     });
   };
@@ -2885,24 +2884,27 @@
       else if (gTint.indexOf('grey') !== -1 || gTint.indexOf('smoke') !== -1) glassTintHex = 0x64748B;
       else if (gTint.indexOf('frost') !== -1) glassTintHex = 0xE2E8F0;
 
+      // Single-pass transparent glass avoids Three.js multi-pass transmission overhead during live 2D<->3D & orbiting
       var glassMat = (typeof THREE.MeshPhysicalMaterial === 'function') ?
         new THREE.MeshPhysicalMaterial({
           color: glassTintHex,
           transparent: true,
-          opacity: (gTint.indexOf('frost') !== -1) ? 0.65 : 0.22,
-          roughness: (gTint.indexOf('frost') !== -1) ? 0.35 : 0.02,
-          metalness: 0.05,
-          transmission: (gTint.indexOf('frost') !== -1) ? 0.72 : 0.94,
-          ior: 1.52,
+          opacity: (gTint.indexOf('frost') !== -1) ? 0.65 : 0.26,
+          roughness: (gTint.indexOf('frost') !== -1) ? 0.35 : 0.05,
+          metalness: 0.08,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05,
           reflectivity: 0.85,
-          envMapIntensity: 1.4
+          envMapIntensity: 1.35,
+          depthWrite: false
         }) :
         new THREE.MeshStandardMaterial({
           color: glassTintHex,
           transparent: true,
-          opacity: 0.38,
+          opacity: 0.36,
           roughness: 0.08,
-          metalness: 0.1
+          metalness: 0.1,
+          depthWrite: false
         });
 
       var glassPane = new THREE.Mesh(new THREE.BoxGeometry(shW - 2 * frameW + 12, shH - 2 * frameW + 12, 4), glassMat);
@@ -3028,19 +3030,56 @@
       // Deep clone the cached scene
       var model = sourceScene.clone(true);
       model.name = '__decor_model__';
+
+      // Strip stray SketchUp scale-figure people (Derrick, Steve, etc.) and floating Image# reference billboards
+      var strayRegex = /(__|^)(derrick|steve|chris|sophie|sang|lisanne|stacy|helen|marc|laura|heather|ty|nirvana|josh|susan|bryce|marcus|lauren|niraj|tiffany|image#\d+)(__|_|\b)/i;
+      var strayNodes = [];
+      var realMeshCount = 0;
+      model.traverse(function (child) {
+        if (child.isMesh) {
+          if (child.name && strayRegex.test(child.name)) {
+            strayNodes.push(child);
+          } else {
+            realMeshCount++;
+          }
+        }
+      });
+      if (realMeshCount > 0 && strayNodes.length > 0) {
+        strayNodes.forEach(function (n) {
+          if (n.parent) n.parent.remove(n);
+        });
+      }
+
       model.updateMatrixWorld(true);
 
-      // Compute bounding box
+      // Compute clean bounding box
       var bbox = new THREE.Box3().setFromObject(model);
       var size = new THREE.Vector3();
       bbox.getSize(size);
+
+      // Auto-align 90deg Y-rotation if elongated GLB footprint is swapped relative to target dims (W vs D)
+      if (dims && dims.W > 10 && dims.D > 10 && size.x > 0.001 && size.z > 0.001) {
+        var rawAspect = Math.max(size.x, size.z) / Math.min(size.x, size.z);
+        var tgtAspect = Math.max(dims.W, dims.D) / Math.min(dims.W, dims.D);
+        if (rawAspect > 1.25 && tgtAspect > 1.25) {
+          var err0 = Math.max((dims.W / size.x) / (dims.D / size.z), (dims.D / size.z) / (dims.W / size.x));
+          var err90 = Math.max((dims.W / size.z) / (dims.D / size.x), (dims.D / size.x) / (dims.W / size.z));
+          if (err90 * 1.45 < err0) {
+            model.rotation.y = Math.PI / 2;
+            model.updateMatrixWorld(true);
+            bbox = new THREE.Box3().setFromObject(model);
+            bbox.getSize(size);
+          }
+        }
+      }
+
       var center = new THREE.Vector3();
       bbox.getCenter(center);
 
       var wrapper = new THREE.Group();
       wrapper.name = '__decor_wrapper__';
 
-      // Center horizontally, ground bottom to 0
+      // Center horizontally, ground bottom cleanly to 0
       model.position.set(-center.x, -bbox.min.y, -center.z);
 
       // Enable realistic shadows and materials (FrontSide enables GPU backface culling for 60fps)
@@ -3066,17 +3105,30 @@
         }
       });
 
-      // Scale proportionally: maintain true aspect ratio without squishing
+      // Smart proportional scaling so models match real-world dimensions without shrinking tiny
       if (dims && dims.W && dims.H && dims.D && size.x > 0.001 && size.y > 0.001 && size.z > 0.001) {
         var sx = dims.W / size.x;
         var sy = dims.H / size.y;
         var sz = dims.D / size.z;
         var maxRatio = Math.max(sx / sy, sy / sx, sx / sz, sz / sx, sy / sz, sz / sy);
-        if (maxRatio > 1.35) {
-          var sUniform = Math.min(sx, sy, sz);
-          wrapper.scale.set(sUniform, sUniform, sUniform);
-        } else if (Math.abs(sx - 1) > 0.05 || Math.abs(sy - 1) > 0.05 || Math.abs(sz - 1) > 0.05) {
-          wrapper.scale.set(sx, sy, sz);
+        if (maxRatio <= 1.55) {
+          // Gentle fit directly to target W x H x D box
+          if (Math.abs(sx - 1) > 0.03 || Math.abs(sy - 1) > 0.03 || Math.abs(sz - 1) > 0.03) {
+            wrapper.scale.set(sx, sy, sz);
+          }
+        } else if (dims.D <= 120) {
+          // Thin wall-mounted items (TV, mirror, wall art): fit W and H cleanly without depth distorting scale
+          var sWall = Math.min(sx, sy);
+          wrapper.scale.set(sWall, sWall, Math.min(sz, sWall * 1.5));
+        } else if (dims.H <= 120) {
+          // Flat items (gas hob, cutlery tray, rug): fit horizontal W x D footprint cleanly
+          var sFlat = Math.min(sx, sz);
+          wrapper.scale.set(sFlat, Math.min(sy, sFlat * 1.5), sFlat);
+        } else {
+          // General furniture/decor: fit horizontal footprint W x D, cap height smoothly so nothing shrinks tiny
+          var sFoot = Math.min(sx, sz);
+          var sFinal = (size.y * sFoot > dims.H * 1.35) ? (dims.H * 1.2 / size.y) : sFoot;
+          wrapper.scale.set(sFinal, sFinal, sFinal);
         }
       }
 
@@ -3340,35 +3392,70 @@
                                             (name.indexOf('tv') !== -1) ? 'tv' : 'general'
     );
 
+    var isWallMountedDecor = (decorType === 'chimney' || decorType === 'hood' || decorType === 'tv' ||
+      decorType === 'mirror' || decorType === 'wall_art' || decorType === 'ro_purifier' ||
+      name.indexOf('wall art') !== -1 || name.indexOf('wall feature') !== -1 || name.indexOf('wall relief') !== -1);
+
+    var isFloorStandingDecor = !isWallMountedDecor && (
+      decorType === 'bed' || decorType === 'mariam_bed' || decorType === 'kid_bed' ||
+      decorType === 'sofa' || decorType === 'sofa_collection' || decorType === 'dining_table' ||
+      decorType === 'fridge' || decorType === 'washing_machine' || decorType === 'dishwasher' ||
+      decorType === 'chair' || decorType === 'stool' || decorType === 'floor_lamp' ||
+      decorType === 'partition' || decorType === 'ice_box' ||
+      (dims && (parseFloat(dims.H) >= 650 || parseFloat(dims.W) >= 950 || parseFloat(dims.D) >= 700))
+    );
+
     var defDecorElev = (decorType === 'chimney' || decorType === 'hood') ? 1500 :
       (decorType === 'ro_purifier') ? 1200 :
         (decorType === 'microwave') ? 1200 :
           (decorType === 'mirror') ? 800 :
-            (decorType === 'sink' || decorType === 'gas_hob') ? 850 : 0;
-    var elev = (furn.elevation !== undefined && furn.elevation !== null && furn.elevation !== '' && parseFloat(furn.elevation) > 0) ?
-      parseFloat(furn.elevation) :
-      ((furn.pos && furn.pos.z !== undefined && furn.pos.z !== null && parseFloat(furn.pos.z) > 0) ?
-        parseFloat(furn.pos.z) :
-        ((furn.elevation !== undefined && furn.elevation !== null && furn.elevation !== '') ? parseFloat(furn.elevation) : defDecorElev));
+            (decorType === 'sink' || decorType === 'gas_hob') ? 820 : 0;
 
-    // If still at floor level (0mm) but sitting on a modular unit (counter, table, desk, shelf), snap to unit top elevation
-    var isFloorStandingDecor = (decorType === 'bed' || decorType === 'mariam_bed' || decorType === 'kid_bed' ||
-      decorType === 'sofa' || decorType === 'sofa_collection' || decorType === 'dining_table' ||
-      decorType === 'fridge' || decorType === 'washing_machine' || decorType === 'dishwasher');
-    if (elev === 0 && !isFloorStandingDecor && this.currentPlan && Array.isArray(this.currentPlan.furniture)) {
+    var hasExplicitElev = (furn.elevation !== undefined && furn.elevation !== null && furn.elevation !== '');
+    var rawElev = hasExplicitElev ? parseFloat(furn.elevation) :
+      ((furn.pos && furn.pos.z !== undefined && furn.pos.z !== null && furn.pos.z !== '') ? parseFloat(furn.pos.z) : defDecorElev);
+    if (isNaN(rawElev)) rawElev = defDecorElev;
+
+    // Ground floor-standing decors that were accidentally elevated by older catalog defaults or auto-snap bugs
+    var elev = rawElev;
+    if (isFloorStandingDecor && !furn._userElevated && (elev === 850 || elev === 820 || elev === 720 || elev >= 700)) {
+      var slugL = String(furn.slug || '').toLowerCase();
+      var isLegacyBadElev = (slugL === 'decor_2' || slugL === 'x1' || slugL === 'x1_1' || slugL === 'group_338' ||
+        decorType === 'bed' || decorType === 'sofa' || decorType === 'chair' || decorType === 'stool' ||
+        decorType === 'dining_table' || decorType === 'fridge' || decorType === 'washing_machine' ||
+        decorType === 'dishwasher' || decorType === 'floor_lamp' || decorType === 'partition' ||
+        (decorType === 'plant' && dims && parseFloat(dims.H) >= 650));
+      if (isLegacyBadElev) elev = 0;
+    }
+
+    // Countertop snap: ONLY small tabletop/kitchen items snap to underlying FLOOR-LEVEL base/counter units (never wall/tall units!)
+    var canSnapCountertop = !isFloorStandingDecor && !isWallMountedDecor &&
+      (elev === 0 || decorType === 'sink' || decorType === 'gas_hob' || decorType === 'kitchen_decor');
+    if (canSnapCountertop && this.currentPlan && Array.isArray(this.currentPlan.furniture)) {
       var Core = (typeof window !== 'undefined' && window.OrbixCore) ? window.OrbixCore : null;
       var fX = (furn.pos && furn.pos.x) || 0;
       var fY = (furn.pos && furn.pos.y) || 0;
+      var matchedCounterTop = 0;
       for (var fIdx = 0; fIdx < this.currentPlan.furniture.length; fIdx++) {
         var oUnit = this.currentPlan.furniture[fIdx];
-        if (oUnit.id === furn.id || oUnit.isDecor || oUnit.category === 'decor' || oUnit.category === 'appliance_decor') continue;
+        if (!oUnit || oUnit.id === furn.id || oUnit.isDecor || oUnit.category === 'decor' || oUnit.category === 'appliance_decor') continue;
+        var oElev = (oUnit.elevation !== undefined && oUnit.elevation !== null && oUnit.elevation !== '') ? parseFloat(oUnit.elevation) : 0;
+        var oH = (oUnit.dimensions && oUnit.dimensions.H) ? parseFloat(oUnit.dimensions.H) : 720;
+        // Strictly ignore overhead wall/loft cabinets (oElev >= 300) and tall wardrobes/units (oH > 1150)
+        if (oElev >= 300 || oH < 300 || oH > 1150) continue;
         if (Core && Core.Vec2 && Core.getFurniturePolygon) {
           if (Core.Vec2.pointInPolygon({ x: fX, y: fY }, Core.getFurniturePolygon(oUnit))) {
-            var unitTop = (oUnit.elevation !== undefined && oUnit.elevation !== null ? parseFloat(oUnit.elevation) : 0) +
-              (oUnit.dimensions && oUnit.dimensions.H ? parseFloat(oUnit.dimensions.H) : 850);
-            if (unitTop > elev) elev = unitTop;
+            // Standard FM kitchen base carcass (700-740mm) has 100mm plinth + 20mm granite counter = 820mm finished top
+            var oCat = String(oUnit.category || '').toLowerCase();
+            var oName = String(oUnit.name || '').toLowerCase();
+            var isKitchenFmBase = (oCat.indexOf('kitchen') !== -1 || /(^|\b|_|-)(fm|fcm|fbcm)($|\b|_|-|\d+)/i.test(oName));
+            var unitTop = (isKitchenFmBase && oElev === 0 && oH >= 680 && oH <= 760) ? 820 : (oElev + oH);
+            if (unitTop > matchedCounterTop) matchedCounterTop = unitTop;
           }
         }
+      }
+      if (matchedCounterTop > 0) {
+        elev = matchedCounterTop;
       }
     }
 
@@ -5009,20 +5096,22 @@
       roughness: 0.2
     });
 
-    // Balustrade tempered glass material
+    // Balustrade tempered glass material (single-pass transparent glass for smooth live WebGL FPS)
     var glassMat = (typeof THREE.MeshPhysicalMaterial === 'function') ?
       new THREE.MeshPhysicalMaterial({
         color: 0xE0F2FE,
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.36,
         roughness: 0.05,
-        transmission: 0.85,
-        ior: 1.5
+        metalness: 0.08,
+        clearcoat: 1.0,
+        depthWrite: false
       }) :
       new THREE.MeshStandardMaterial({
         color: 0xBAE6FD,
         transparent: true,
-        opacity: 0.4
+        opacity: 0.4,
+        depthWrite: false
       });
 
     // Flight 1 Steps (Ascending from Y=0 to landing at Y=f1*riserH)

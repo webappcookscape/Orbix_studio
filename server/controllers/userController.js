@@ -58,9 +58,23 @@ class UserController {
     }
   }
 
-  // PUT /api/users/:id (Admin Only)
+  // PUT /api/users/:id (Admin Only; only primary admin can modify usr_admin / admin@cookscape.com)
   async update(req, res) {
     try {
+      const targetId = String(req.params.id || '');
+      const targetUser = await userService.getUserById(targetId);
+      const targetIsPrimary = targetId === 'usr_admin' ||
+        (targetUser && String(targetUser.email || '').trim().toLowerCase() === 'admin@cookscape.com');
+      const actorIsPrimary = req.user && (
+        req.user.id === 'usr_admin' ||
+        String(req.user.email || '').trim().toLowerCase() === 'admin@cookscape.com'
+      );
+      if (targetIsPrimary && !actorIsPrimary) {
+        return res.status(403).json({
+          success: false,
+          error: 'Forbidden: Only the primary administrator can modify the primary admin account.'
+        });
+      }
       const updated = await userService.updateUser(req.params.id, req.body);
       res.json({ success: true, user: updated });
     } catch (err) {

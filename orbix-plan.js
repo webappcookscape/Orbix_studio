@@ -4867,8 +4867,12 @@
     var dpr = Math.min(1.5, window.devicePixelRatio || 1);
     var w = this.container.clientWidth || 800;
     var h = this.container.clientHeight || 600;
-    this.canvas.width = Math.round(w * dpr);
-    this.canvas.height = Math.round(h * dpr);
+    var targetW = Math.round(w * dpr);
+    var targetH = Math.round(h * dpr);
+    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+      this.canvas.width = targetW;
+      this.canvas.height = targetH;
+    }
     if (this.ctx.setTransform) {
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     } else {

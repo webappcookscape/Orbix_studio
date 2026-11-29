@@ -17,7 +17,7 @@ exports.getBlenderStatus = (req, res) => {
 exports.createRenderJob = (req, res) => {
   try {
     const { cyclesData, preset, lighting, projectId } = req.body || {};
-    const userId = req.user ? req.user.id : (req.session && req.session.userId ? req.session.userId : (req.headers['x-user-id'] || 'anonymous'));
+    const userId = req.user.id;
 
     if (!cyclesData) {
       return res.status(400).json({
@@ -57,6 +57,9 @@ exports.getRenderJob = (req, res) => {
       error: 'Render job not found.'
     });
   }
+  if (req.user.role !== 'admin' && job.userId && String(job.userId) !== String(req.user.id)) {
+    return res.status(403).json({ success: false, error: 'Forbidden: Access denied.' });
+  }
   res.json({
     success: true,
     job
@@ -64,7 +67,7 @@ exports.getRenderJob = (req, res) => {
 };
 
 exports.listRenderJobs = (req, res) => {
-  const userId = req.user ? req.user.id : (req.session && req.session.userId ? req.session.userId : (req.headers['x-user-id'] || 'anonymous'));
+  const userId = req.user.id;
   const projectId = req.query.projectId;
   const jobs = renderService.listJobs(userId, projectId);
   res.json({
@@ -75,6 +78,10 @@ exports.listRenderJobs = (req, res) => {
 
 exports.cancelRenderJob = (req, res) => {
   const jobId = req.params.id;
+  const job = renderService.getJob(jobId);
+  if (job && req.user.role !== 'admin' && job.userId && String(job.userId) !== String(req.user.id)) {
+    return res.status(403).json({ success: false, error: 'Forbidden: Access denied.' });
+  }
   const success = renderService.cancelJob(jobId);
   res.json({
     success,
