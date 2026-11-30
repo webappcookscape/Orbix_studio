@@ -1423,7 +1423,16 @@
           window.OrbixUI.render3DHome();
         }
       } else if (typeof window !== 'undefined' && window.OrbixUI) {
-        window.OrbixUI._3dDirty = true;
+        if (deletedFurnIds.length > 0 && !hasWallOrRoomOrOpening) {
+          deletedFurnIds.forEach(function (fId) {
+            if (typeof window.OrbixUI.syncFurnitureDelta === 'function') {
+              window.OrbixUI.syncFurnitureDelta(fId, true);
+            }
+          });
+        } else {
+          window.OrbixUI._structureDirty = true;
+          window.OrbixUI._3dDirty = true;
+        }
       }
     }
   };
@@ -2046,6 +2055,9 @@
           angle = Math.round(angle / step) * step;
         }
         fn.rotY = angle;
+        if (typeof window !== 'undefined' && window.OrbixUI && typeof window.OrbixUI.syncFurnitureTransform === 'function') {
+          window.OrbixUI.syncFurnitureTransform(fn.id, fn.pos, fn.rotY, fn.elevation);
+        }
         self.requestRender();
         return;
       }
@@ -2088,6 +2100,9 @@
           self.dragState.furniture.rotY = snapRes.rotY;
         }
         self.dragState.snapInfo = snapRes;
+        if (typeof window !== 'undefined' && window.OrbixUI && typeof window.OrbixUI.syncFurnitureTransform === 'function') {
+          window.OrbixUI.syncFurnitureTransform(self.dragState.furniture.id, self.dragState.furniture.pos, self.dragState.furniture.rotY, self.dragState.furniture.elevation);
+        }
 
         var rooms = self.project.plan.rooms || [];
         for (var rm = 0; rm < rooms.length; rm++) {
@@ -2437,7 +2452,7 @@
 
         if (self.dragState.type === 'rotate_furniture') {
           self.pushHistory('Rotate Furniture');
-          if (typeof self.onPlanChange === 'function') self.onPlanChange();
+          if (typeof self.onPlanChange === 'function') self.onPlanChange({ targetFurn: self.dragState.furniture, transformOnly: true });
         } else if (self.dragState.type === 'move_furniture') {
           if (!self.dragState.hasMoved && self.dragState.matchingHits && self.dragState.matchingHits.length > 1) {
             // User performed a stationary click on stacked units (e.g. wall unit above floor unit):
@@ -2469,7 +2484,7 @@
           }
           if (self.dragState.hasMoved) {
             self.pushHistory('Move Furniture');
-            if (typeof self.onPlanChange === 'function') self.onPlanChange();
+            if (typeof self.onPlanChange === 'function') self.onPlanChange({ targetFurn: self.dragState.furniture, transformOnly: true });
           }
         } else if (self.dragState.type === 'move_opening') {
           Core.detectRooms(self.project);
@@ -2501,7 +2516,10 @@
             window.OrbixUI.persistUnderlay();
           }
           if (window.OrbixUI.syncProjectUnitsTo3DStudio) window.OrbixUI.syncProjectUnitsTo3DStudio();
-          if (window.OrbixUI.render3DHome) window.OrbixUI.render3DHome(true);
+          var isDesignActive = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
+          if (isDesignActive && window.OrbixUI.render3DHome) {
+            window.OrbixUI.render3DHome(true);
+          }
         }
       }
       if (e && e.button === 2 && self.rightDownScreen) {

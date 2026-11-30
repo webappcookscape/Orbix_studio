@@ -6505,6 +6505,57 @@
     }
   };
 
+  /* Incremental GPU delta transform update: zero allocation, direct 4x4 matrix update */
+  ArchitecturalRenderer.prototype.updateFurnitureTransform = function (furnId, pos, rotY, elevation) {
+    if (!this.group || !furnId) return null;
+    var mesh = null;
+    if (typeof this.group.getObjectByName === 'function') {
+      mesh = this.group.getObjectByName('Furniture_' + furnId);
+    }
+    if (!mesh && this.group.children) {
+      for (var i = 0; i < this.group.children.length; i++) {
+        var c = this.group.children[i];
+        if (c && c.userData && c.userData.furnitureId === furnId) {
+          mesh = c;
+          break;
+        }
+      }
+    }
+    if (!mesh) {
+      var proj = this.currentProject || (window.OrbixUI && window.OrbixUI.project);
+      var plan = proj && proj.plan;
+      var furn = plan && plan.furniture && plan.furniture.find(function (f) { return f.id === furnId; });
+      if (furn) return this.addOrUpdateFurnitureMesh(furn);
+      return null;
+    }
+
+    if (pos) {
+      var posX = (pos.x !== undefined) ? pos.x : mesh.position.x;
+      var posZ = (pos.y !== undefined) ? pos.y : mesh.position.z;
+      var elev = (elevation !== undefined && elevation !== null && parseFloat(elevation) >= 0) ?
+        parseFloat(elevation) : ((pos.z !== undefined) ? pos.z : mesh.position.y);
+      mesh.position.set(posX, elev, posZ);
+    }
+    if (rotY !== undefined) {
+      mesh.rotation.y = -rotY;
+    }
+    if (typeof mesh.updateMatrix === 'function') mesh.updateMatrix();
+    if (typeof mesh.updateMatrixWorld === 'function') mesh.updateMatrixWorld(true);
+
+    if (window.__cc && window.__cc.gl) {
+      var gl = window.__cc.gl;
+      if (gl.getGizmoFurnId && gl.getGizmoFurnId() === furnId && gl.gizmoSet) {
+        gl.gizmoSet(mesh, furnId);
+      }
+      if (gl.apply) gl.apply(true);
+    }
+    return mesh;
+  };
+
+  ArchitecturalRenderer.prototype.updateSingleFurnitureMesh = function (furn) {
+    return this.addOrUpdateFurnitureMesh(furn);
+  };
+
   /* ─────────────────────────────────────────────────────────────────────────────
      TRIMBLE SKETCHUP (.SKP / COLLADA .DAE) EXPORT ENGINE
      Serializes entire 3D project geometry (walls, cutouts, doors, windows,

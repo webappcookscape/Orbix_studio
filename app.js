@@ -6769,9 +6769,14 @@
         window._isTransitioningTo3D = false;
       }
 
-      if (window.OrbixUI) window.OrbixUI._3dDirty = true;
+      var sceneObj = GL && GL.getScene ? GL.getScene() : null;
+      var homeObj = sceneObj && sceneObj.getObjectByName ? sceneObj.getObjectByName("OrbixHome3D") : null;
+      var curProj = window.OrbixUI && (window.OrbixUI.project || (window.OrbixUI.editor && window.OrbixUI.editor.project));
+      var curProjId = curProj ? String(curProj.id || curProj._projectId || "") : "";
+      var is3DWarm = !!(homeObj && window.OrbixUI && window.OrbixUI.archRenderer && window.OrbixUI.archRenderer.group &&
+                        window.OrbixUI._lastRendered3DProjId === curProjId && !window.OrbixUI._structureDirty);
 
-      var run3DBackendWork = function () {
+      var run3DBackendWork = function (forceRebuild) {
         if (activeSwitchSeq !== setView._designSwitchSeq) {
           set3DLoaderVisible(false);
           return;
@@ -6787,7 +6792,11 @@
             window.OrbixUI.syncProjectUnitsTo3DStudio();
           }
           if (window.OrbixUI && typeof window.OrbixUI.render3DHome === 'function') {
-            window.OrbixUI.render3DHome(true, undefined, undefined, true);
+            if (forceRebuild) {
+              window.OrbixUI.render3DHome(true, undefined, undefined, true);
+            } else {
+              window.OrbixUI.render3DHome(true, undefined, undefined, false);
+            }
           } else if (typeof buildScene === 'function') {
             buildScene();
           }
@@ -6816,22 +6825,29 @@
           }
       };
 
-      var texturesReady = !!(window.ORBIX_DADO_TEXTURES && window.ORBIX_FLOOR_TEXTURES && window.ORBIX_COUNTERTOP_TEXTURES);
-      set3DLoaderVisible(true, texturesReady ? "Building 3D Studio..." : "Loading 3D textures...");
-      if (!texturesReady && window.OrbixLazyLoader && typeof window.OrbixLazyLoader.load3DTextures === 'function') {
-        window.OrbixLazyLoader.load3DTextures().then(function () {
-          if (activeSwitchSeq !== setView._designSwitchSeq) {
-            set3DLoaderVisible(false);
-            return;
-          }
-          if (window.OrbixUI) window.OrbixUI._3dDirty = true;
-          requestAnimationFrame(run3DBackendWork);
-        });
+      if (is3DWarm) {
+        // Instant 0ms Native CAD Transition: scene is live, no loader, pure incremental sync!
+        set3DLoaderVisible(false);
+        run3DBackendWork(false);
       } else {
-        // Yield 1 animation frame so the tab switch & loader paint cleanly before heavy WebGL build
-        requestAnimationFrame(function () {
-          setTimeout(run3DBackendWork, 0);
-        });
+        if (window.OrbixUI) window.OrbixUI._3dDirty = true;
+        var texturesReady = !!(window.ORBIX_DADO_TEXTURES && window.ORBIX_FLOOR_TEXTURES && window.ORBIX_COUNTERTOP_TEXTURES);
+        set3DLoaderVisible(true, texturesReady ? "Building 3D Studio..." : "Loading 3D textures...");
+        if (!texturesReady && window.OrbixLazyLoader && typeof window.OrbixLazyLoader.load3DTextures === 'function') {
+          window.OrbixLazyLoader.load3DTextures().then(function () {
+            if (activeSwitchSeq !== setView._designSwitchSeq) {
+              set3DLoaderVisible(false);
+              return;
+            }
+            if (window.OrbixUI) window.OrbixUI._3dDirty = true;
+            requestAnimationFrame(function () { run3DBackendWork(true); });
+          });
+        } else {
+          // Yield 1 animation frame so loader paints before initial scene compilation
+          requestAnimationFrame(function () {
+            setTimeout(function () { run3DBackendWork(true); }, 0);
+          });
+        }
       }
     }
     if (v === "panels") renderPanels();

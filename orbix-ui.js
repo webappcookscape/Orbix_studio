@@ -297,18 +297,27 @@
 
           if (self.syncProjectUnitsTo3DStudio) self.syncProjectUnitsTo3DStudio();
 
-          // Lazy / Incremental 3D: only update if 3D Studio is currently visible
+          // Native CAD Incremental 3D: Update only dirty units without marking full scene dirty
           var isDesignActive = document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
-          if (isDesignActive) {
-            var targetFurn = changeContext && changeContext.targetFurn;
-            if (targetFurn && self.archRenderer && self.archRenderer.group && typeof self.archRenderer.addOrUpdateFurnitureMesh === 'function') {
-              self.archRenderer.addOrUpdateFurnitureMesh(targetFurn);
-            } else if (self.render3DHome) {
+          var targetFurn = changeContext && changeContext.targetFurn;
+          if (targetFurn && targetFurn.id) {
+            if (changeContext && changeContext.transformOnly) {
+              self.syncFurnitureTransform(targetFurn.id, targetFurn.pos, targetFurn.rotY, targetFurn.elevation);
+            } else {
+              self.syncFurnitureDelta(targetFurn.id);
+            }
+            if (isDesignActive && self.render3DHome) {
+              self.render3DHome(true, undefined, targetFurn.id);
+            }
+          } else if (changeContext && changeContext.removedFurnId) {
+            self.syncFurnitureDelta(changeContext.removedFurnId, true);
+          } else {
+            // Structural change (walls, rooms, openings)
+            self._structureDirty = true;
+            self._3dDirty = true;
+            if (isDesignActive && self.render3DHome) {
               self.render3DHome(true);
             }
-            self._3dDirty = false;
-          } else {
-            self._3dDirty = true;
           }
         },
         onSelectionChange: function (selected) {
@@ -9733,6 +9742,43 @@
       this.syncProjectUnitsTo3DStudio();
     },
 
+    syncFurnitureTransform: function (furnId, pos, rotY, elevation) {
+      if (!furnId) return;
+      if (!this._dirtyFurnIds) this._dirtyFurnIds = new Set();
+      if (!this._dirtyFurnTransforms) this._dirtyFurnTransforms = new Set();
+      this._dirtyFurnIds.add(furnId);
+      this._dirtyFurnTransforms.add(furnId);
+
+      // If archRenderer group is alive in memory, perform immediate GPU matrix update (< 0.01ms)
+      if (this.archRenderer && this.archRenderer.group && typeof this.archRenderer.updateFurnitureTransform === 'function') {
+        this.archRenderer.updateFurnitureTransform(furnId, pos, rotY, elevation);
+      }
+    },
+
+    syncFurnitureDelta: function (furnId, isRemoved) {
+      if (!furnId) return;
+      if (!this._dirtyFurnIds) this._dirtyFurnIds = new Set();
+      this._dirtyFurnIds.add(furnId);
+
+      if (this.archRenderer && this.archRenderer.group) {
+        if (isRemoved) {
+          if (typeof this.archRenderer.removeFurnitureMesh === 'function') {
+            this.archRenderer.removeFurnitureMesh(furnId);
+          }
+          this._dirtyFurnIds.delete(furnId);
+          if (this._dirtyFurnTransforms) this._dirtyFurnTransforms.delete(furnId);
+        } else {
+          var plan = this.getPlan();
+          var furn = plan && plan.furniture && plan.furniture.find(function (it) { return it.id === furnId; });
+          if (furn && typeof this.archRenderer.addOrUpdateFurnitureMesh === 'function') {
+            this.archRenderer.addOrUpdateFurnitureMesh(furn);
+            this._dirtyFurnIds.delete(furnId);
+            if (this._dirtyFurnTransforms) this._dirtyFurnTransforms.delete(furnId);
+          }
+        }
+      }
+    },
+
     render3DHome: function (keepCamera, isolatedRoomId, targetFurnId, forceHardRefresh, skipImmediateRender) {
       if (typeof THREE === 'undefined' || !window.__cc || !window.__cc.gl) return;
       var gl = window.__cc.gl;
@@ -9776,7 +9822,27 @@
         var curProjId = proj ? String(proj.id || proj._projectId || '') : '';
 
         // Instant Fast-Path: Only if NOT hard-refreshing, NOT dirty, 3D home already built, and same project!
-        if (!forceHardRefresh && !this._3dDirty && homeObj && this.archRenderer.group && this._lastRendered3DProjId === curProjId && isolatedRoomId === undefined) {
+        if (!forceHardRefresh && !this._3dDirty && homeObj && this.archRenderer.group && this._lastRendered3DProjId === curProjId && isolatedRoomId === undefined && !this._structureDirty) {
+          // If individual furniture items changed while away from 3D, reconcile only them!
+          if (this._dirtyFurnIds && this._dirtyFurnIds.size > 0) {
+            var selfUi = this;
+            var planP = this.getPlan();
+            this._dirtyFurnIds.forEach(function (fId) {
+              var it = planP && planP.furniture && planP.furniture.find(function (f) { return f.id === fId; });
+              if (it) {
+                if (selfUi._dirtyFurnTransforms && selfUi._dirtyFurnTransforms.has(fId) && typeof selfUi.archRenderer.updateFurnitureTransform === 'function') {
+                  selfUi.archRenderer.updateFurnitureTransform(it.id, it.pos, it.rotY, it.elevation);
+                } else if (typeof selfUi.archRenderer.addOrUpdateFurnitureMesh === 'function') {
+                  selfUi.archRenderer.addOrUpdateFurnitureMesh(it);
+                }
+              } else if (typeof selfUi.archRenderer.removeFurnitureMesh === 'function') {
+                selfUi.archRenderer.removeFurnitureMesh(fId);
+              }
+            });
+            this._dirtyFurnIds.clear();
+            if (this._dirtyFurnTransforms) this._dirtyFurnTransforms.clear();
+          }
+          this._3dDirty = false;
           if (gl.apply) gl.apply();
           if (gl.settle) gl.settle();
           return;
@@ -9803,6 +9869,10 @@
         }
         try {
           this.archRenderer.buildHome(proj, this.currentIsolatedRoomId);
+          this._structureDirty = false;
+          this._3dDirty = false;
+          if (this._dirtyFurnIds) this._dirtyFurnIds.clear();
+          if (this._dirtyFurnTransforms) this._dirtyFurnTransforms.clear();
           if (gl.invalidateShadows) gl.invalidateShadows();
         } catch (homeErr) {
           console.error('[Orbix UI] Error building 3D home:', homeErr);
@@ -12074,10 +12144,12 @@
   }
 
   // Auto initialize on DOM ready
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { OrbixUI.init(); });
-  } else {
-    OrbixUI.init();
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () { OrbixUI.init(); });
+    } else {
+      OrbixUI.init();
+    }
   }
 
 })(typeof globalThis !== 'undefined' ? globalThis : this);
