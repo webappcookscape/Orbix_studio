@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -18,7 +19,11 @@
       --warn-bg: #FEF3C7;
       --warn-fg: #92400E;
     }
-    * { box-sizing: border-box; }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       margin: 0;
       font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
@@ -26,6 +31,7 @@
       color: var(--forest);
       min-height: 100vh;
     }
+
     .topbar {
       position: sticky;
       top: 0;
@@ -40,11 +46,13 @@
       gap: 12px;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
     }
+
     .brand {
       display: flex;
       align-items: center;
       gap: 12px;
     }
+
     .brand-tag {
       background: var(--crimson);
       color: #fff;
@@ -54,8 +62,18 @@
       border-radius: 5px;
       font-size: 12px;
     }
-    .brand-title { font-size: 15px; font-weight: 700; }
-    .brand-sub { font-size: 11.5px; color: #CBD5E1; margin-top: 1px; }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .brand-sub {
+      font-size: 11.5px;
+      color: #CBD5E1;
+      margin-top: 1px;
+    }
+
     .status-pill {
       padding: 6px 14px;
       border-radius: 999px;
@@ -63,14 +81,23 @@
       font-weight: 700;
       letter-spacing: 0.02em;
     }
-    .status-pill.is-pending { background: var(--warn-bg); color: var(--warn-fg); }
-    .status-pill.is-approved { background: var(--ok-bg); color: var(--ok-fg); }
+
+    .status-pill.is-pending {
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+    }
+
+    .status-pill.is-approved {
+      background: var(--ok-bg);
+      color: var(--ok-fg);
+    }
 
     .container {
       max-width: 1280px;
       margin: 22px auto 60px auto;
       padding: 0 16px;
     }
+
     .review-flow {
       display: flex;
       flex-direction: column;
@@ -85,6 +112,7 @@
       overflow: hidden;
       box-shadow: 0 10px 28px rgba(8, 35, 27, 0.07);
     }
+
     .all-variants-head {
       background: linear-gradient(90deg, #08231B 0%, #113B2F 100%);
       color: #fff;
@@ -95,6 +123,7 @@
       flex-wrap: wrap;
       gap: 10px;
     }
+
     .all-variants-head h3 {
       margin: 0;
       font-size: 15px;
@@ -103,11 +132,13 @@
       align-items: center;
       gap: 8px;
     }
+
     .all-variants-head p {
       margin: 3px 0 0 0;
       font-size: 11.5px;
       color: #CBD5E1;
     }
+
     .variant-count-badge {
       font-size: 11px;
       font-weight: 700;
@@ -117,6 +148,7 @@
       padding: 3px 10px;
       border-radius: 999px;
     }
+
     .all-variants-scroll {
       padding: 14px 18px;
       display: flex;
@@ -128,17 +160,21 @@
       scrollbar-width: thin;
       scrollbar-color: #CBD5E1 #F1E9DF;
     }
+
     .all-variants-scroll::-webkit-scrollbar {
       height: 7px;
     }
+
     .all-variants-scroll::-webkit-scrollbar-thumb {
       background: #CBD5E1;
       border-radius: 4px;
     }
+
     .all-variants-scroll::-webkit-scrollbar-track {
       background: #F1E9DF;
       border-radius: 4px;
     }
+
     .ref-var-item {
       flex: 0 0 185px;
       display: flex;
@@ -152,28 +188,33 @@
       cursor: pointer;
       position: relative;
     }
+
     .ref-var-item:hover {
       transform: translateY(-2px);
       box-shadow: 0 6px 16px rgba(8, 35, 27, 0.09);
       border-color: #B4A694;
     }
+
     .ref-var-item.is-selected {
       background: #FEF2F2;
       border-color: #C00000;
       border-width: 2px;
       box-shadow: 0 4px 14px rgba(192, 0, 0, 0.14);
     }
+
     .ref-var-name {
       font-size: 13px;
       font-weight: 800;
       color: var(--forest);
       line-height: 1.3;
     }
+
     .ref-var-sub {
       font-size: 11px;
       color: var(--muted);
       margin: 6px 0 10px 0;
     }
+
     .ref-var-badge {
       display: inline-block;
       margin-top: 4px;
@@ -186,6 +227,7 @@
       letter-spacing: 0.02em;
       width: fit-content;
     }
+
     .ref-var-price {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 15px;
@@ -196,6 +238,7 @@
       margin-top: auto;
       white-space: nowrap;
     }
+
     .ref-var-item.is-selected .ref-var-price {
       border-top-color: #FECACA;
     }
@@ -206,6 +249,7 @@
       flex-direction: column;
       gap: 22px;
     }
+
     .meta-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -217,6 +261,7 @@
       gap: 12px 18px;
       box-shadow: 0 6px 20px rgba(8, 35, 27, 0.05);
     }
+
     .meta-item label {
       display: block;
       font-size: 10.5px;
@@ -226,6 +271,7 @@
       font-weight: 700;
       margin-bottom: 3px;
     }
+
     .meta-item .val {
       font-size: 14px;
       font-weight: 700;
@@ -243,7 +289,10 @@
       font-size: 13.5px;
       line-height: 1.5;
     }
-    .approved-banner.is-visible { display: block; }
+
+    .approved-banner.is-visible {
+      display: block;
+    }
 
     .variant-card {
       background: var(--card);
@@ -253,6 +302,7 @@
       margin-bottom: 22px;
       box-shadow: 0 10px 28px rgba(8, 35, 27, 0.07);
     }
+
     .variant-head {
       background: linear-gradient(90deg, #08231B 0%, #113B2F 100%);
       color: #fff;
@@ -263,24 +313,29 @@
       flex-wrap: wrap;
       gap: 10px;
     }
+
     .variant-head h2 {
       margin: 0;
       font-size: 17px;
       letter-spacing: 0.03em;
     }
+
     .variant-head .scope {
       font-size: 12px;
       color: #CBD5E1;
     }
+
     .variant-body {
       padding: 18px 20px 20px 20px;
     }
+
     table {
       width: 100%;
       border-collapse: collapse;
       margin-bottom: 16px;
       font-size: 13.5px;
     }
+
     th {
       text-align: left;
       padding: 9px 12px;
@@ -290,14 +345,30 @@
       letter-spacing: 0.04em;
       text-transform: uppercase;
     }
-    th.crimson-hdr { background: var(--crimson); }
-    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    th.crimson-hdr {
+      background: var(--crimson);
+    }
+
+    th.num,
+    td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
     td {
       padding: 9px 12px;
       border-bottom: 1px solid #EAE2D7;
     }
-    tr:nth-child(even) td { background: #FAF6F0; }
-    tr.discount-row td { background: #FFF7ED !important; }
+
+    tr:nth-child(even) td {
+      background: #FAF6F0;
+    }
+
+    tr.discount-row td {
+      background: #FFF7ED !important;
+    }
+
     tr.total-row td {
       background: var(--gold-bg) !important;
       border-top: 2px solid var(--crimson);
@@ -305,15 +376,18 @@
       font-weight: 800;
       font-size: 15px;
     }
+
     tr.total-row td.num {
       color: var(--crimson);
       font-size: 17px;
     }
+
     .disc-input-wrap {
       display: inline-flex;
       align-items: center;
       gap: 6px;
     }
+
     .disc-input {
       width: 78px;
       padding: 5px 8px;
@@ -325,16 +399,19 @@
       background: #fff;
       text-align: right;
     }
+
     .disc-input:focus {
       outline: none;
       box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.2);
     }
+
     .amt-input-wrap {
       display: inline-flex;
       align-items: center;
       justify-content: flex-end;
       gap: 5px;
     }
+
     .amt-input {
       width: 118px;
       padding: 5px 8px;
@@ -346,11 +423,13 @@
       background: #fff;
       text-align: right;
     }
+
     .amt-input:focus {
       outline: none;
       border-color: #EA580C;
       box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.18);
     }
+
     .disc-saved-hint {
       display: block;
       font-size: 11px;
@@ -358,6 +437,7 @@
       color: #15803D;
       margin-top: 2px;
     }
+
     .scope-strip {
       font-size: 12px;
       color: var(--muted);
@@ -372,21 +452,71 @@
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
     }
+
     @media (max-width: 640px) {
-      .topbar { padding: 12px 14px; }
-      .brand-title { font-size: 14px; }
-      .container { margin: 14px auto 40px auto; padding: 0 10px; }
-      .meta-card { padding: 14px; gap: 10px; grid-template-columns: 1fr 1fr; }
-      .variant-head { padding: 12px 14px; }
-      .variant-head h2 { font-size: 15px; }
-      .variant-body { padding: 12px 12px 16px 12px; }
-      table { font-size: 12.5px; }
-      th, td { padding: 8px 8px; }
-      .disc-input { width: 66px; font-size: 16px; padding: 6px; }
-      .amt-input { width: 96px; font-size: 16px; padding: 6px; }
-      .field input { font-size: 16px; min-height: 44px; }
-      .approve-btn { min-height: 48px; font-size: 14.5px; }
+      .topbar {
+        padding: 12px 14px;
+      }
+
+      .brand-title {
+        font-size: 14px;
+      }
+
+      .container {
+        margin: 14px auto 40px auto;
+        padding: 0 10px;
+      }
+
+      .meta-card {
+        padding: 14px;
+        gap: 10px;
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .variant-head {
+        padding: 12px 14px;
+      }
+
+      .variant-head h2 {
+        font-size: 15px;
+      }
+
+      .variant-body {
+        padding: 12px 12px 16px 12px;
+      }
+
+      table {
+        font-size: 12.5px;
+      }
+
+      th,
+      td {
+        padding: 8px 8px;
+      }
+
+      .disc-input {
+        width: 66px;
+        font-size: 16px;
+        padding: 6px;
+      }
+
+      .amt-input {
+        width: 96px;
+        font-size: 16px;
+        padding: 6px;
+      }
+
+      .field input {
+        font-size: 16px;
+        min-height: 44px;
+      }
+
+      .approve-btn {
+        min-height: 48px;
+        font-size: 14.5px;
+      }
     }
+
     .approval-box {
       background: var(--card);
       border: 2px solid var(--forest);
@@ -394,24 +524,31 @@
       padding: 20px 22px;
       box-shadow: 0 12px 32px rgba(8, 35, 27, 0.1);
     }
+
     .approval-box h3 {
       margin: 0 0 6px 0;
       font-size: 16px;
     }
+
     .approval-box p {
       margin: 0 0 14px 0;
       font-size: 13px;
       color: var(--muted);
     }
+
     .approval-grid {
       display: grid;
       grid-template-columns: 1fr 1.6fr;
       gap: 12px;
       margin-bottom: 14px;
     }
+
     @media (max-width: 640px) {
-      .approval-grid { grid-template-columns: 1fr; }
+      .approval-grid {
+        grid-template-columns: 1fr;
+      }
     }
+
     .field label {
       display: block;
       font-size: 11.5px;
@@ -419,6 +556,7 @@
       color: #475569;
       margin-bottom: 4px;
     }
+
     .field input {
       width: 100%;
       padding: 9px 11px;
@@ -426,6 +564,7 @@
       border-radius: 7px;
       font-size: 13.5px;
     }
+
     .approve-btn {
       width: 100%;
       padding: 13px 18px;
@@ -438,8 +577,16 @@
       cursor: pointer;
       transition: background 0.15s ease;
     }
-    .approve-btn:hover { background: #166534; }
-    .approve-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    .approve-btn:hover {
+      background: #166534;
+    }
+
+    .approve-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
     .err-card {
       background: #FEF2F2;
       border: 1px solid #FCA5A5;
@@ -450,6 +597,7 @@
       text-align: center;
       margin-top: 30px;
     }
+
     .loading-card {
       text-align: center;
       padding: 50px 20px;
@@ -458,13 +606,15 @@
     }
   </style>
 </head>
+
 <body>
   <header class="topbar">
     <div class="brand">
       <div class="brand-tag">COOKSCAPE</div>
       <div>
         <div class="brand-title" id="hdrTitle">Commercial Quotation — Head Review</div>
-        <div class="brand-sub" id="hdrSub">Edit variant discounts below and approve to unlock full client quotation link</div>
+        <div class="brand-sub" id="hdrSub">Edit variant discounts below and approve to unlock full client quotation link
+        </div>
       </div>
     </div>
     <div id="statusPill" class="status-pill is-pending">⏳ Loading...</div>
@@ -717,8 +867,8 @@
         var allVarRef = Array.isArray(r.allVariantsPricing) && r.allVariantsPricing.length
           ? r.allVariantsPricing
           : state.variants.map(function (v) {
-              return { tierKey: v.tierKey, tierTitle: v.tierTitle || v.tierKey, unitCount: 0, grandTotal: v.grandTotal || 0, selected: true };
-            });
+            return { tierKey: v.tierKey, tierTitle: v.tierTitle || v.tierKey, unitCount: 0, grandTotal: v.grandTotal || 0, selected: true };
+          });
         var selectedKeySet = {};
         state.variants.forEach(function (v, vIdx) { selectedKeySet[String(v.tierKey || '').toLowerCase()] = { variant: v, idx: vIdx }; });
 
@@ -819,37 +969,37 @@
             '      </td>' +
             '    </tr>' +
             (c.selectedAddons && c.selectedAddons.length ? ('<tr><td colspan="2" style="background:#FAF6F0;padding:6px 12px;font-size:11.5px;color:#334155;">' +
-              c.selectedAddons.map(function(it){
+              c.selectedAddons.map(function (it) {
                 var q = it.qty !== undefined ? it.qty : 1;
                 var r = (it.customRate !== undefined && it.customRate !== null && it.customRate !== '') ? Number(it.customRate) : Number(it.rate || 0);
                 var a = it.amount !== undefined ? Number(it.amount) : Math.round(q * r);
                 var uText = (it.unit === 'meter') ? (q + ' meters @ ₹' + r.toLocaleString('en-IN') + '/m') :
-                            ((it.unit === 'sqft') ? (q + ' sq.ft @ ₹' + r.toLocaleString('en-IN') + '/sqft') :
-                            ('Qty: ' + q + (r > 0 ? (' @ ₹' + r.toLocaleString('en-IN')) : '')));
+                  ((it.unit === 'sqft') ? (q + ' sq.ft @ ₹' + r.toLocaleString('en-IN') + '/sqft') :
+                    ('Qty: ' + q + (r > 0 ? (' @ ₹' + r.toLocaleString('en-IN')) : '')));
                 return '<div style="margin:2px 0;">• <b>' + esc(it.name) + '</b> (' + uText + ') &mdash; ₹' + a.toLocaleString('en-IN') + '</div>';
               }).join('') +
               '</td></tr>') : '') +
             ((c.accessoriesSet2Enabled || (c.selectedAddonsSet2 && c.selectedAddonsSet2.length) || c.baseAdditionalAccessoriesSet2) ? (
-            '    <tr data-row="accessoriesSet2" style="' + (c.accessoriesSet2Enabled ? '' : 'opacity:0.5;') + '">' +
-            '      <td><label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="rev-toggle" data-idx="' + idx + '" data-toggle="accessoriesSet2Enabled"' + (c.accessoriesSet2Enabled ? ' checked' : '') + '> <b>Accessories &mdash; Set 2 (Option B)</b> <span style="font-size:11px;color:#64748B;">(Enable / Disable)</span></label></td>' +
-            '      <td class="num">' +
-            '        <span class="amt-input-wrap" data-wrap="accSet2Input" style="display:' + (c.accessoriesSet2Enabled ? 'inline-flex' : 'none') + ';">' +
-            '          <span>₹</span><input type="number" step="100" min="0" class="amt-input" data-idx="' + idx + '" data-kind="accessoriesSet2" value="' + esc(c.baseAdditionalAccessoriesSet2 || 0) + '" placeholder="0">' +
-            '        </span>' +
-            '        <span data-f="accSet2Disabled" style="display:' + (c.accessoriesSet2Enabled ? 'none' : 'inline') + ';color:#64748B;">Disabled</span>' +
-            '      </td>' +
-            '    </tr>' +
-            (c.selectedAddonsSet2 && c.selectedAddonsSet2.length ? ('<tr><td colspan="2" style="background:#FAF6F0;padding:6px 12px;font-size:11.5px;color:#334155;">' +
-              c.selectedAddonsSet2.map(function(it){
-                var q = it.qty !== undefined ? it.qty : 1;
-                var r = (it.customRate !== undefined && it.customRate !== null && it.customRate !== '') ? Number(it.customRate) : Number(it.rate || 0);
-                var a = it.amount !== undefined ? Number(it.amount) : Math.round(q * r);
-                var uText = (it.unit === 'meter') ? (q + ' meters @ ₹' + r.toLocaleString('en-IN') + '/m') :
-                            ((it.unit === 'sqft') ? (q + ' sq.ft @ ₹' + r.toLocaleString('en-IN') + '/sqft') :
-                            ('Qty: ' + q + (r > 0 ? (' @ ₹' + r.toLocaleString('en-IN')) : '')));
-                return '<div style="margin:2px 0;">• <b>' + esc(it.name) + '</b> (' + uText + ') &mdash; ₹' + a.toLocaleString('en-IN') + '</div>';
-              }).join('') +
-              '</td></tr>') : '')
+              '    <tr data-row="accessoriesSet2" style="' + (c.accessoriesSet2Enabled ? '' : 'opacity:0.5;') + '">' +
+              '      <td><label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="rev-toggle" data-idx="' + idx + '" data-toggle="accessoriesSet2Enabled"' + (c.accessoriesSet2Enabled ? ' checked' : '') + '> <b>Accessories &mdash; Set 2 (Option B)</b> <span style="font-size:11px;color:#64748B;">(Enable / Disable)</span></label></td>' +
+              '      <td class="num">' +
+              '        <span class="amt-input-wrap" data-wrap="accSet2Input" style="display:' + (c.accessoriesSet2Enabled ? 'inline-flex' : 'none') + ';">' +
+              '          <span>₹</span><input type="number" step="100" min="0" class="amt-input" data-idx="' + idx + '" data-kind="accessoriesSet2" value="' + esc(c.baseAdditionalAccessoriesSet2 || 0) + '" placeholder="0">' +
+              '        </span>' +
+              '        <span data-f="accSet2Disabled" style="display:' + (c.accessoriesSet2Enabled ? 'none' : 'inline') + ';color:#64748B;">Disabled</span>' +
+              '      </td>' +
+              '    </tr>' +
+              (c.selectedAddonsSet2 && c.selectedAddonsSet2.length ? ('<tr><td colspan="2" style="background:#FAF6F0;padding:6px 12px;font-size:11.5px;color:#334155;">' +
+                c.selectedAddonsSet2.map(function (it) {
+                  var q = it.qty !== undefined ? it.qty : 1;
+                  var r = (it.customRate !== undefined && it.customRate !== null && it.customRate !== '') ? Number(it.customRate) : Number(it.rate || 0);
+                  var a = it.amount !== undefined ? Number(it.amount) : Math.round(q * r);
+                  var uText = (it.unit === 'meter') ? (q + ' meters @ ₹' + r.toLocaleString('en-IN') + '/m') :
+                    ((it.unit === 'sqft') ? (q + ' sq.ft @ ₹' + r.toLocaleString('en-IN') + '/sqft') :
+                      ('Qty: ' + q + (r > 0 ? (' @ ₹' + r.toLocaleString('en-IN')) : '')));
+                  return '<div style="margin:2px 0;">• <b>' + esc(it.name) + '</b> (' + uText + ') &mdash; ₹' + a.toLocaleString('en-IN') + '</div>';
+                }).join('') +
+                '</td></tr>') : '')
             ) : '') +
             '    <tr data-row="appliances" style="' + (c.appliancesEnabled ? '' : 'opacity:0.5;') + '">' +
             '      <td><label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" class="rev-toggle" data-idx="' + idx + '" data-toggle="appliancesEnabled"' + (c.appliancesEnabled ? ' checked' : '') + '> <b>Add ons</b> <span style="font-size:11px;color:#64748B;">(Enable / Disable)</span></label></td>' +
@@ -861,14 +1011,14 @@
             '      </td>' +
             '    </tr>' +
             (c.selectedCustomAddons && c.selectedCustomAddons.length ? ('<tr><td colspan="2" style="background:#FAF6F0;padding:6px 12px;font-size:11.5px;color:#334155;">' +
-              c.selectedCustomAddons.map(function(ap){
+              c.selectedCustomAddons.map(function (ap) {
                 var gBadge = ap.grade === 'premium' ? ' <span style="color:#B45309;font-weight:700;">[⭐ Premium]</span>' : ' <span style="color:#0369A1;font-weight:700;">[⚪ Regular]</span>';
                 var dimText = (ap.length > 0 && ap.width > 0) ? (' (' + ap.length + '\' &times; ' + ap.width + '\' = ' + ap.qty + ' sq.ft)') : (' (Qty: ' + ap.qty + ')');
                 return '<div style="margin:2px 0;">• <b>' + esc(ap.name) + '</b> &mdash; ' + (ap.gradeName ? esc(ap.gradeName) : '') + gBadge + dimText + ' &mdash; ₹' + Number(ap.amount || 0).toLocaleString('en-IN') + '</div>';
               }).join('') +
               '</td></tr>') : '') +
             (c.appliancesList && c.appliancesList.length ? ('<tr><td colspan="2" style="background:#FAF6F0;padding:6px 12px;font-size:11.5px;color:#334155;">' +
-              c.appliancesList.map(function(ap){ return '<div style="margin:2px 0;">• <b>' + esc(ap.name) + '</b> &mdash; ₹' + Number(ap.amount || ((ap.rate||0)*(ap.qty||1))).toLocaleString('en-IN') + '</div>'; }).join('') +
+              c.appliancesList.map(function (ap) { return '<div style="margin:2px 0;">• <b>' + esc(ap.name) + '</b> &mdash; ₹' + Number(ap.amount || ((ap.rate || 0) * (ap.qty || 1))).toLocaleString('en-IN') + '</div>'; }).join('') +
               '</td></tr>') : '') +
             '    <tr style="background:#F8FAFC;font-weight:700;">' +
             '      <td>Add-ons &amp; Accessories Subtotal</td>' +
@@ -1036,4 +1186,5 @@
     })();
   </script>
 </body>
+
 </html>

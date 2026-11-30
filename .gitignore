@@ -23,3 +23,5 @@ data/
 renders/jobs/
 renders/output/
 renders/*.json
+__pycache__/
+*.pyc

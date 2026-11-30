@@ -2696,16 +2696,21 @@
           return loadScript('orbix-a4-drawings.js?v=59');
         }
       };
-      // Gently warm 3D texture packs in the background after initial page load completes
+      // Proactively warm 3D texture packs in the background after initial page load completes
       if (typeof window !== 'undefined') {
-        window.addEventListener('load', function () {
+        var startWarming = function () {
           var warm = function () { api.load3DTextures(); };
           if (typeof window.requestIdleCallback === 'function') {
-            window.requestIdleCallback(warm, { timeout: 6000 });
+            window.requestIdleCallback(warm, { timeout: 800 });
           } else {
-            setTimeout(warm, 3500);
+            setTimeout(warm, 400);
           }
-        });
+        };
+        if (document.readyState === 'complete') {
+          startWarming();
+        } else {
+          window.addEventListener('load', startWarming);
+        }
       }
       return api;
     })();

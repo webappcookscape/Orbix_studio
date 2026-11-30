@@ -68,6 +68,7 @@
   ArchitecturalRenderer._floorTextures = ArchitecturalRenderer._floorTextures || {};
   ArchitecturalRenderer._floorMaterials = ArchitecturalRenderer._floorMaterials || {};
   ArchitecturalRenderer._countertopTextures = ArchitecturalRenderer._countertopTextures || {};
+  ArchitecturalRenderer._countertopMatCache = ArchitecturalRenderer._countertopMatCache || {};
 
   // Realistic Granite & Stone Countertop Material Generator
   ArchitecturalRenderer.getCountertopMaterial = function (counterColorName, dims) {
@@ -90,6 +91,10 @@
 
     if (b64 && typeof THREE !== 'undefined' && typeof Image !== 'undefined') {
       var texKey = counterColorName + '_' + Math.round(dims.W) + '_' + Math.round(dims.D);
+      var cMatKey = 'tex_' + texKey;
+      if (ArchitecturalRenderer._countertopMatCache[cMatKey]) {
+        return ArchitecturalRenderer._countertopMatCache[cMatKey];
+      }
       var tex = ArchitecturalRenderer._countertopTextures[texKey];
       if (!tex) {
         var img = new Image();
@@ -110,7 +115,7 @@
         ArchitecturalRenderer._countertopTextures[texKey] = tex;
       }
 
-      return new MatClass({
+      var texMat = new MatClass({
         map: tex,
         bumpMap: tex,
         bumpScale: 0.015,
@@ -121,6 +126,10 @@
         reflectivity: 0.20,
         envMapIntensity: 0.45
       });
+      texMat.userData = texMat.userData || {};
+      texMat.userData.isSharedCachedMaterial = true;
+      ArchitecturalRenderer._countertopMatCache[cMatKey] = texMat;
+      return texMat;
     }
 
     // Fallback procedural/color finish
@@ -137,7 +146,12 @@
       counterHex = ArchitecturalRenderer.resolveFinishColor(counterColorName, 0x1A1A1D);
     }
 
-    return new MatClass({
+    var colMatKey = 'col_' + counterHex;
+    if (ArchitecturalRenderer._countertopMatCache[colMatKey]) {
+      return ArchitecturalRenderer._countertopMatCache[colMatKey];
+    }
+
+    var colMat = new MatClass({
       color: counterHex,
       roughness: 0.65,
       metalness: 0.02,
@@ -146,6 +160,10 @@
       reflectivity: 0.20,
       envMapIntensity: 0.45
     });
+    colMat.userData = colMat.userData || {};
+    colMat.userData.isSharedCachedMaterial = true;
+    ArchitecturalRenderer._countertopMatCache[colMatKey] = colMat;
+    return colMat;
   };
 
   // Built-in Gas HOB Cooktop Builder for Countertop Integration
@@ -2531,6 +2549,7 @@
     return tex;
   };
 
+  ArchitecturalRenderer._laminateMatCache = ArchitecturalRenderer._laminateMatCache || {};
   ArchitecturalRenderer.resolveLaminateMaterial = function (matFin, defaultColor, isGlossOverride) {
     if (typeof THREE === 'undefined') return null;
     var str = (matFin && typeof matFin === 'object') ? String(matFin.finish || matFin.name || matFin.code || matFin.woodType || '') : String(matFin || '');
@@ -2557,14 +2576,25 @@
       if (lamItem && lamItem.kind === 'gloss') isGloss = true;
     }
 
-    // Fast Drafting Mode (Mode 1: Design Mode)
     var isDesignMode = (typeof window !== 'undefined' && window.orbixRenderMode === 'design');
+    var colorHex = (threeCol && typeof threeCol.getHex === 'function') ? threeCol.getHex() : (threeCol || 0);
+    var cacheKey = str + '_' + colorHex + '_' + (isGloss ? '1' : '0') + '_' + (isWood ? '1' : '0') + '_' + (isDesignMode ? 'd' : 'r');
+
+    if (ArchitecturalRenderer._laminateMatCache[cacheKey]) {
+      return ArchitecturalRenderer._laminateMatCache[cacheKey];
+    }
+
+    // Fast Drafting Mode (Mode 1: Design Mode)
     if (isDesignMode) {
-      return new THREE.MeshStandardMaterial({
+      var dMat = new THREE.MeshStandardMaterial({
         color: threeCol,
         roughness: isGloss ? 0.25 : 0.70,
         metalness: 0.0
       });
+      dMat.userData = dMat.userData || {};
+      dMat.userData.isSharedCachedMaterial = true;
+      ArchitecturalRenderer._laminateMatCache[cacheKey] = dMat;
+      return dMat;
     }
 
     // PBR Photorealistic Physical Material (Mode 2: Realistic & Mode 3: Client Presentation)
@@ -2608,15 +2638,24 @@
       matOpts.envMapIntensity = 0.85;
     }
 
-    return new MatClass(matOpts);
+    var pbrMat = new MatClass(matOpts);
+    pbrMat.userData = pbrMat.userData || {};
+    pbrMat.userData.isSharedCachedMaterial = true;
+    ArchitecturalRenderer._laminateMatCache[cacheKey] = pbrMat;
+    return pbrMat;
   };
 
+  ArchitecturalRenderer._handleMatCache = ArchitecturalRenderer._handleMatCache || {};
   ArchitecturalRenderer.getHandleMaterial = function (hFinish) {
     var fin = String(hFinish || 'black').toLowerCase();
+    if (ArchitecturalRenderer._handleMatCache[fin]) {
+      return ArchitecturalRenderer._handleMatCache[fin];
+    }
     var MatClass = (typeof THREE !== 'undefined' && typeof THREE.MeshPhysicalMaterial === 'function') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
 
+    var hMat;
     if (fin.indexOf('chrome') !== -1) {
-      return new MatClass({
+      hMat = new MatClass({
         color: 0xE2E8F0,
         roughness: 0.08,
         metalness: 0.96,
@@ -2625,9 +2664,8 @@
         reflectivity: 0.95,
         envMapIntensity: 1.5
       });
-    }
-    if (fin.indexOf('nickel') !== -1 || fin.indexOf('silver') !== -1 || fin.indexOf('steel') !== -1 || fin.indexOf('stainless') !== -1 || fin === 'ss') {
-      return new MatClass({
+    } else if (fin.indexOf('nickel') !== -1 || fin.indexOf('silver') !== -1 || fin.indexOf('steel') !== -1 || fin.indexOf('stainless') !== -1 || fin === 'ss') {
+      hMat = new MatClass({
         color: 0xCBD5E1,
         roughness: 0.32,
         metalness: 0.88,
@@ -2636,9 +2674,8 @@
         reflectivity: 0.80,
         envMapIntensity: 1.2
       });
-    }
-    if (fin.indexOf('brass') !== -1 || fin.indexOf('gold') !== -1 || fin.indexOf('champagne') !== -1) {
-      return new MatClass({
+    } else if (fin.indexOf('brass') !== -1 || fin.indexOf('gold') !== -1 || fin.indexOf('champagne') !== -1) {
+      hMat = new MatClass({
         color: 0xD4AF37,
         roughness: 0.22,
         metalness: 0.92,
@@ -2647,9 +2684,8 @@
         reflectivity: 0.90,
         envMapIntensity: 1.3
       });
-    }
-    if (fin.indexOf('rose') !== -1 || fin.indexOf('copper') !== -1) {
-      return new MatClass({
+    } else if (fin.indexOf('rose') !== -1 || fin.indexOf('copper') !== -1) {
+      hMat = new MatClass({
         color: 0xB76E79,
         roughness: 0.22,
         metalness: 0.92,
@@ -2658,16 +2694,21 @@
         reflectivity: 0.90,
         envMapIntensity: 1.3
       });
+    } else {
+      // Default: Architectural Matte Black Powder Coat
+      hMat = new MatClass({
+        color: 0x1A1A1A,
+        roughness: 0.65,
+        metalness: 0.35,
+        clearcoat: 0.05,
+        reflectivity: 0.30,
+        envMapIntensity: 0.45
+      });
     }
-    // Default: Architectural Matte Black Powder Coat
-    return new MatClass({
-      color: 0x1A1A1A,
-      roughness: 0.65,
-      metalness: 0.35,
-      clearcoat: 0.05,
-      reflectivity: 0.30,
-      envMapIntensity: 0.45
-    });
+    hMat.userData = hMat.userData || {};
+    hMat.userData.isSharedCachedMaterial = true;
+    ArchitecturalRenderer._handleMatCache[fin] = hMat;
+    return hMat;
   };
 
   ArchitecturalRenderer.applyMaterialComparison = function (targetGroup, option, comparisonPreset) {
@@ -6341,10 +6382,12 @@
       if (obj.userData && obj.userData.isGltfMesh) return;
       if (obj.geometry) obj.geometry.dispose();
       if (obj.material) {
-        if (Array.isArray(obj.material)) {
-          obj.material.forEach(function (m) { m.dispose(); });
-        } else {
-          obj.material.dispose();
+        var mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (var i = 0; i < mats.length; i++) {
+          var m = mats[i];
+          if (m && (!m.userData || !m.userData.isSharedCachedMaterial)) {
+            m.dispose();
+          }
         }
       }
     });

@@ -762,7 +762,7 @@
 
     // Wall Paneling, Back Panels, Ledges, and Blank Shutters (bs-60) are decorative/filler panels, NOT wall cabinets
     if (cat === 'wall_paneling' || cat === 'ledges' || cc === 'wall paneling' || cd === 'bs-60' ||
-        /blank[-_ ]*shutter|ledge|pnl[-_]?back/i.test(nm) || /blank[-_ ]*shutter|ledge|pnl[-_]?back/i.test(cd)) {
+      /blank[-_ ]*shutter|ledge|pnl[-_]?back/i.test(nm) || /blank[-_ ]*shutter|ledge|pnl[-_]?back/i.test(cd)) {
       return false;
     }
 
@@ -773,28 +773,28 @@
 
     // Base units (including FM floor mounted kitchen units) are never wall units
     if (nm.indexOf('base') !== -1 || cat.indexOf('base') !== -1 || cc.indexOf('base') !== -1 || cd.indexOf('base') !== -1 ||
-        cat === 'kitchen_fm' || nm.indexOf('fm') !== -1 || /(^|\b|_|-)(fm|fcm|fbcm)($|\b|_|-|\d+)/i.test(nm) ||
-        /(^|\b|_|-)(fm|fcm|fbcm)($|\b|_|-|\d+)/i.test(cd) || cc.indexOf('fm') !== -1) {
+      cat === 'kitchen_fm' || nm.indexOf('fm') !== -1 || /(^|\b|_|-)(fm|fcm|fbcm)($|\b|_|-|\d+)/i.test(nm) ||
+      /(^|\b|_|-)(fm|fcm|fbcm)($|\b|_|-|\d+)/i.test(cd) || cc.indexOf('fm') !== -1) {
       return false;
     }
 
     // Check categories and cost categories
     if (cat.indexOf('wall') !== -1 || cat.indexOf('overhead') !== -1 || cat.indexOf('spice') !== -1 ||
-        cat.indexOf('loft') !== -1 || cat.indexOf('wm') !== -1 || cat.indexOf('wcm') !== -1 ||
-        cat === 'k_wall' || cat === 'kitchen_wall' || cat === 'crockery_wall' || cat === 'spice_rack' ||
-        cat === 'loft_os' || cat === 'kitchen_wm') {
+      cat.indexOf('loft') !== -1 || cat.indexOf('wm') !== -1 || cat.indexOf('wcm') !== -1 ||
+      cat === 'k_wall' || cat === 'kitchen_wall' || cat === 'crockery_wall' || cat === 'spice_rack' ||
+      cat === 'loft_os' || cat === 'kitchen_wm') {
       return true;
     }
     if (cc.indexOf('wall') !== -1 || cc.indexOf('overhead') !== -1 || cc.indexOf('spice') !== -1 ||
-        cc.indexOf('loft') !== -1 || cc.indexOf('wm') !== -1) {
+      cc.indexOf('loft') !== -1 || cc.indexOf('wm') !== -1) {
       return true;
     }
     if (cd.indexOf('wm') !== -1 || cd.indexOf('wcm') !== -1 || cd.indexOf('wall') !== -1) {
       return true;
     }
     if (nm.indexOf('wall') !== -1 || nm.indexOf('overhead') !== -1 || nm.indexOf('spice rack') !== -1 ||
-        nm.indexOf('spice_rack') !== -1 || nm.indexOf('loft') !== -1 ||
-        /(^|\b|_|-)(wm|wcm)($|\b|_|-|\d+)/i.test(nm)) {
+      nm.indexOf('spice_rack') !== -1 || nm.indexOf('loft') !== -1 ||
+      /(^|\b|_|-)(wm|wcm)($|\b|_|-|\d+)/i.test(nm)) {
       return true;
     }
     return false;
@@ -1040,7 +1040,7 @@
         }
       },
       // Links directly to Cupboard CAD parametric configuration
-      unitConfig: (function() {
+      unitConfig: (function () {
         var cfg = opts.unitConfig ? Object.assign({}, opts.unitConfig) : {};
         if (!cfg.shutterCol || cfg.shutterCol === 'BLUE' || cfg.shutterCol === 'MDF 7701') {
           cfg.shutterCol = 'MDF 7707';
@@ -1114,11 +1114,11 @@
     };
   }
 
-  
+
   /*  autoSplitWallAtJunctions – when endpoint of a wall lands on the interior of
       another wall, split the target wall at the T-junction so the graph is properly
       connected and the room-detection algorithm can find all enclosures correctly.  */
-  
+
   /*  Comprehensive autoSplitWallAtJunctions:
       1. T-Junctions: Wall endpoint touching interior of straight wall -> split wall
       2. X-Junctions: Crossing walls -> split at intersection
@@ -1740,7 +1740,7 @@
   function checkPlacementOverlap(f, plan, ignoreId) {
     if (!f || !plan) return { hasOverlap: false };
     if (f.isDecor || f.excludeFromPricing || f.category === 'decor' || f.category === 'appliance_decor' ||
-        f.category === 'wall_paneling' || (f.name && /ledge|rcc|civil/i.test(f.name)) || (f.id && /ledge|rcc|civil/i.test(f.id))) {
+      f.category === 'wall_paneling' || (f.name && /ledge|rcc|civil/i.test(f.name)) || (f.id && /ledge|rcc|civil/i.test(f.id))) {
       return { hasOverlap: false };
     }
     var fId = ignoreId || f.id;
@@ -2514,7 +2514,7 @@
     // Check catalog lookup if catalogItemId, code, or id matches a catalog item
     var cId = item.catalogItemId || item.code || item.id;
     if (cId && Array.isArray(FURNITURE_CATALOG)) {
-      var found = FURNITURE_CATALOG.find(function(c) { return c.id === cId || c.code === cId; });
+      var found = FURNITURE_CATALOG.find(function (c) { return c.id === cId || c.code === cId; });
       if (found) {
         if (found.costCategory && COST_CAT_MAP[found.costCategory]) {
           return COST_CAT_MAP[found.costCategory];
@@ -2626,9 +2626,9 @@
     var baseRate = null;
     if (activeTier && modelDef && modelDef.rates) {
       baseRate = modelDef.rates[activeTier] ||
-                 modelDef.rates[normalizeTierName(activeTier)] ||
-                 modelDef.rates[String(activeTier).toUpperCase()] ||
-                 modelDef.rates[String(activeTier).toLowerCase()];
+        modelDef.rates[normalizeTierName(activeTier)] ||
+        modelDef.rates[String(activeTier).toUpperCase()] ||
+        modelDef.rates[String(activeTier).toLowerCase()];
     } else if (item.pricingOverrides && item.pricingOverrides.baseRate) {
       baseRate = item.pricingOverrides.baseRate;
     }
@@ -3264,4423 +3264,4423 @@
      Standard Modular Furniture Catalog
      ───────────────────────────────────────────────────────────────────────────── */
   var FURNITURE_CATALOG = [
-  {
-    "id": "ctvb-60",
-    "code": "ctvb-60",
-    "name": "CROCKERY/TV BASE 600",
-    "modelType": "tv_unit_cabinet",
-    "category": "crockery",
-    "costCategory": "TV Unit Cabinet",
-    "areaSqft": 4.84376,
-    "icon": "📺",
-    "dimensions": {
-      "W": 600,
-      "H": 700,
-      "D": 450
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "ctvb-60",
+      "code": "ctvb-60",
+      "name": "CROCKERY/TV BASE 600",
+      "modelType": "tv_unit_cabinet",
+      "category": "crockery",
+      "costCategory": "TV Unit Cabinet",
+      "areaSqft": 4.84376,
+      "icon": "📺",
+      "dimensions": {
+        "W": 600,
+        "H": 700,
+        "D": 450
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "BLUE",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707",
-      "plinthH": 100
-    },
-    "pricingOverrides": {
-      "baseRate": 4666.0
-    },
-    "customRate": 4666.0,
-    "elevation": 0
-  },
-  {
-    "id": "ctvb-1d",
-    "code": "ctvb-1d",
-    "name": "CROCKERY/TV BASE 1DOOR",
-    "modelType": "tv_unit_cabinet",
-    "category": "crockery",
-    "costCategory": "TV Unit Cabinet",
-    "areaSqft": 3.63,
-    "icon": "📺",
-    "dimensions": {
-      "W": 450,
-      "H": 700,
-      "D": 450
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "BLUE",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707",
-      "plinthH": 100
-    },
-    "pricingOverrides": {
-      "baseRate": 3500
-    },
-    "customRate": 3500,
-    "elevation": 0
-  },
-  {
-    "id": "ctvb-1d-1dr",
-    "code": "ctvb-1d-1dr",
-    "name": "CROCKERY/TV BASE 1DOOR 1 DRAWER",
-    "modelType": "tv_unit_cabinet",
-    "category": "crockery",
-    "costCategory": "TV Unit Cabinet",
-    "areaSqft": 3.63,
-    "icon": "📺",
-    "dimensions": {
-      "W": 450,
-      "H": 700,
-      "D": 450
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "BLUE",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707",
+        "plinthH": 100
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 1,
-      "drawersOnTop": true,
-      "loft": false,
-      "loftH": 0,
-      "counter": "BLUE",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707",
-      "plinthH": 100
-    },
-    "pricingOverrides": {
-      "baseRate": 4800
-    },
-    "customRate": 4800,
-    "elevation": 0
-  },
-  {
-    "id": "ctvb-1dr",
-    "code": "ctvb-1dr",
-    "name": "CROCKERY/TV BASE 1 DRAWER",
-    "modelType": "tv_unit_cabinet",
-    "category": "crockery",
-    "costCategory": "TV Unit Cabinet",
-    "areaSqft": 0.96875,
-    "icon": "📺",
-    "dimensions": {
-      "W": 450,
-      "H": 200,
-      "D": 450
-    },
-    "elevation": 350,
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 4666.0
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 4666.0,
+      "elevation": 0
     },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 1,
-      "loft": false,
-      "loftH": 0,
-      "counter": "BLUE",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": false,
-      "mountType": "floating",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707",
-      "legs": 100,
-      "plinthH": 100
-    },
-    "pricingOverrides": {
-      "baseRate": 2562.67
-    },
-    "customRate": 2562.67
-  },
-  {
-    "id": "ctvb-2d",
-    "code": "ctvb-2d",
-    "name": "CROCKERY /TV BASE 2 DOOR",
-    "modelType": "pooja_with_cnc",
-    "category": "crockery",
-    "costCategory": "POOJA WITH CNC",
-    "areaSqft": 6.054702216,
-    "icon": "🛕",
-    "dimensions": {
-      "W": 750,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "ctvb-1d",
+      "code": "ctvb-1d",
+      "name": "CROCKERY/TV BASE 1DOOR",
+      "modelType": "tv_unit_cabinet",
+      "category": "crockery",
+      "costCategory": "TV Unit Cabinet",
+      "areaSqft": 3.63,
+      "icon": "📺",
+      "dimensions": {
+        "W": 450,
+        "H": 700,
+        "D": 450
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "BLUE",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707",
-      "plinthH": 100
-    },
-    "pricingOverrides": {
-      "baseRate": 11921.71
-    },
-    "customRate": 11921.71,
-    "elevation": 0
-  },
-  {
-    "id": "ctvb-2d-2dr",
-    "code": "ctvb-2d-2dr",
-    "name": "CROCKERY/TV BASE 2 DOOR 2 DRAWER",
-    "modelType": "tv_unit_cabinet",
-    "category": "crockery",
-    "costCategory": "TV Unit Cabinet",
-    "areaSqft": 7.26564266,
-    "icon": "📺",
-    "dimensions": {
-      "W": 900,
-      "H": 700,
-      "D": 450
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 2,
-      "drawersOnTop": true,
-      "drawersSideBySide": true,
-      "loft": false,
-      "loftH": 0,
-      "counter": "BLUE",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707",
-      "plinthH": 100
-    },
-    "pricingOverrides": {
-      "baseRate": 14415.04
-    },
-    "customRate": 14415.04,
-    "elevation": 0
-  },
-  {
-    "id": "ctvb-2dr",
-    "code": "ctvb-2dr",
-    "name": "CROCKERY/TV BASE 2 DRAWER",
-    "modelType": "tv_unit_cabinet",
-    "category": "crockery",
-    "costCategory": "TV Unit Cabinet",
-    "areaSqft": 2.421880887,
-    "icon": "📺",
-    "dimensions": {
-      "W": 450,
-      "H": 500,
-      "D": 450
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "BLUE",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707",
+        "plinthH": 100
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 2,
-      "loft": false,
-      "loftH": 0,
-      "counter": "BLUE",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707",
-      "plinthH": 100
-    },
-    "pricingOverrides": {
-      "baseRate": 4805.01
-    },
-    "customRate": 4805.01,
-    "elevation": 0
-  },
-  {
-    "id": "ctvw-2d",
-    "code": "ctvw-2d",
-    "name": "CROCKERY/TV WALL 2 DOOR",
-    "modelType": "pooja_with_cnc",
-    "category": "crockery",
-    "costCategory": "POOJA WITH CNC",
-    "areaSqft": 5.812514128,
-    "icon": "🛕",
-    "dimensions": {
-      "W": 900,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 3500
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 3500,
+      "elevation": 0
     },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "BLUE",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 11444.84
-    },
-    "customRate": 11444.84,
-    "elevation": 1500
-  },
-  {
-    "id": "ctvw-wm-gl-75",
-    "code": "WM-GL-75",
-    "name": "CROCKERY/TV WM-GL-75",
-    "modelType": "tv_unit_cabinet",
-    "category": "crockery",
-    "costCategory": "TV Unit Cabinet",
-    "areaSqft": 4.84376,
-    "icon": "🎛️",
-    "dimensions": {
-      "W": 750,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "ctvb-1d-1dr",
+      "code": "ctvb-1d-1dr",
+      "name": "CROCKERY/TV BASE 1DOOR 1 DRAWER",
+      "modelType": "tv_unit_cabinet",
+      "category": "crockery",
+      "costCategory": "TV Unit Cabinet",
+      "areaSqft": 3.63,
+      "icon": "📺",
+      "dimensions": {
+        "W": 450,
+        "H": 700,
+        "D": 450
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "glass",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "mountType": "wall",
-      "ctype": "kwall",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 7483.61
-    },
-    "customRate": 7483.61,
-    "elevation": 1500
-  },
-  {
-    "id": "wm-gl-75",
-    "code": "wm-gl-75",
-    "name": "CROCKERY/TV WM-GL-75",
-    "modelType": "tv_unit_cabinet",
-    "category": "crockery",
-    "costCategory": "TV Unit Cabinet",
-    "areaSqft": 4.84376,
-    "icon": "🎛️",
-    "dimensions": {
-      "W": 750,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "glass",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "mountType": "wall",
-      "ctype": "kwall",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 7483.61
-    },
-    "customRate": 7483.61,
-    "elevation": 1500
-  },
-  {
-    "id": "ctvw-wm-gl-45",
-    "code": "WM-GL-45",
-    "name": "CROCKERY/TV WM-GL-45",
-    "modelType": "tv_unit_cabinet",
-    "category": "crockery",
-    "costCategory": "TV Unit Cabinet",
-    "areaSqft": 2.90626,
-    "icon": "🎛️",
-    "dimensions": {
-      "W": 450,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 1,
+        "drawersOnTop": true,
+        "loft": false,
+        "loftH": 0,
+        "counter": "BLUE",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707",
+        "plinthH": 100
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "glass",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "mountType": "wall",
-      "ctype": "kwall",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 4490.17
-    },
-    "customRate": 4490.17,
-    "elevation": 1500
-  },
-  {
-    "id": "wm-gl-45",
-    "code": "wm-gl-45",
-    "name": "CROCKERY/TV WM-GL-45",
-    "modelType": "tv_unit_cabinet",
-    "category": "crockery",
-    "costCategory": "TV Unit Cabinet",
-    "areaSqft": 2.90626,
-    "icon": "🎛️",
-    "dimensions": {
-      "W": 450,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 4800
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 4800,
+      "elevation": 0
     },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "glass",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "mountType": "wall",
-      "ctype": "kwall",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 4490.17
-    },
-    "customRate": 4490.17,
-    "elevation": 1500
-  },
-  {
-    "id": "ctvw-obs-02",
-    "code": "ctvw-obs-02",
-    "name": "CROCKERY/TV WALL OPEN BOX STORAGE 2",
-    "modelType": "spice_rack",
-    "category": "crockery",
-    "costCategory": "Spice Rack (OPEN BOXES)",
-    "areaSqft": 2.9,
-    "icon": "🧂",
-    "dimensions": {
-      "W": 600,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "ctvb-1dr",
+      "code": "ctvb-1dr",
+      "name": "CROCKERY/TV BASE 1 DRAWER",
+      "modelType": "tv_unit_cabinet",
+      "category": "crockery",
+      "costCategory": "TV Unit Cabinet",
+      "areaSqft": 0.96875,
+      "icon": "📺",
+      "dimensions": {
+        "W": 450,
+        "H": 200,
+        "D": 450
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 1,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "BLUE",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 3200
-    },
-    "customRate": 3200,
-    "elevation": 1500
-  },
-  {
-    "id": "fcm-rt",
-    "code": "FCM-RT",
-    "name": "FCM-RT (Cookscape)",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_corner",
-    "costCategory": "Kitchen - FM",
-    "areaSqft": 8.5,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 1050,
-      "H": 700,
-      "D": 550
-    },
-    "elevation": 0,
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "elevation": 350,
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "ctype": "kbase",
-      "unitType": "fcm-rt",
-      "fixedPanel": {
-        "enabled": true,
-        "width": 600,
-        "type": "fixed"
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 1,
+        "loft": false,
+        "loftH": 0,
+        "counter": "BLUE",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": false,
+        "mountType": "floating",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707",
+        "legs": 100,
+        "plinthH": 100
       },
-      "openShutter": {
-        "enabled": true,
-        "width": 450,
-        "type": "shutter",
-        "count": 1,
-        "opening": "right"
+      "pricingOverrides": {
+        "baseRate": 2562.67
       },
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 2,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "pull",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "plinthH": 100,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
+      "customRate": 2562.67
     },
-    "pricingOverrides": {
-      "baseRate": 17398.79
-    },
-    "customRate": 17398.79
-  },
-  {
-    "id": "fcm-lt",
-    "code": "FCM-LT",
-    "name": "FCM-LT (Cookscape)",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_corner",
-    "costCategory": "Kitchen - FM",
-    "areaSqft": 8.5,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 1050,
-      "H": 700,
-      "D": 550
-    },
-    "elevation": 0,
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "ctvb-2d",
+      "code": "ctvb-2d",
+      "name": "CROCKERY /TV BASE 2 DOOR",
+      "modelType": "pooja_with_cnc",
+      "category": "crockery",
+      "costCategory": "POOJA WITH CNC",
+      "areaSqft": 6.054702216,
+      "icon": "🛕",
+      "dimensions": {
+        "W": 750,
+        "H": 700,
+        "D": 550
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "ctype": "kbase",
-      "unitType": "fcm-lt",
-      "fixedPanel": {
-        "enabled": true,
-        "width": 600,
-        "type": "fixed"
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "openShutter": {
-        "enabled": true,
-        "width": 450,
-        "type": "shutter",
-        "count": 1,
-        "opening": "left"
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "BLUE",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707",
+        "plinthH": 100
       },
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 2,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "pull",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "plinthH": 100,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 17398.79
-    },
-    "customRate": 17398.79
-  },
-  {
-    "id": "wfm60-roll",
-    "code": "WFM60-ROLL",
-    "name": "Rolling shutter wfm60",
-    "modelType": "kitchen_wall",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen - Wall",
-    "areaSqft": 7.75,
-    "icon": "🚪",
-    "dimensions": {
-      "W": 600,
-      "H": 1200,
-      "D": 350
-    },
-    "elevation": 750,
-    "materials": {
-      "shutter": {
-        "material": "ALUMINUM_SLATS",
-        "finish": "Anodized Silver / Anthracite"
+      "pricingOverrides": {
+        "baseRate": 11921.71
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 11921.71,
+      "elevation": 0
     },
-    "unitConfig": {
-      "ctype": "kwall",
-      "unitType": "wfm60-roll",
-      "isRollingShutter": true,
-      "shutterType": "rolling_shutter",
-      "doorType": "rolling",
-      "shutters": 1,
-      "minDepth": 300,
-      "maxDepth": 550,
-      "counter": "none",
-      "hasLegs": false,
-      "legs": 0,
-      "plinthH": 0,
-      "sections": 1,
-      "shelves": 2,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "handle": "grip_bar",
-      "hfinish": "aluminum",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "Silver Slats"
-    },
-    "pricingOverrides": {
-      "baseRate": 14500
-    },
-    "customRate": 14500
-  },
-  {
-    "id": "fcm-rt-os",
-    "code": "FCM-RT-OS",
-    "name": "FCM-RT Only Shutter",
-    "modelType": "kitchen_os",
-    "category": "kitchen_corner",
-    "costCategory": "Kitchen - O/S",
-    "areaSqft": 8.5,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 1050,
-      "H": 700,
-      "D": 550
-    },
-    "elevation": 0,
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "ctvb-2d-2dr",
+      "code": "ctvb-2d-2dr",
+      "name": "CROCKERY/TV BASE 2 DOOR 2 DRAWER",
+      "modelType": "tv_unit_cabinet",
+      "category": "crockery",
+      "costCategory": "TV Unit Cabinet",
+      "areaSqft": 7.26564266,
+      "icon": "📺",
+      "dimensions": {
+        "W": 900,
+        "H": 700,
+        "D": 450
       },
-      "carcass": {
-        "material": "NONE",
-        "finish": "None"
-      }
-    },
-    "unitConfig": {
-      "ctype": "kbase",
-      "unitType": "fcm-rt",
-      "isOnlyShutter": true,
-      "fixedPanel": {
-        "enabled": true,
-        "width": 600,
-        "type": "fixed"
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "openShutter": {
-        "enabled": true,
-        "width": 450,
-        "type": "shutter",
-        "count": 1,
-        "opening": "right"
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 2,
+        "drawersOnTop": true,
+        "drawersSideBySide": true,
+        "loft": false,
+        "loftH": 0,
+        "counter": "BLUE",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707",
+        "plinthH": 100
       },
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 2,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "granite_kashmir_white",
-      "handle": "pull",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "plinthH": 100,
-      "carcass": "NONE",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 9800
-    },
-    "customRate": 9800
-  },
-  {
-    "id": "fcm-lt-os",
-    "code": "FCM-LT-OS",
-    "name": "FCM-LT Only Shutter",
-    "modelType": "kitchen_os",
-    "category": "kitchen_corner",
-    "costCategory": "Kitchen - O/S",
-    "areaSqft": 8.5,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 1050,
-      "H": 700,
-      "D": 550
-    },
-    "elevation": 0,
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 14415.04
       },
-      "carcass": {
-        "material": "NONE",
-        "finish": "None"
-      }
+      "customRate": 14415.04,
+      "elevation": 0
     },
-    "unitConfig": {
-      "ctype": "kbase",
-      "unitType": "fcm-lt",
-      "isOnlyShutter": true,
-      "fixedPanel": {
-        "enabled": true,
-        "width": 600,
-        "type": "fixed"
+    {
+      "id": "ctvb-2dr",
+      "code": "ctvb-2dr",
+      "name": "CROCKERY/TV BASE 2 DRAWER",
+      "modelType": "tv_unit_cabinet",
+      "category": "crockery",
+      "costCategory": "TV Unit Cabinet",
+      "areaSqft": 2.421880887,
+      "icon": "📺",
+      "dimensions": {
+        "W": 450,
+        "H": 500,
+        "D": 450
       },
-      "openShutter": {
-        "enabled": true,
-        "width": 450,
-        "type": "shutter",
-        "count": 1,
-        "opening": "left"
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 2,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "granite_kashmir_white",
-      "handle": "pull",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "plinthH": 100,
-      "carcass": "NONE",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 9800
-    },
-    "customRate": 9800
-  },
-  {
-    "id": "fbcm",
-    "code": "FBCM",
-    "name": "L-SHAPED CORNER BASE UNIT (Cookscape)",
-    "catalogItemId": "fbcm",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_corner",
-    "costCategory": "Kitchen - FM",
-    "areaSqft": 8.7,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 900,
-      "H": 700,
-      "D": 550
-    },
-    "elevation": 0,
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 2,
+        "loft": false,
+        "loftH": 0,
+        "counter": "BLUE",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707",
+        "plinthH": 100
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "ctype": "kbase",
-      "unitType": "fbcm",
-      "geometryType": "l_shaped_corner",
-      "corner": {
-        "enabled": true,
-        "type": "L",
-        "legW": 900,
-        "legD": 900,
-        "depth": 550,
-        "orientation": "right"
+      "pricingOverrides": {
+        "baseRate": 4805.01
       },
-      "shutters": 2,
-      "doors": [
-        {
-          "id": "door_1",
-          "position": "front",
-          "type": "hinged",
+      "customRate": 4805.01,
+      "elevation": 0
+    },
+    {
+      "id": "ctvw-2d",
+      "code": "ctvw-2d",
+      "name": "CROCKERY/TV WALL 2 DOOR",
+      "modelType": "pooja_with_cnc",
+      "category": "crockery",
+      "costCategory": "POOJA WITH CNC",
+      "areaSqft": 5.812514128,
+      "icon": "🛕",
+      "dimensions": {
+        "W": 900,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "BLUE",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 11444.84
+      },
+      "customRate": 11444.84,
+      "elevation": 1500
+    },
+    {
+      "id": "ctvw-wm-gl-75",
+      "code": "WM-GL-75",
+      "name": "CROCKERY/TV WM-GL-75",
+      "modelType": "tv_unit_cabinet",
+      "category": "crockery",
+      "costCategory": "TV Unit Cabinet",
+      "areaSqft": 4.84376,
+      "icon": "🎛️",
+      "dimensions": {
+        "W": 750,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "glass",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "mountType": "wall",
+        "ctype": "kwall",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 7483.61
+      },
+      "customRate": 7483.61,
+      "elevation": 1500
+    },
+    {
+      "id": "wm-gl-75",
+      "code": "wm-gl-75",
+      "name": "CROCKERY/TV WM-GL-75",
+      "modelType": "tv_unit_cabinet",
+      "category": "crockery",
+      "costCategory": "TV Unit Cabinet",
+      "areaSqft": 4.84376,
+      "icon": "🎛️",
+      "dimensions": {
+        "W": 750,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "glass",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "mountType": "wall",
+        "ctype": "kwall",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 7483.61
+      },
+      "customRate": 7483.61,
+      "elevation": 1500
+    },
+    {
+      "id": "ctvw-wm-gl-45",
+      "code": "WM-GL-45",
+      "name": "CROCKERY/TV WM-GL-45",
+      "modelType": "tv_unit_cabinet",
+      "category": "crockery",
+      "costCategory": "TV Unit Cabinet",
+      "areaSqft": 2.90626,
+      "icon": "🎛️",
+      "dimensions": {
+        "W": 450,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "glass",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "mountType": "wall",
+        "ctype": "kwall",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 4490.17
+      },
+      "customRate": 4490.17,
+      "elevation": 1500
+    },
+    {
+      "id": "wm-gl-45",
+      "code": "wm-gl-45",
+      "name": "CROCKERY/TV WM-GL-45",
+      "modelType": "tv_unit_cabinet",
+      "category": "crockery",
+      "costCategory": "TV Unit Cabinet",
+      "areaSqft": 2.90626,
+      "icon": "🎛️",
+      "dimensions": {
+        "W": 450,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "glass",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "mountType": "wall",
+        "ctype": "kwall",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 4490.17
+      },
+      "customRate": 4490.17,
+      "elevation": 1500
+    },
+    {
+      "id": "ctvw-obs-02",
+      "code": "ctvw-obs-02",
+      "name": "CROCKERY/TV WALL OPEN BOX STORAGE 2",
+      "modelType": "spice_rack",
+      "category": "crockery",
+      "costCategory": "Spice Rack (OPEN BOXES)",
+      "areaSqft": 2.9,
+      "icon": "🧂",
+      "dimensions": {
+        "W": 600,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 1,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "BLUE",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 3200
+      },
+      "customRate": 3200,
+      "elevation": 1500
+    },
+    {
+      "id": "fcm-rt",
+      "code": "FCM-RT",
+      "name": "FCM-RT (Cookscape)",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_corner",
+      "costCategory": "Kitchen - FM",
+      "areaSqft": 8.5,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 1050,
+        "H": 700,
+        "D": 550
+      },
+      "elevation": 0,
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "ctype": "kbase",
+        "unitType": "fcm-rt",
+        "fixedPanel": {
+          "enabled": true,
+          "width": 600,
+          "type": "fixed"
+        },
+        "openShutter": {
+          "enabled": true,
+          "width": 450,
+          "type": "shutter",
+          "count": 1,
+          "opening": "right"
+        },
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 2,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "pull",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "plinthH": 100,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 17398.79
+      },
+      "customRate": 17398.79
+    },
+    {
+      "id": "fcm-lt",
+      "code": "FCM-LT",
+      "name": "FCM-LT (Cookscape)",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_corner",
+      "costCategory": "Kitchen - FM",
+      "areaSqft": 8.5,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 1050,
+        "H": 700,
+        "D": 550
+      },
+      "elevation": 0,
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "ctype": "kbase",
+        "unitType": "fcm-lt",
+        "fixedPanel": {
+          "enabled": true,
+          "width": 600,
+          "type": "fixed"
+        },
+        "openShutter": {
+          "enabled": true,
+          "width": 450,
+          "type": "shutter",
+          "count": 1,
           "opening": "left"
         },
-        {
-          "id": "door_2",
-          "position": "side",
-          "type": "hinged",
-          "opening": "right"
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 2,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "pull",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "plinthH": 100,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 17398.79
+      },
+      "customRate": 17398.79
+    },
+    {
+      "id": "wfm60-roll",
+      "code": "WFM60-ROLL",
+      "name": "Rolling shutter wfm60",
+      "modelType": "kitchen_wall",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen - Wall",
+      "areaSqft": 7.75,
+      "icon": "🚪",
+      "dimensions": {
+        "W": 600,
+        "H": 1200,
+        "D": 350
+      },
+      "elevation": 750,
+      "materials": {
+        "shutter": {
+          "material": "ALUMINUM_SLATS",
+          "finish": "Anodized Silver / Anthracite"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
         }
-      ],
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 1,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "hasLegs": true,
-      "legs": 100,
-      "plinthH": 100,
-      "handle": "standard",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 16500
-    },
-    "customRate": 16500
-  },
-  {
-    "id": "fcm-rt-1500",
-    "code": "WCM-RT",
-    "name": "WCM-RT (Cookscape)",
-    "catalogItemId": "fcm-rt-1500",
-    "modelType": "kitchen_wm",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen - WM",
-    "areaSqft": 3.88,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 600,
-      "H": 600,
-      "D": 300
-    },
-    "elevation": 1500,
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "ctype": "kwall",
-      "unitType": "fcm-rt",
-      "fixedPanel": {
-        "enabled": true,
-        "width": 300,
-        "type": "fixed"
+      "unitConfig": {
+        "ctype": "kwall",
+        "unitType": "wfm60-roll",
+        "isRollingShutter": true,
+        "shutterType": "rolling_shutter",
+        "doorType": "rolling",
+        "shutters": 1,
+        "minDepth": 300,
+        "maxDepth": 550,
+        "counter": "none",
+        "hasLegs": false,
+        "legs": 0,
+        "plinthH": 0,
+        "sections": 1,
+        "shelves": 2,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "handle": "grip_bar",
+        "hfinish": "aluminum",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "Silver Slats"
       },
-      "openShutter": {
-        "enabled": true,
-        "width": 300,
-        "type": "shutter",
-        "count": 1,
-        "opening": "right"
+      "pricingOverrides": {
+        "baseRate": 14500
       },
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 2,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "pull",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
+      "customRate": 14500
     },
-    "pricingOverrides": {
-      "baseRate": 7259.28
-    },
-    "customRate": 7259.28
-  },
-  {
-    "id": "fcm-lt-1500",
-    "code": "WCM-LT",
-    "name": "WCM-LT (Cookscape)",
-    "catalogItemId": "fcm-lt-1500",
-    "modelType": "kitchen_wm",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen - WM",
-    "areaSqft": 3.88,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 600,
-      "H": 600,
-      "D": 300
-    },
-    "elevation": 1500,
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "fcm-rt-os",
+      "code": "FCM-RT-OS",
+      "name": "FCM-RT Only Shutter",
+      "modelType": "kitchen_os",
+      "category": "kitchen_corner",
+      "costCategory": "Kitchen - O/S",
+      "areaSqft": 8.5,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 1050,
+        "H": 700,
+        "D": 550
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "ctype": "kwall",
-      "unitType": "fcm-lt",
-      "fixedPanel": {
-        "enabled": true,
-        "width": 300,
-        "type": "fixed"
+      "elevation": 0,
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "NONE",
+          "finish": "None"
+        }
       },
-      "openShutter": {
-        "enabled": true,
-        "width": 300,
-        "type": "shutter",
-        "count": 1,
-        "opening": "left"
+      "unitConfig": {
+        "ctype": "kbase",
+        "unitType": "fcm-rt",
+        "isOnlyShutter": true,
+        "fixedPanel": {
+          "enabled": true,
+          "width": 600,
+          "type": "fixed"
+        },
+        "openShutter": {
+          "enabled": true,
+          "width": 450,
+          "type": "shutter",
+          "count": 1,
+          "opening": "right"
+        },
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 2,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "granite_kashmir_white",
+        "handle": "pull",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "plinthH": 100,
+        "carcass": "NONE",
+        "shutterCol": "MDF 7707"
       },
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 2,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "pull",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 7259.28
-    },
-    "customRate": 7259.28
-  },
-  {
-    "id": "fbcm-1500",
-    "code": "WBCM",
-    "name": "WBCM (Cookscape)",
-    "catalogItemId": "fbcm-1500",
-    "modelType": "kitchen_wm",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen - WM",
-    "areaSqft": 3.88,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 600,
-      "H": 600,
-      "D": 300
-    },
-    "elevation": 1500,
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 9800
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 9800
     },
-    "unitConfig": {
-      "ctype": "kwall",
-      "unitType": "wbcm",
-      "geometryType": "l_shaped_corner",
-      "corner": {
-        "enabled": true,
-        "type": "L",
-        "legW": 600,
-        "legD": 600,
-        "depth": 300,
-        "orientation": "right"
+    {
+      "id": "fcm-lt-os",
+      "code": "FCM-LT-OS",
+      "name": "FCM-LT Only Shutter",
+      "modelType": "kitchen_os",
+      "category": "kitchen_corner",
+      "costCategory": "Kitchen - O/S",
+      "areaSqft": 8.5,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 1050,
+        "H": 700,
+        "D": 550
       },
-      "shutters": 2,
-      "doors": [
-        {
-          "id": "door_1",
-          "position": "front",
-          "type": "hinged",
+      "elevation": 0,
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "NONE",
+          "finish": "None"
+        }
+      },
+      "unitConfig": {
+        "ctype": "kbase",
+        "unitType": "fcm-lt",
+        "isOnlyShutter": true,
+        "fixedPanel": {
+          "enabled": true,
+          "width": 600,
+          "type": "fixed"
+        },
+        "openShutter": {
+          "enabled": true,
+          "width": 450,
+          "type": "shutter",
+          "count": 1,
           "opening": "left"
         },
-        {
-          "id": "door_2",
-          "position": "side",
-          "type": "hinged",
-          "opening": "right"
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 2,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "granite_kashmir_white",
+        "handle": "pull",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "plinthH": 100,
+        "carcass": "NONE",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 9800
+      },
+      "customRate": 9800
+    },
+    {
+      "id": "fbcm",
+      "code": "FBCM",
+      "name": "L-SHAPED CORNER BASE UNIT (Cookscape)",
+      "catalogItemId": "fbcm",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_corner",
+      "costCategory": "Kitchen - FM",
+      "areaSqft": 8.7,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 900,
+        "H": 700,
+        "D": 550
+      },
+      "elevation": 0,
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
         }
-      ],
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 1,
-      "shelves": 2,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "standard",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 7360
-    },
-    "customRate": 7360
-  },
-  {
-    "id": "fm-120",
-    "code": "fm-120",
-    "name": "FM 120",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_fm",
-    "costCategory": "Kitchen - FM",
-    "areaSqft": 9.687523546,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 1200,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 17398.79
-    },
-    "customRate": 17398.79,
-    "elevation": 0
-  },
-  {
-    "id": "fm-45",
-    "code": "fm-45",
-    "name": "FM 45",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_fm",
-    "costCategory": "Kitchen - FM",
-    "areaSqft": 3.63282133,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 450,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "ctype": "kbase",
+        "unitType": "fbcm",
+        "geometryType": "l_shaped_corner",
+        "corner": {
+          "enabled": true,
+          "type": "L",
+          "legW": 900,
+          "legD": 900,
+          "depth": 550,
+          "orientation": "right"
+        },
+        "shutters": 2,
+        "doors": [
+          {
+            "id": "door_1",
+            "position": "front",
+            "type": "hinged",
+            "opening": "left"
+          },
+          {
+            "id": "door_2",
+            "position": "side",
+            "type": "hinged",
+            "opening": "right"
+          }
+        ],
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 1,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "hasLegs": true,
+        "legs": 100,
+        "plinthH": 100,
+        "handle": "standard",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 6524.55
-    },
-    "customRate": 6524.55,
-    "elevation": 0
-  },
-  {
-    "id": "fm-60",
-    "code": "fm-60",
-    "name": "FM 60",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_fm",
-    "costCategory": "Kitchen - FM",
-    "areaSqft": 4.843761773,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 600,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 16500
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 16500
     },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 8699.4
-    },
-    "customRate": 8699.4,
-    "elevation": 0
-  },
-  {
-    "id": "fm-75",
-    "code": "fm-75",
-    "name": "FM 75",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_fm",
-    "costCategory": "Kitchen - FM",
-    "areaSqft": 6.054702216,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 750,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "fcm-rt-1500",
+      "code": "WCM-RT",
+      "name": "WCM-RT (Cookscape)",
+      "catalogItemId": "fcm-rt-1500",
+      "modelType": "kitchen_wm",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen - WM",
+      "areaSqft": 3.88,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 600,
+        "H": 600,
+        "D": 300
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 10874.25
-    },
-    "customRate": 10874.25,
-    "elevation": 0
-  },
-  {
-    "id": "fm-90",
-    "code": "fm-90",
-    "name": "FM 90",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_fm",
-    "costCategory": "Kitchen - FM",
-    "areaSqft": 7.26564266,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 900,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "elevation": 1500,
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 13049.09
-    },
-    "customRate": 13049.09,
-    "elevation": 0
-  },
-  {
-    "id": "fm-d2-45",
-    "code": "fm-d2-45",
-    "name": "FM D2 - 45",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_drawers",
-    "costCategory": "Kitchen - D2/D3",
-    "areaSqft": 3.63282133,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 450,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "ctype": "kwall",
+        "unitType": "fcm-rt",
+        "fixedPanel": {
+          "enabled": true,
+          "width": 300,
+          "type": "fixed"
+        },
+        "openShutter": {
+          "enabled": true,
+          "width": 300,
+          "type": "shutter",
+          "count": 1,
+          "opening": "right"
+        },
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 2,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "pull",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 2,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 7163.92
-    },
-    "customRate": 7163.92,
-    "elevation": 0
-  },
-  {
-    "id": "fm-d2-75",
-    "code": "fm-d2-75",
-    "name": "FM D2 - 75",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_drawers",
-    "costCategory": "Kitchen - D2/D3",
-    "areaSqft": 6.054702216,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 750,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 7259.28
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 7259.28
     },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 2,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 11939.87
-    },
-    "customRate": 11939.87,
-    "elevation": 0
-  },
-  {
-    "id": "fm-d2-90",
-    "code": "fm-d2-90",
-    "name": "FM D2 - 90",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_drawers",
-    "costCategory": "Kitchen - D2/D3",
-    "areaSqft": 7.26564266,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 900,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "fcm-lt-1500",
+      "code": "WCM-LT",
+      "name": "WCM-LT (Cookscape)",
+      "catalogItemId": "fcm-lt-1500",
+      "modelType": "kitchen_wm",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen - WM",
+      "areaSqft": 3.88,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 600,
+        "H": 600,
+        "D": 300
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 2,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 14327.85
-    },
-    "customRate": 14327.85,
-    "elevation": 0
-  },
-  {
-    "id": "fm-d3-45",
-    "code": "fm-d3-45",
-    "name": "FM D3 - 45",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_drawers",
-    "costCategory": "Kitchen - D2/D3",
-    "areaSqft": 3.63282133,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 450,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "elevation": 1500,
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 3,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 7163.92
-    },
-    "customRate": 7163.92,
-    "elevation": 0
-  },
-  {
-    "id": "fm-d3-75",
-    "code": "fm-d3-75",
-    "name": "FM D3 - 75",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_drawers",
-    "costCategory": "Kitchen - D2/D3",
-    "areaSqft": 6.054702216,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 750,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "ctype": "kwall",
+        "unitType": "fcm-lt",
+        "fixedPanel": {
+          "enabled": true,
+          "width": 300,
+          "type": "fixed"
+        },
+        "openShutter": {
+          "enabled": true,
+          "width": 300,
+          "type": "shutter",
+          "count": 1,
+          "opening": "left"
+        },
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 2,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "pull",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 3,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 11939.87
-    },
-    "customRate": 11939.87,
-    "elevation": 0
-  },
-  {
-    "id": "fm-d3-90",
-    "code": "fm-d3-90",
-    "name": "FM D3 - 90",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_drawers",
-    "costCategory": "Kitchen - D2/D3",
-    "areaSqft": 7.26564266,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 900,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 7259.28
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 7259.28
     },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 3,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 14327.85
-    },
-    "customRate": 14327.85,
-    "elevation": 0
-  },
-  {
-    "id": "fm-ds-45",
-    "code": "fm-ds-45",
-    "name": "FM DS 45",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_drawers",
-    "costCategory": "Kitchen - FM",
-    "areaSqft": 3.63282133,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 450,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "fbcm-1500",
+      "code": "WBCM",
+      "name": "WBCM (Cookscape)",
+      "catalogItemId": "fbcm-1500",
+      "modelType": "kitchen_wm",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen - WM",
+      "areaSqft": 3.88,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 600,
+        "H": 600,
+        "D": 300
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 1,
-      "drawersOnTop": true,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 6524.55
-    },
-    "customRate": 6524.55,
-    "elevation": 0
-  },
-  {
-    "id": "fm-ds-60",
-    "code": "fm-ds-60",
-    "name": "FM DS 60",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_drawers",
-    "costCategory": "Kitchen - FM",
-    "areaSqft": 4.843761773,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 600,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "elevation": 1500,
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 1,
-      "drawersOnTop": true,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 8699.4
-    },
-    "customRate": 8699.4,
-    "elevation": 0
-  },
-  {
-    "id": "fm-ds-90",
-    "code": "fm-ds-90",
-    "name": "FM DS 90",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_drawers",
-    "costCategory": "Kitchen - FM",
-    "areaSqft": 7.26564266,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 900,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "ctype": "kwall",
+        "unitType": "wbcm",
+        "geometryType": "l_shaped_corner",
+        "corner": {
+          "enabled": true,
+          "type": "L",
+          "legW": 600,
+          "legD": 600,
+          "depth": 300,
+          "orientation": "right"
+        },
+        "shutters": 2,
+        "doors": [
+          {
+            "id": "door_1",
+            "position": "front",
+            "type": "hinged",
+            "opening": "left"
+          },
+          {
+            "id": "door_2",
+            "position": "side",
+            "type": "hinged",
+            "opening": "right"
+          }
+        ],
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 1,
+        "shelves": 2,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "standard",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 2,
-      "drawersOnTop": true,
-      "drawersSideBySide": true,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 13049.09
-    },
-    "customRate": 13049.09,
-    "elevation": 0
-  },
-  {
-    "id": "sr-45",
-    "code": "sr-45",
-    "name": "SR 45",
-    "modelType": "spice_rack_open_box",
-    "category": "spice_rack",
-    "costCategory": "Spice Rack (OPEN BOXES)",
-    "areaSqft": 0.726564266,
-    "icon": "🧂",
-    "dimensions": {
-      "W": 450,
-      "H": 150,
-      "D": 150
-    },
-    "materials": {
-      "shutter": {
-        "material": "none",
-        "finish": "none"
+      "pricingOverrides": {
+        "baseRate": 7360
       },
-      "carcass": {
-        "material": "BWP_19mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 7360
     },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "none",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "none"
-    },
-    "pricingOverrides": {
-      "baseRate": 1650.75
-    },
-    "customRate": 1650.75,
-    "elevation": 1350
-  },
-  {
-    "id": "sr-75",
-    "code": "sr-75",
-    "name": "SR 75",
-    "modelType": "spice_rack_open_box",
-    "category": "spice_rack",
-    "costCategory": "Spice Rack (OPEN BOXES)",
-    "areaSqft": 1.210940443,
-    "icon": "🧂",
-    "dimensions": {
-      "W": 750,
-      "H": 150,
-      "D": 150
-    },
-    "materials": {
-      "shutter": {
-        "material": "none",
-        "finish": "none"
+    {
+      "id": "fm-120",
+      "code": "fm-120",
+      "name": "FM 120",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_fm",
+      "costCategory": "Kitchen - FM",
+      "areaSqft": 9.687523546,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 1200,
+        "H": 700,
+        "D": 550
       },
-      "carcass": {
-        "material": "BWP_20mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "none",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "none"
-    },
-    "pricingOverrides": {
-      "baseRate": 2751.26
-    },
-    "customRate": 2751.26,
-    "elevation": 1350
-  },
-  {
-    "id": "sr-90",
-    "code": "sr-90",
-    "name": "SR 90",
-    "modelType": "spice_rack_open_box",
-    "category": "spice_rack",
-    "costCategory": "Spice Rack (OPEN BOXES)",
-    "areaSqft": 1.453128532,
-    "icon": "🧂",
-    "dimensions": {
-      "W": 900,
-      "H": 150,
-      "D": 150
-    },
-    "materials": {
-      "shutter": {
-        "material": "none",
-        "finish": "none"
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "BWP_21mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "none",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "none"
-    },
-    "pricingOverrides": {
-      "baseRate": 3301.51
-    },
-    "customRate": 3301.51,
-    "elevation": 1350
-  },
-  {
-    "id": "tbm-60-oven",
-    "code": "tbm-60-oven",
-    "name": "TBM 60 OVEN",
-    "modelType": "oven_tall_unit",
-    "category": "kitchen_tall",
-    "costCategory": "Kitchen - Tall Unit",
-    "areaSqft": 13.56253296,
-    "icon": "🎛️",
-    "dimensions": {
-      "W": 600,
-      "H": 2100,
-      "D": 600
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
+      "pricingOverrides": {
+        "baseRate": 17398.79
       },
-      "back": {
-        "material": "BACK_9mm",
-        "finish": "MDF 1135"
-      }
+      "customRate": 17398.79,
+      "elevation": 0
     },
-    "unitConfig": {
-      "ctype": "kitchen",
-      "unitType": "tbm-60-oven",
-      "geometryType": "oven_tall",
-      "construction": {
-        "carcassThickness": 18,
+    {
+      "id": "fm-45",
+      "code": "fm-45",
+      "name": "FM 45",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_fm",
+      "costCategory": "Kitchen - FM",
+      "areaSqft": 3.63282133,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 450,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 6524.55
+      },
+      "customRate": 6524.55,
+      "elevation": 0
+    },
+    {
+      "id": "fm-60",
+      "code": "fm-60",
+      "name": "FM 60",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_fm",
+      "costCategory": "Kitchen - FM",
+      "areaSqft": 4.843761773,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 600,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 8699.4
+      },
+      "customRate": 8699.4,
+      "elevation": 0
+    },
+    {
+      "id": "fm-75",
+      "code": "fm-75",
+      "name": "FM 75",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_fm",
+      "costCategory": "Kitchen - FM",
+      "areaSqft": 6.054702216,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 750,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 10874.25
+      },
+      "customRate": 10874.25,
+      "elevation": 0
+    },
+    {
+      "id": "fm-90",
+      "code": "fm-90",
+      "name": "FM 90",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_fm",
+      "costCategory": "Kitchen - FM",
+      "areaSqft": 7.26564266,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 900,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 13049.09
+      },
+      "customRate": 13049.09,
+      "elevation": 0
+    },
+    {
+      "id": "fm-d2-45",
+      "code": "fm-d2-45",
+      "name": "FM D2 - 45",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_drawers",
+      "costCategory": "Kitchen - D2/D3",
+      "areaSqft": 3.63282133,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 450,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 2,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 7163.92
+      },
+      "customRate": 7163.92,
+      "elevation": 0
+    },
+    {
+      "id": "fm-d2-75",
+      "code": "fm-d2-75",
+      "name": "FM D2 - 75",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_drawers",
+      "costCategory": "Kitchen - D2/D3",
+      "areaSqft": 6.054702216,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 750,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 2,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 11939.87
+      },
+      "customRate": 11939.87,
+      "elevation": 0
+    },
+    {
+      "id": "fm-d2-90",
+      "code": "fm-d2-90",
+      "name": "FM D2 - 90",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_drawers",
+      "costCategory": "Kitchen - D2/D3",
+      "areaSqft": 7.26564266,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 900,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 2,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 14327.85
+      },
+      "customRate": 14327.85,
+      "elevation": 0
+    },
+    {
+      "id": "fm-d3-45",
+      "code": "fm-d3-45",
+      "name": "FM D3 - 45",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_drawers",
+      "costCategory": "Kitchen - D2/D3",
+      "areaSqft": 3.63282133,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 450,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 3,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 7163.92
+      },
+      "customRate": 7163.92,
+      "elevation": 0
+    },
+    {
+      "id": "fm-d3-75",
+      "code": "fm-d3-75",
+      "name": "FM D3 - 75",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_drawers",
+      "costCategory": "Kitchen - D2/D3",
+      "areaSqft": 6.054702216,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 750,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 3,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 11939.87
+      },
+      "customRate": 11939.87,
+      "elevation": 0
+    },
+    {
+      "id": "fm-d3-90",
+      "code": "fm-d3-90",
+      "name": "FM D3 - 90",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_drawers",
+      "costCategory": "Kitchen - D2/D3",
+      "areaSqft": 7.26564266,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 900,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 3,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 14327.85
+      },
+      "customRate": 14327.85,
+      "elevation": 0
+    },
+    {
+      "id": "fm-ds-45",
+      "code": "fm-ds-45",
+      "name": "FM DS 45",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_drawers",
+      "costCategory": "Kitchen - FM",
+      "areaSqft": 3.63282133,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 450,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 1,
+        "drawersOnTop": true,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 6524.55
+      },
+      "customRate": 6524.55,
+      "elevation": 0
+    },
+    {
+      "id": "fm-ds-60",
+      "code": "fm-ds-60",
+      "name": "FM DS 60",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_drawers",
+      "costCategory": "Kitchen - FM",
+      "areaSqft": 4.843761773,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 600,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 1,
+        "drawersOnTop": true,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 8699.4
+      },
+      "customRate": 8699.4,
+      "elevation": 0
+    },
+    {
+      "id": "fm-ds-90",
+      "code": "fm-ds-90",
+      "name": "FM DS 90",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_drawers",
+      "costCategory": "Kitchen - FM",
+      "areaSqft": 7.26564266,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 900,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 2,
+        "drawersOnTop": true,
+        "drawersSideBySide": true,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 13049.09
+      },
+      "customRate": 13049.09,
+      "elevation": 0
+    },
+    {
+      "id": "sr-45",
+      "code": "sr-45",
+      "name": "SR 45",
+      "modelType": "spice_rack_open_box",
+      "category": "spice_rack",
+      "costCategory": "Spice Rack (OPEN BOXES)",
+      "areaSqft": 0.726564266,
+      "icon": "🧂",
+      "dimensions": {
+        "W": 450,
+        "H": 150,
+        "D": 150
+      },
+      "materials": {
+        "shutter": {
+          "material": "none",
+          "finish": "none"
+        },
+        "carcass": {
+          "material": "BWP_19mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "none",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "none"
+      },
+      "pricingOverrides": {
+        "baseRate": 1650.75
+      },
+      "customRate": 1650.75,
+      "elevation": 1350
+    },
+    {
+      "id": "sr-75",
+      "code": "sr-75",
+      "name": "SR 75",
+      "modelType": "spice_rack_open_box",
+      "category": "spice_rack",
+      "costCategory": "Spice Rack (OPEN BOXES)",
+      "areaSqft": 1.210940443,
+      "icon": "🧂",
+      "dimensions": {
+        "W": 750,
+        "H": 150,
+        "D": 150
+      },
+      "materials": {
+        "shutter": {
+          "material": "none",
+          "finish": "none"
+        },
+        "carcass": {
+          "material": "BWP_20mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "none",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "none"
+      },
+      "pricingOverrides": {
+        "baseRate": 2751.26
+      },
+      "customRate": 2751.26,
+      "elevation": 1350
+    },
+    {
+      "id": "sr-90",
+      "code": "sr-90",
+      "name": "SR 90",
+      "modelType": "spice_rack_open_box",
+      "category": "spice_rack",
+      "costCategory": "Spice Rack (OPEN BOXES)",
+      "areaSqft": 1.453128532,
+      "icon": "🧂",
+      "dimensions": {
+        "W": 900,
+        "H": 150,
+        "D": 150
+      },
+      "materials": {
+        "shutter": {
+          "material": "none",
+          "finish": "none"
+        },
+        "carcass": {
+          "material": "BWP_21mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "none",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "none"
+      },
+      "pricingOverrides": {
+        "baseRate": 3301.51
+      },
+      "customRate": 3301.51,
+      "elevation": 1350
+    },
+    {
+      "id": "tbm-60-oven",
+      "code": "tbm-60-oven",
+      "name": "TBM 60 OVEN",
+      "modelType": "oven_tall_unit",
+      "category": "kitchen_tall",
+      "costCategory": "Kitchen - Tall Unit",
+      "areaSqft": 13.56253296,
+      "icon": "🎛️",
+      "dimensions": {
+        "W": 600,
+        "H": 2100,
+        "D": 600
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        },
+        "back": {
+          "material": "BACK_9mm",
+          "finish": "MDF 1135"
+        }
+      },
+      "unitConfig": {
+        "ctype": "kitchen",
+        "unitType": "tbm-60-oven",
+        "geometryType": "oven_tall",
+        "construction": {
+          "carcassThickness": 18,
+          "shutterThickness": 18,
+          "backThickness": 9,
+          "edgeBand": 1
+        },
+        "oven": {
+          "enabled": true,
+          "bottomElevation": 700,
+          "openingW": 564,
+          "openingH": 600,
+          "openingD": 600,
+          "backPanel": false,
+          "supportBottom": true,
+          "supportTop": true,
+          "ventilation": true
+        },
+        "shutters": 2,
+        "doorType": "hinged",
+        "drawers": 0,
+        "shelves": 0,
+        "sections": 3,
+        "shutterConfig": {
+          "bottom": {
+            "enabled": true,
+            "height": 700,
+            "hingeSide": "left",
+            "openingAngle": 105,
+            "type": "hinged"
+          },
+          "top": {
+            "enabled": true,
+            "height": 700,
+            "hingeSide": "left",
+            "openingAngle": 105,
+            "type": "hinged"
+          }
+        },
+        "dstyle": "slab",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707",
+        "counter": "none",
+        "loft": false,
+        "hasLegs": true,
+        "legs": 100,
+        "plinthH": 100
+      },
+      "pricingOverrides": {
+        "baseRate": 23598.81
+      },
+      "customRate": 23598.81,
+      "elevation": 0
+    },
+    {
+      "id": "wm-30",
+      "code": "wm-30",
+      "name": "WM 30",
+      "modelType": "kitchen_wm",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen - WM",
+      "areaSqft": 1.937504709,
+      "icon": "🎛️",
+      "dimensions": {
+        "W": 300,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 2993.44
+      },
+      "customRate": 2993.44,
+      "elevation": 1500
+    },
+    {
+      "id": "wm-45",
+      "code": "wm-45",
+      "name": "WM 45",
+      "modelType": "kitchen_wm",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen - WM",
+      "areaSqft": 2.906257064,
+      "icon": "🎛️",
+      "dimensions": {
+        "W": 450,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 4490.17
+      },
+      "customRate": 4490.17,
+      "elevation": 1500
+    },
+    {
+      "id": "wm-60-gl",
+      "code": "wm-60-gl",
+      "name": "WM 60 GL",
+      "modelType": "kitchen_wm",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen - WM",
+      "areaSqft": 3.875009418,
+      "icon": "🎛️",
+      "dimensions": {
+        "W": 600,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "glass",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 5986.89
+      },
+      "customRate": 5986.89,
+      "elevation": 1500
+    },
+    {
+      "id": "wm-75",
+      "code": "wm-75",
+      "name": "WM 75",
+      "modelType": "kitchen_wm",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen - WM",
+      "areaSqft": 4.843761773,
+      "icon": "🎛️",
+      "dimensions": {
+        "W": 750,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 7483.61
+      },
+      "customRate": 7483.61,
+      "elevation": 1500
+    },
+    {
+      "id": "wm-75-gl",
+      "code": "wm-75-gl",
+      "name": "WM 75 GL",
+      "modelType": "kitchen_wm",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen - WM",
+      "areaSqft": 4.843761773,
+      "icon": "🎛️",
+      "dimensions": {
+        "W": 750,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "glass",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 7483.61
+      },
+      "customRate": 7483.61,
+      "elevation": 1500
+    },
+    {
+      "id": "wm-90",
+      "code": "wm-90",
+      "name": "WM 90",
+      "modelType": "kitchen_wm",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen - WM",
+      "areaSqft": 5.812514128,
+      "icon": "🎛️",
+      "dimensions": {
+        "W": 900,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 8980.33
+      },
+      "customRate": 8980.33,
+      "elevation": 1500
+    },
+    {
+      "id": "wm-90-gl",
+      "code": "wm-90-gl",
+      "name": "WM 90 GL",
+      "modelType": "kitchen_wm",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen - WM",
+      "areaSqft": 5.812514128,
+      "icon": "🎛️",
+      "dimensions": {
+        "W": 900,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "glass",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 8980.33
+      },
+      "customRate": 8980.33,
+      "elevation": 1500
+    },
+    {
+      "id": "loft-1d-mod",
+      "code": "loft-1d-mod",
+      "name": "LOFT 1 DOOR MODULAR",
+      "modelType": "wardrobe_modular_shelves",
+      "category": "loft",
+      "costCategory": "Wr - Modular - ONLY SHELVES",
+      "areaSqft": 4.359385596,
+      "icon": "🚪",
+      "dimensions": {
+        "W": 450,
+        "H": 750,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 6735.25
+      },
+      "customRate": 6735.25,
+      "elevation": 2100
+    },
+    {
+      "id": "loft-1d-os",
+      "code": "loft-1d-os",
+      "name": "LOFT 1 DOOR O/S",
+      "modelType": "loft_os",
+      "category": "loft",
+      "costCategory": "Loft - O/S",
+      "areaSqft": 4.359385596,
+      "icon": "📦",
+      "dimensions": {
+        "W": 450,
+        "H": 750,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "none",
+          "finish": "none"
+        }
+      },
+      "unitConfig": {
+        "isOnlyShutter": true,
         "shutterThickness": 18,
-        "backThickness": 9,
-        "edgeBand": 1
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "none",
+        "shutterCol": "MDF 7707"
       },
-      "oven": {
-        "enabled": true,
-        "bottomElevation": 700,
-        "openingW": 564,
-        "openingH": 600,
-        "openingD": 600,
-        "backPanel": false,
-        "supportBottom": true,
-        "supportTop": true,
-        "ventilation": true
+      "pricingOverrides": {
+        "baseRate": 3901.65
       },
-      "shutters": 2,
-      "doorType": "hinged",
-      "drawers": 0,
-      "shelves": 0,
-      "sections": 3,
-      "shutterConfig": {
-        "bottom": {
-          "enabled": true,
-          "height": 700,
-          "hingeSide": "left",
-          "openingAngle": 105,
-          "type": "hinged"
+      "customRate": 3901.65,
+      "elevation": 2100
+    },
+    {
+      "id": "pnl-wall",
+      "code": "pnl-wall",
+      "name": "WALL PANEL",
+      "modelType": "wall_paneling",
+      "category": "wall_paneling",
+      "costCategory": "Wall Paneling",
+      "areaSqft": 15.50003767,
+      "icon": "🪵",
+      "dimensions": {
+        "W": 1200,
+        "H": 1200,
+        "D": 18
+      },
+      "materials": {
+        "shutter": {
+          "material": "none",
+          "finish": "none"
         },
-        "top": {
-          "enabled": true,
-          "height": 700,
-          "hingeSide": "left",
-          "openingAngle": 105,
-          "type": "hinged"
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
         }
       },
-      "dstyle": "slab",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707",
-      "counter": "none",
-      "loft": false,
-      "hasLegs": true,
-      "legs": 100,
-      "plinthH": 100
-    },
-    "pricingOverrides": {
-      "baseRate": 23598.81
-    },
-    "customRate": 23598.81,
-    "elevation": 0
-  },
-  {
-    "id": "wm-30",
-    "code": "wm-30",
-    "name": "WM 30",
-    "modelType": "kitchen_wm",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen - WM",
-    "areaSqft": 1.937504709,
-    "icon": "🎛️",
-    "dimensions": {
-      "W": 300,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "none",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "none"
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 2993.44
-    },
-    "customRate": 2993.44,
-    "elevation": 1500
-  },
-  {
-    "id": "wm-45",
-    "code": "wm-45",
-    "name": "WM 45",
-    "modelType": "kitchen_wm",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen - WM",
-    "areaSqft": 2.906257064,
-    "icon": "🎛️",
-    "dimensions": {
-      "W": 450,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 12338.03
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 12338.03,
+      "elevation": 0
     },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 4490.17
-    },
-    "customRate": 4490.17,
-    "elevation": 1500
-  },
-  {
-    "id": "wm-60-gl",
-    "code": "wm-60-gl",
-    "name": "WM 60 GL",
-    "modelType": "kitchen_wm",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen - WM",
-    "areaSqft": 3.875009418,
-    "icon": "🎛️",
-    "dimensions": {
-      "W": 600,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "ob-std",
+      "code": "ob-std",
+      "name": "OPEN BOX",
+      "modelType": "spice_rack",
+      "category": "spice_rack",
+      "costCategory": "Spice Rack (OPEN BOXES)",
+      "areaSqft": 3.875009418,
+      "icon": "🧂",
+      "dimensions": {
+        "W": 600,
+        "H": 600,
+        "D": 300
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "glass",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 5986.89
-    },
-    "customRate": 5986.89,
-    "elevation": 1500
-  },
-  {
-    "id": "wm-75",
-    "code": "wm-75",
-    "name": "WM 75",
-    "modelType": "kitchen_wm",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen - WM",
-    "areaSqft": 4.843761773,
-    "icon": "🎛️",
-    "dimensions": {
-      "W": 750,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "materials": {
+        "shutter": {
+          "material": "none",
+          "finish": "none"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 7483.61
-    },
-    "customRate": 7483.61,
-    "elevation": 1500
-  },
-  {
-    "id": "wm-75-gl",
-    "code": "wm-75-gl",
-    "name": "WM 75 GL",
-    "modelType": "kitchen_wm",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen - WM",
-    "areaSqft": 4.843761773,
-    "icon": "🎛️",
-    "dimensions": {
-      "W": 750,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "none",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "none"
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "glass",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 7483.61
-    },
-    "customRate": 7483.61,
-    "elevation": 1500
-  },
-  {
-    "id": "wm-90",
-    "code": "wm-90",
-    "name": "WM 90",
-    "modelType": "kitchen_wm",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen - WM",
-    "areaSqft": 5.812514128,
-    "icon": "🎛️",
-    "dimensions": {
-      "W": 900,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 8804.02
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 8804.02,
+      "elevation": 1500
     },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 8980.33
-    },
-    "customRate": 8980.33,
-    "elevation": 1500
-  },
-  {
-    "id": "wm-90-gl",
-    "code": "wm-90-gl",
-    "name": "WM 90 GL",
-    "modelType": "kitchen_wm",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen - WM",
-    "areaSqft": 5.812514128,
-    "icon": "🎛️",
-    "dimensions": {
-      "W": 900,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "ob-200-300",
+      "code": "ob-200-300",
+      "name": "OPEN BOX-200 - 300",
+      "modelType": "spice_rack",
+      "category": "spice_rack",
+      "costCategory": "Spice Rack (OPEN BOXES)",
+      "areaSqft": 0.9687523546,
+      "icon": "🧂",
+      "dimensions": {
+        "W": 300,
+        "H": 300,
+        "D": 200
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "glass",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 8980.33
-    },
-    "customRate": 8980.33,
-    "elevation": 1500
-  },
-  {
-    "id": "loft-1d-mod",
-    "code": "loft-1d-mod",
-    "name": "LOFT 1 DOOR MODULAR",
-    "modelType": "wardrobe_modular_shelves",
-    "category": "loft",
-    "costCategory": "Wr - Modular - ONLY SHELVES",
-    "areaSqft": 4.359385596,
-    "icon": "🚪",
-    "dimensions": {
-      "W": 450,
-      "H": 750,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "materials": {
+        "shutter": {
+          "material": "none",
+          "finish": "none"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 6735.25
-    },
-    "customRate": 6735.25,
-    "elevation": 2100
-  },
-  {
-    "id": "loft-1d-os",
-    "code": "loft-1d-os",
-    "name": "LOFT 1 DOOR O/S",
-    "modelType": "loft_os",
-    "category": "loft",
-    "costCategory": "Loft - O/S",
-    "areaSqft": 4.359385596,
-    "icon": "📦",
-    "dimensions": {
-      "W": 450,
-      "H": 750,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "none",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "none"
       },
-      "carcass": {
-        "material": "none",
-        "finish": "none"
-      }
-    },
-    "unitConfig": {
-      "isOnlyShutter": true,
-      "shutterThickness": 18,
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "none",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 3901.65
-    },
-    "customRate": 3901.65,
-    "elevation": 2100
-  },
-  {
-    "id": "pnl-wall",
-    "code": "pnl-wall",
-    "name": "WALL PANEL",
-    "modelType": "wall_paneling",
-    "category": "wall_paneling",
-    "costCategory": "Wall Paneling",
-    "areaSqft": 15.50003767,
-    "icon": "🪵",
-    "dimensions": {
-      "W": 1200,
-      "H": 1200,
-      "D": 18
-    },
-    "materials": {
-      "shutter": {
-        "material": "none",
-        "finish": "none"
+      "pricingOverrides": {
+        "baseRate": 2201.01
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 2201.01,
+      "elevation": 1500
     },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "none",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "none"
-    },
-    "pricingOverrides": {
-      "baseRate": 12338.03
-    },
-    "customRate": 12338.03,
-    "elevation": 0
-  },
-  {
-    "id": "ob-std",
-    "code": "ob-std",
-    "name": "OPEN BOX",
-    "modelType": "spice_rack",
-    "category": "spice_rack",
-    "costCategory": "Spice Rack (OPEN BOXES)",
-    "areaSqft": 3.875009418,
-    "icon": "🧂",
-    "dimensions": {
-      "W": 600,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "none",
-        "finish": "none"
+    {
+      "id": "ob-300-600",
+      "code": "ob-300-600",
+      "name": "OPEN BOX 300 - 600",
+      "modelType": "spice_rack",
+      "category": "spice_rack",
+      "costCategory": "Spice Rack (OPEN BOXES)",
+      "areaSqft": 3.875009418,
+      "icon": "🧂",
+      "dimensions": {
+        "W": 600,
+        "H": 600,
+        "D": 300
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "none",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "none"
-    },
-    "pricingOverrides": {
-      "baseRate": 8804.02
-    },
-    "customRate": 8804.02,
-    "elevation": 1500
-  },
-  {
-    "id": "ob-200-300",
-    "code": "ob-200-300",
-    "name": "OPEN BOX-200 - 300",
-    "modelType": "spice_rack",
-    "category": "spice_rack",
-    "costCategory": "Spice Rack (OPEN BOXES)",
-    "areaSqft": 0.9687523546,
-    "icon": "🧂",
-    "dimensions": {
-      "W": 300,
-      "H": 300,
-      "D": 200
-    },
-    "materials": {
-      "shutter": {
-        "material": "none",
-        "finish": "none"
+      "materials": {
+        "shutter": {
+          "material": "none",
+          "finish": "none"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "none",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "none"
-    },
-    "pricingOverrides": {
-      "baseRate": 2201.01
-    },
-    "customRate": 2201.01,
-    "elevation": 1500
-  },
-  {
-    "id": "ob-300-600",
-    "code": "ob-300-600",
-    "name": "OPEN BOX 300 - 600",
-    "modelType": "spice_rack",
-    "category": "spice_rack",
-    "costCategory": "Spice Rack (OPEN BOXES)",
-    "areaSqft": 3.875009418,
-    "icon": "🧂",
-    "dimensions": {
-      "W": 600,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "none",
-        "finish": "none"
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "none",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "none"
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "none",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "none"
-    },
-    "pricingOverrides": {
-      "baseRate": 8804.02
-    },
-    "customRate": 8804.02,
-    "elevation": 1500
-  },
-  {
-    "id": "ledge-std",
-    "code": "ledge-std",
-    "name": "LEDGE",
-    "modelType": "wall_paneling",
-    "category": "wall_paneling",
-    "costCategory": "Wall Paneling",
-    "areaSqft": 2.583344,
-    "icon": "🪵",
-    "dimensions": {
-      "W": 1200,
-      "H": 18,
-      "D": 200
-    },
-    "materials": {
-      "shutter": {
-        "material": "none",
-        "finish": "none"
+      "pricingOverrides": {
+        "baseRate": 8804.02
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 8804.02,
+      "elevation": 1500
     },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "none",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "none"
-    },
-    "pricingOverrides": {
-      "baseRate": 185.07
-    },
-    "customRate": 185.07,
-    "elevation": 1200
-  },
-  {
-    "id": "pnl-back",
-    "code": "pnl-back",
-    "name": "BACK PANEL",
-    "modelType": "wall_paneling",
-    "category": "wall_paneling",
-    "costCategory": "Wall Paneling",
-    "areaSqft": 19.37504709,
-    "icon": "🪵",
-    "dimensions": {
-      "W": 1200,
-      "H": 1500,
-      "D": 18
-    },
-    "materials": {
-      "shutter": {
-        "material": "none",
-        "finish": "none"
+    {
+      "id": "ledge-std",
+      "code": "ledge-std",
+      "name": "LEDGE",
+      "modelType": "wall_paneling",
+      "category": "wall_paneling",
+      "costCategory": "Wall Paneling",
+      "areaSqft": 2.583344,
+      "icon": "🪵",
+      "dimensions": {
+        "W": 1200,
+        "H": 18,
+        "D": 200
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "none",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "none"
-    },
-    "pricingOverrides": {
-      "baseRate": 15422.54
-    },
-    "customRate": 15422.54,
-    "elevation": 300
-  },
-  {
-    "id": "ctvb-doors-only",
-    "code": "ctvb-doors-only",
-    "name": "CROCKERY / TV BASE ONLY DOORS",
-    "modelType": "loft_os",
-    "category": "crockery",
-    "costCategory": "Loft - O/S",
-    "areaSqft": 6.054702216,
-    "icon": "📦",
-    "dimensions": {
-      "W": 750,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "materials": {
+        "shutter": {
+          "material": "none",
+          "finish": "none"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "none",
-        "finish": "none"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "none",
-      "shutterCol": "MDF 7707",
-      "hasLegs": true,
-      "legs": 100,
-      "plinthH": 100,
-      "mountType": "floor",
-      "isOnlyShutter": true
-    },
-    "pricingOverrides": {
-      "baseRate": 5418.96
-    },
-    "customRate": 5418.96,
-    "elevation": 0
-  },
-  {
-    "id": "ctvb-open-storage",
-    "code": "ctvb-open-storage",
-    "name": "CROCKERY/TV BASE OPEN STORAGE",
-    "modelType": "spice_rack",
-    "category": "crockery",
-    "costCategory": "Spice Rack (OPEN BOXES)",
-    "areaSqft": 4.843761773,
-    "icon": "🧂",
-    "dimensions": {
-      "W": 600,
-      "H": 700,
-      "D": 450
-    },
-    "materials": {
-      "shutter": {
-        "material": "none",
-        "finish": "none"
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "none",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "none"
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "BLUE",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "none",
-      "hasLegs": true,
-      "legs": 100,
-      "plinthH": 100,
-      "mountType": "floor"
-    },
-    "pricingOverrides": {
-      "baseRate": 4402.01
-    },
-    "customRate": 4402.01,
-    "elevation": 0
-  },
-  {
-    "id": "ctvw-doors-only",
-    "code": "ctvw-doors-only",
-    "name": "CROCKERY/TV WALL UNIT ONLY DOOR",
-    "modelType": "loft_os",
-    "category": "crockery",
-    "costCategory": "Loft - O/S",
-    "areaSqft": 1.937504709,
-    "icon": "📦",
-    "dimensions": {
-      "W": 300,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 185.07
       },
-      "carcass": {
-        "material": "none",
-        "finish": "none"
-      }
+      "customRate": 185.07,
+      "elevation": 1200
     },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "BLUE",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "none",
-      "shutterCol": "MDF 7707",
-      "ctype": "kwall",
-      "mountType": "wall",
-      "isOnlyShutter": true
-    },
-    "pricingOverrides": {
-      "baseRate": 1734.07
-    },
-    "customRate": 1734.07,
-    "elevation": 1500
-  },
-  {
-    "id": "ctvw-open-box",
-    "code": "ctvw-open-box",
-    "name": "CROCKERY/TV WALL OPEN BOX STORAGE",
-    "modelType": "spice_rack",
-    "category": "crockery",
-    "costCategory": "Spice Rack (OPEN BOXES)",
-    "areaSqft": 1.291669806,
-    "icon": "🧂",
-    "dimensions": {
-      "W": 600,
-      "H": 200,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "none",
-        "finish": "none"
+    {
+      "id": "pnl-back",
+      "code": "pnl-back",
+      "name": "BACK PANEL",
+      "modelType": "wall_paneling",
+      "category": "wall_paneling",
+      "costCategory": "Wall Paneling",
+      "areaSqft": 19.37504709,
+      "icon": "🪵",
+      "dimensions": {
+        "W": 1200,
+        "H": 1500,
+        "D": 18
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "none",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "none"
-    },
-    "pricingOverrides": {
-      "baseRate": 2934.67
-    },
-    "customRate": 2934.67,
-    "elevation": 1500
-  },
-  {
-    "id": "ctvw-1d",
-    "code": "ctvw-1d",
-    "name": "CROCKERY/TV WALL 1 DOOR",
-    "modelType": "pooja_with_cnc",
-    "category": "crockery",
-    "costCategory": "POOJA WITH CNC",
-    "areaSqft": 1.937504709,
-    "icon": "🚪",
-    "dimensions": {
-      "W": 300,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "materials": {
+        "shutter": {
+          "material": "none",
+          "finish": "none"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 1,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "bar",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707",
-      "ctype": "kwall",
-      "mountType": "wall"
-    },
-    "pricingOverrides": {
-      "baseRate": 2450
-    },
-    "customRate": 2450,
-    "elevation": 1500
-  },
-  {
-    "id": "fm-30-oil",
-    "code": "fm-30-oil",
-    "name": "FM30 -OIL PULLOUT",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_fm",
-    "costCategory": "Kitchen - D2/D3",
-    "areaSqft": 2.421880887,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 300,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "none",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "none"
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 1,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 4775.95
-    },
-    "customRate": 4775.95,
-    "elevation": 0
-  },
-  {
-    "id": "fm-d2-60",
-    "code": "fm-d2-60",
-    "name": "FM D2 - 60",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_drawers",
-    "costCategory": "Kitchen - D2/D3",
-    "areaSqft": 4.843761773,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 600,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 15422.54
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 15422.54,
+      "elevation": 300
     },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 2,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 9551.9
-    },
-    "customRate": 9551.9,
-    "elevation": 0
-  },
-  {
-    "id": "fm-d3-60",
-    "code": "fm-d3-60",
-    "name": "FM D3 - 60",
-    "modelType": "kitchen_fm",
-    "category": "kitchen_drawers",
-    "costCategory": "Kitchen - D2/D3",
-    "areaSqft": 4.843761773,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 600,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "ctvb-doors-only",
+      "code": "ctvb-doors-only",
+      "name": "CROCKERY / TV BASE ONLY DOORS",
+      "modelType": "loft_os",
+      "category": "crockery",
+      "costCategory": "Loft - O/S",
+      "areaSqft": 6.054702216,
+      "icon": "📦",
+      "dimensions": {
+        "W": 750,
+        "H": 700,
+        "D": 550
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 3,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 9551.9
-    },
-    "customRate": 9551.9,
-    "elevation": 0
-  },
-  {
-    "id": "ledge-ctop",
-    "code": "ledge-ctop",
-    "name": "LEDGE COUNTERTOP",
-    "modelType": "wall_paneling",
-    "category": "wall_paneling",
-    "costCategory": "Wall Paneling",
-    "areaSqft": 5.328136,
-    "icon": "🪵",
-    "dimensions": {
-      "W": 900,
-      "H": 18,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "none",
-        "finish": "none"
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "none",
+          "finish": "none"
+        }
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "none",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "none"
-    },
-    "pricingOverrides": {
-      "baseRate": 138.8
-    },
-    "customRate": 138.8,
-    "elevation": 850
-  },
-  {
-    "id": "sr-60",
-    "code": "sr-60",
-    "name": "SR 60",
-    "modelType": "spice_rack",
-    "category": "spice_rack",
-    "costCategory": "Spice Rack (OPEN BOXES)",
-    "areaSqft": 0.9687523546,
-    "icon": "🧂",
-    "dimensions": {
-      "W": 600,
-      "H": 150,
-      "D": 150
-    },
-    "materials": {
-      "shutter": {
-        "material": "none",
-        "finish": "none"
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "none",
+        "shutterCol": "MDF 7707",
+        "hasLegs": true,
+        "legs": 100,
+        "plinthH": 100,
+        "mountType": "floor",
+        "isOnlyShutter": true
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "none",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "none"
-    },
-    "pricingOverrides": {
-      "baseRate": 2201.01
-    },
-    "customRate": 2201.01,
-    "elevation": 1350
-  },
-  {
-    "id": "wr-sliding",
-    "code": "wr-sliding",
-    "name": "SLIDING WARDROBE",
-    "modelType": "wardrobe_modular_sliding",
-    "category": "wardrobe",
-    "costCategory": "Wr - Modular - SLIDING",
-    "areaSqft": 40.68759889,
-    "icon": "🚪",
-    "dimensions": {
-      "W": 1800,
-      "H": 2100,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 5418.96
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 5418.96,
+      "elevation": 0
     },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "sliding",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 5,
-      "drawers": 0,
-      "loft": true,
-      "loftH": 750,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 73034.24
-    },
-    "customRate": 73034.24
-  },
-  {
-    "id": "tbm-60",
-    "code": "tbm-60",
-    "name": "TBM 60",
-    "modelType": "wardrobe_modular_shelves",
-    "category": "kitchen_tall",
-    "costCategory": "Wr - Modular - ONLY SHELVES",
-    "areaSqft": 13.56253296,
-    "icon": "🚪",
-    "dimensions": {
-      "W": 600,
-      "H": 2100,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "ctvb-open-storage",
+      "code": "ctvb-open-storage",
+      "name": "CROCKERY/TV BASE OPEN STORAGE",
+      "modelType": "spice_rack",
+      "category": "crockery",
+      "costCategory": "Spice Rack (OPEN BOXES)",
+      "areaSqft": 4.843761773,
+      "icon": "🧂",
+      "dimensions": {
+        "W": 600,
+        "H": 700,
+        "D": 450
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 5,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 20954.11
-    },
-    "customRate": 20954.11,
-    "elevation": 0
-  },
-  {
-    "id": "tbm-90",
-    "code": "tbm-90",
-    "name": "TBM 90",
-    "modelType": "wardrobe_modular_shelves",
-    "category": "kitchen_tall",
-    "costCategory": "Kitchen - Tall",
-    "areaSqft": 20.3438,
-    "icon": "🚪",
-    "dimensions": {
-      "W": 900,
-      "H": 2100,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "materials": {
+        "shutter": {
+          "material": "none",
+          "finish": "none"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 5,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "none",
-      "led": false,
-      "hasLegs": true,
-      "legs": 100,
-      "plinthH": 100,
-      "mountType": "floor",
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 31431.17
-    },
-    "customRate": 31431.17,
-    "elevation": 0
-  },
-  {
-    "id": "ledge-vert",
-    "code": "ledge-vert",
-    "name": "VERTICAL LEDGE",
-    "modelType": "wall_paneling",
-    "category": "wall_paneling",
-    "costCategory": "Wall Paneling",
-    "areaSqft": 1.20556,
-    "icon": "🪵",
-    "dimensions": {
-      "W": 18,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "none",
-        "finish": "none"
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "BLUE",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "none",
+        "hasLegs": true,
+        "legs": 100,
+        "plinthH": 100,
+        "mountType": "floor"
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "none",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "none"
-    },
-    "pricingOverrides": {
-      "baseRate": 1028.17
-    },
-    "customRate": 1028.17,
-    "elevation": 0
-  },
-  {
-    "id": "bs-60",
-    "code": "bs-60",
-    "name": "BS (BLANK SHUTTER)",
-    "modelType": "wall_paneling",
-    "category": "wall_paneling",
-    "costCategory": "Wall Paneling",
-    "areaSqft": 0.452085,
-    "icon": "🪵",
-    "dimensions": {
-      "W": 60,
-      "H": 700,
-      "D": 18
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 4402.01
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 4402.01,
+      "elevation": 0
     },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "slab",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "none",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707",
-      "isOnlyShutter": true
-    },
-    "pricingOverrides": {
-      "baseRate": 1650.0
-    },
-    "customRate": 1650.0,
-    "elevation": 0
-  },
-  {
-    "id": "wm-45-gl",
-    "code": "wm-45-gl",
-    "name": "WM 45 GL",
-    "modelType": "kitchen_wm",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen - WM",
-    "areaSqft": 2.906257064,
-    "icon": "🎛️",
-    "dimensions": {
-      "W": 450,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "ctvw-doors-only",
+      "code": "ctvw-doors-only",
+      "name": "CROCKERY/TV WALL UNIT ONLY DOOR",
+      "modelType": "loft_os",
+      "category": "crockery",
+      "costCategory": "Loft - O/S",
+      "areaSqft": 1.937504709,
+      "icon": "📦",
+      "dimensions": {
+        "W": 300,
+        "H": 600,
+        "D": 300
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "glass",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 4490.17
-    },
-    "customRate": 4490.17,
-    "elevation": 1500
-  },
-  {
-    "id": "wm-60-dbl",
-    "code": "wm-60-dbl",
-    "name": "WM 60 DOUBLE",
-    "modelType": "kitchen_wm",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen - WM",
-    "areaSqft": 3.875009418,
-    "icon": "🎛️",
-    "dimensions": {
-      "W": 600,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "none",
+          "finish": "none"
+        }
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "none",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 5986.89
-    },
-    "customRate": 5986.89,
-    "elevation": 1500
-  },
-  {
-    "id": "wm-open-30",
-    "code": "wm-open-30",
-    "name": "WM OPEN 30",
-    "modelType": "kitchen_wm",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen - WM",
-    "areaSqft": 1.937504709,
-    "icon": "🎛️",
-    "dimensions": {
-      "W": 300,
-      "H": 600,
-      "D": 300
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "BLUE",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "none",
+        "shutterCol": "MDF 7707",
+        "ctype": "kwall",
+        "mountType": "wall",
+        "isOnlyShutter": true
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 0,
-      "doorType": "none",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 2993.44
-    },
-    "customRate": 2993.44,
-    "elevation": 1500
-  },
-  {
-    "id": "loft-2d-mod",
-    "code": "loft-2d-mod",
-    "name": "LOFT 2 DOOR MODULAR",
-    "modelType": "wardrobe_modular_shelves",
-    "category": "loft",
-    "costCategory": "Wr - Modular - ONLY SHELVES",
-    "areaSqft": 8.718771191,
-    "icon": "🚪",
-    "dimensions": {
-      "W": 900,
-      "H": 750,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 1734.07
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 1734.07,
+      "elevation": 1500
     },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 13470.5
-    },
-    "customRate": 13470.5,
-    "elevation": 2100
-  },
-  {
-    "id": "loft-2d-os",
-    "code": "loft-2d-os",
-    "name": "LOFT 2 DOOR O/S",
-    "modelType": "loft_os",
-    "category": "loft",
-    "costCategory": "Loft - O/S",
-    "areaSqft": 7.26564266,
-    "icon": "📦",
-    "dimensions": {
-      "W": 750,
-      "H": 750,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "ctvw-open-box",
+      "code": "ctvw-open-box",
+      "name": "CROCKERY/TV WALL OPEN BOX STORAGE",
+      "modelType": "spice_rack",
+      "category": "crockery",
+      "costCategory": "Spice Rack (OPEN BOXES)",
+      "areaSqft": 1.291669806,
+      "icon": "🧂",
+      "dimensions": {
+        "W": 600,
+        "H": 200,
+        "D": 300
       },
-      "carcass": {
-        "material": "none",
-        "finish": "none"
-      }
-    },
-    "unitConfig": {
-      "isOnlyShutter": true,
-      "shutterThickness": 18,
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 6502.75
-    },
-    "customRate": 6502.75,
-    "elevation": 2100
-  },
-  {
-    "id": "wr-shelves",
-    "code": "wr-shelves",
-    "name": "WR 2 DOOR WITH SHELVBES",
-    "modelType": "wardrobe_modular_shelves",
-    "category": "wardrobe",
-    "costCategory": "Wr - Modular - ONLY SHELVES",
-    "areaSqft": 20.34379945,
-    "icon": "🚪",
-    "dimensions": {
-      "W": 900,
-      "H": 2100,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "materials": {
+        "shutter": {
+          "material": "none",
+          "finish": "none"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 5,
-      "drawers": 0,
-      "loft": true,
-      "loftH": 750,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 31431.17
-    },
-    "customRate": 31431.17
-  },
-  {
-    "id": "wr-drawers",
-    "code": "wr-drawers",
-    "name": "WR 2 DOOR WITH DRAWERS",
-    "modelType": "wardrobe_modular_drawers",
-    "category": "wardrobe",
-    "costCategory": "Wr - Modular - 2 DRAWERS",
-    "areaSqft": 20.34379945,
-    "icon": "🚪",
-    "dimensions": {
-      "W": 900,
-      "H": 2100,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "none",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "none"
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 2,
-      "loft": true,
-      "loftH": 750,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707",
-      "internalDrawers": true,
-      "drawersInCenter": true,
-      "hasHangingRod": true,
-      "hangingRodTop": true
-    },
-    "pricingOverrides": {
-      "baseRate": 35398.21
-    },
-    "customRate": 35398.21
-  },
-  {
-    "id": "wr-1-shelves",
-    "code": "wr-1-shelves",
-    "name": "WR 1 DOOR WITH SHELVBES",
-    "modelType": "wardrobe_modular_shelves",
-    "category": "wardrobe",
-    "costCategory": "Wr - Modular - ONLY SHELVES",
-    "areaSqft": 13.56253296,
-    "icon": "🚪",
-    "dimensions": {
-      "W": 600,
-      "H": 2100,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 2934.67
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
+      "customRate": 2934.67,
+      "elevation": 1500
     },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 5,
-      "drawers": 0,
-      "loft": true,
-      "loftH": 750,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 20954.11
-    },
-    "customRate": 20954.11
-  },
-  {
-    "id": "wr-1-drawers",
-    "code": "wr-1-drawers",
-    "name": "WR 1 DOOR WITH DRAWERS",
-    "modelType": "wardrobe_modular_drawers",
-    "category": "wardrobe",
-    "costCategory": "Wr - Modular - 2 DRAWERS",
-    "areaSqft": 13.56253296,
-    "icon": "🚪",
-    "dimensions": {
-      "W": 600,
-      "H": 2100,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "ctvw-1d",
+      "code": "ctvw-1d",
+      "name": "CROCKERY/TV WALL 1 DOOR",
+      "modelType": "pooja_with_cnc",
+      "category": "crockery",
+      "costCategory": "POOJA WITH CNC",
+      "areaSqft": 1.937504709,
+      "icon": "🚪",
+      "dimensions": {
+        "W": 300,
+        "H": 600,
+        "D": 300
       },
-      "carcass": {
-        "material": "BWP_18mm",
-        "finish": "MDF 6601"
-      }
-    },
-    "unitConfig": {
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 1,
-      "drawers": 1,
-      "loft": true,
-      "loftH": 750,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "MDF 6601",
-      "shutterCol": "MDF 7707",
-      "internalDrawers": true,
-      "drawersInCenter": true,
-      "hasHangingRod": true,
-      "hangingRodTop": true
-    },
-    "pricingOverrides": {
-      "baseRate": 23598.81
-    },
-    "customRate": 23598.81
-  },
-  {
-    "id": "wrb-60 o/s",
-    "code": "wrb-60 o/s",
-    "name": "WRB 60 O/S",
-    "description": "WRB ONLY SHUTTER 60",
-    "modelType": "loft_os",
-    "category": "wardrobe",
-    "costCategory": "Wardrobe - O/S",
-    "areaSqft": 13.56253296,
-    "icon": "🚪",
-    "dimensions": {
-      "W": 600,
-      "H": 2100,
-      "D": 18
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "none",
-        "finish": "none"
-      }
-    },
-    "unitConfig": {
-      "isOnlyShutter": true,
-      "shutterThickness": 18,
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "hasLegs": false,
-      "legs": 0,
-      "plinthH": 0,
-      "mountType": "floor",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "none",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 13508.28
-    },
-    "customRate": 13508.28,
-    "elevation": 0
-  },
-  {
-    "id": "wrb-120 o/s",
-    "code": "wrb-120 o/s",
-    "name": "WRB 120 O/S",
-    "description": "WRB ONLY SHUTTER 120",
-    "modelType": "loft_os",
-    "category": "wardrobe",
-    "costCategory": "Wardrobe - O/S",
-    "areaSqft": 27.12506593,
-    "icon": "🚪",
-    "dimensions": {
-      "W": 1200,
-      "H": 2100,
-      "D": 18
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 1,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "bar",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707",
+        "ctype": "kwall",
+        "mountType": "wall"
       },
-      "carcass": {
-        "material": "none",
-        "finish": "none"
-      }
-    },
-    "unitConfig": {
-      "isOnlyShutter": true,
-      "shutterThickness": 18,
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "hasLegs": false,
-      "legs": 0,
-      "plinthH": 0,
-      "mountType": "floor",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "none",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 27016.57
-    },
-    "customRate": 27016.57,
-    "elevation": 0
-  },
-  {
-    "id": "fm-120 o/s",
-    "code": "fm-120 o/s",
-    "name": "FM 120 O/S",
-    "modelType": "kitchen_o_s",
-    "category": "kitchen_fm",
-    "costCategory": "Kitchen O/S",
-    "areaSqft": 9.687523546,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 1200,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "pricingOverrides": {
+        "baseRate": 2450
       },
-      "carcass": {
-        "material": "none",
-        "finish": "none"
-      }
+      "customRate": 2450,
+      "elevation": 1500
     },
-    "unitConfig": {
-      "isOnlyShutter": true,
-      "shutterThickness": 18,
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "hasLegs": true,
-      "legs": 100,
-      "plinthH": 100,
-      "mountType": "floor",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "none",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 8670.33
-    },
-    "customRate": 8670.33,
-    "elevation": 0
-  },
-  {
-    "id": "fm-60 o/s",
-    "code": "fm-60 o/s",
-    "name": "FM 60 O/S",
-    "modelType": "kitchen_o_s",
-    "category": "kitchen_fm",
-    "costCategory": "Kitchen O/S",
-    "areaSqft": 4.843761773,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 600,
-      "H": 700,
-      "D": 550
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+    {
+      "id": "fm-30-oil",
+      "code": "fm-30-oil",
+      "name": "FM30 -OIL PULLOUT",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_fm",
+      "costCategory": "Kitchen - D2/D3",
+      "areaSqft": 2.421880887,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 300,
+        "H": 700,
+        "D": 550
       },
-      "carcass": {
-        "material": "none",
-        "finish": "none"
-      }
-    },
-    "unitConfig": {
-      "isOnlyShutter": true,
-      "shutterThickness": 18,
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "black",
-      "hasLegs": true,
-      "legs": 100,
-      "plinthH": 100,
-      "mountType": "floor",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "none",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 4335.17
-    },
-    "customRate": 4335.17,
-    "elevation": 0
-  },
-  {
-    "id": "wm-60 o/s",
-    "code": "wm-60 o/s",
-    "name": "WM  60 O/S",
-    "modelType": "kitchen_o_s",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen O/S",
-    "areaSqft": 3.875009418,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 600,
-      "H": 600,
-      "D": 350
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
       },
-      "carcass": {
-        "material": "none",
-        "finish": "none"
-      }
-    },
-    "unitConfig": {
-      "isOnlyShutter": true,
-      "shutterThickness": 18,
-      "shutters": 2,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "none",
-      "shutterCol": "MDF 7707"
-    },
-    "pricingOverrides": {
-      "baseRate": 3468.13
-    },
-    "customRate": 3468.13,
-    "elevation": 1500
-  },
-  {
-    "id": "wm-30 o/s",
-    "code": "wm-30 o/s",
-    "name": "WM 30 O/S",
-    "modelType": "kitchen_o_s",
-    "category": "kitchen_wall",
-    "costCategory": "Kitchen O/S",
-    "areaSqft": 1.937504709,
-    "icon": "🍳",
-    "dimensions": {
-      "W": 300,
-      "H": 600,
-      "D": 350
-    },
-    "materials": {
-      "shutter": {
-        "material": "HDHMR_18mm",
-        "finish": "MDF 7707"
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 1,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
       },
-      "carcass": {
-        "material": "none",
-        "finish": "none"
-      }
+      "pricingOverrides": {
+        "baseRate": 4775.95
+      },
+      "customRate": 4775.95,
+      "elevation": 0
     },
-    "unitConfig": {
-      "isOnlyShutter": true,
-      "shutterThickness": 18,
-      "shutters": 1,
-      "doorType": "hinged",
-      "dstyle": "slab",
-      "glassTint": "none",
-      "profileColor": "none",
-      "sections": 0,
-      "shelves": 0,
-      "drawers": 0,
-      "loft": false,
-      "loftH": 0,
-      "counter": "none",
-      "handle": "gprof",
-      "hfinish": "black",
-      "led": false,
-      "carcass": "none",
-      "shutterCol": "MDF 7707"
+    {
+      "id": "fm-d2-60",
+      "code": "fm-d2-60",
+      "name": "FM D2 - 60",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_drawers",
+      "costCategory": "Kitchen - D2/D3",
+      "areaSqft": 4.843761773,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 600,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 2,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 9551.9
+      },
+      "customRate": 9551.9,
+      "elevation": 0
     },
-    "pricingOverrides": {
-      "baseRate": 1734.07
+    {
+      "id": "fm-d3-60",
+      "code": "fm-d3-60",
+      "name": "FM D3 - 60",
+      "modelType": "kitchen_fm",
+      "category": "kitchen_drawers",
+      "costCategory": "Kitchen - D2/D3",
+      "areaSqft": 4.843761773,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 600,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 3,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 9551.9
+      },
+      "customRate": 9551.9,
+      "elevation": 0
     },
-    "customRate": 1734.07,
-    "elevation": 1500
-  }
-];
+    {
+      "id": "ledge-ctop",
+      "code": "ledge-ctop",
+      "name": "LEDGE COUNTERTOP",
+      "modelType": "wall_paneling",
+      "category": "wall_paneling",
+      "costCategory": "Wall Paneling",
+      "areaSqft": 5.328136,
+      "icon": "🪵",
+      "dimensions": {
+        "W": 900,
+        "H": 18,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "none",
+          "finish": "none"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "none",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "none"
+      },
+      "pricingOverrides": {
+        "baseRate": 138.8
+      },
+      "customRate": 138.8,
+      "elevation": 850
+    },
+    {
+      "id": "sr-60",
+      "code": "sr-60",
+      "name": "SR 60",
+      "modelType": "spice_rack",
+      "category": "spice_rack",
+      "costCategory": "Spice Rack (OPEN BOXES)",
+      "areaSqft": 0.9687523546,
+      "icon": "🧂",
+      "dimensions": {
+        "W": 600,
+        "H": 150,
+        "D": 150
+      },
+      "materials": {
+        "shutter": {
+          "material": "none",
+          "finish": "none"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "none",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "none"
+      },
+      "pricingOverrides": {
+        "baseRate": 2201.01
+      },
+      "customRate": 2201.01,
+      "elevation": 1350
+    },
+    {
+      "id": "wr-sliding",
+      "code": "wr-sliding",
+      "name": "SLIDING WARDROBE",
+      "modelType": "wardrobe_modular_sliding",
+      "category": "wardrobe",
+      "costCategory": "Wr - Modular - SLIDING",
+      "areaSqft": 40.68759889,
+      "icon": "🚪",
+      "dimensions": {
+        "W": 1800,
+        "H": 2100,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "sliding",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 5,
+        "drawers": 0,
+        "loft": true,
+        "loftH": 750,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 73034.24
+      },
+      "customRate": 73034.24
+    },
+    {
+      "id": "tbm-60",
+      "code": "tbm-60",
+      "name": "TBM 60",
+      "modelType": "wardrobe_modular_shelves",
+      "category": "kitchen_tall",
+      "costCategory": "Wr - Modular - ONLY SHELVES",
+      "areaSqft": 13.56253296,
+      "icon": "🚪",
+      "dimensions": {
+        "W": 600,
+        "H": 2100,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 5,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 20954.11
+      },
+      "customRate": 20954.11,
+      "elevation": 0
+    },
+    {
+      "id": "tbm-90",
+      "code": "tbm-90",
+      "name": "TBM 90",
+      "modelType": "wardrobe_modular_shelves",
+      "category": "kitchen_tall",
+      "costCategory": "Kitchen - Tall",
+      "areaSqft": 20.3438,
+      "icon": "🚪",
+      "dimensions": {
+        "W": 900,
+        "H": 2100,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 5,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "none",
+        "led": false,
+        "hasLegs": true,
+        "legs": 100,
+        "plinthH": 100,
+        "mountType": "floor",
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 31431.17
+      },
+      "customRate": 31431.17,
+      "elevation": 0
+    },
+    {
+      "id": "ledge-vert",
+      "code": "ledge-vert",
+      "name": "VERTICAL LEDGE",
+      "modelType": "wall_paneling",
+      "category": "wall_paneling",
+      "costCategory": "Wall Paneling",
+      "areaSqft": 1.20556,
+      "icon": "🪵",
+      "dimensions": {
+        "W": 18,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "none",
+          "finish": "none"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "none",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "none"
+      },
+      "pricingOverrides": {
+        "baseRate": 1028.17
+      },
+      "customRate": 1028.17,
+      "elevation": 0
+    },
+    {
+      "id": "bs-60",
+      "code": "bs-60",
+      "name": "BS (BLANK SHUTTER)",
+      "modelType": "wall_paneling",
+      "category": "wall_paneling",
+      "costCategory": "Wall Paneling",
+      "areaSqft": 0.452085,
+      "icon": "🪵",
+      "dimensions": {
+        "W": 60,
+        "H": 700,
+        "D": 18
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "slab",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "none",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707",
+        "isOnlyShutter": true
+      },
+      "pricingOverrides": {
+        "baseRate": 1650.0
+      },
+      "customRate": 1650.0,
+      "elevation": 0
+    },
+    {
+      "id": "wm-45-gl",
+      "code": "wm-45-gl",
+      "name": "WM 45 GL",
+      "modelType": "kitchen_wm",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen - WM",
+      "areaSqft": 2.906257064,
+      "icon": "🎛️",
+      "dimensions": {
+        "W": 450,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "glass",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 4490.17
+      },
+      "customRate": 4490.17,
+      "elevation": 1500
+    },
+    {
+      "id": "wm-60-dbl",
+      "code": "wm-60-dbl",
+      "name": "WM 60 DOUBLE",
+      "modelType": "kitchen_wm",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen - WM",
+      "areaSqft": 3.875009418,
+      "icon": "🎛️",
+      "dimensions": {
+        "W": 600,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "none",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 5986.89
+      },
+      "customRate": 5986.89,
+      "elevation": 1500
+    },
+    {
+      "id": "wm-open-30",
+      "code": "wm-open-30",
+      "name": "WM OPEN 30",
+      "modelType": "kitchen_wm",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen - WM",
+      "areaSqft": 1.937504709,
+      "icon": "🎛️",
+      "dimensions": {
+        "W": 300,
+        "H": 600,
+        "D": 300
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 0,
+        "doorType": "none",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 2993.44
+      },
+      "customRate": 2993.44,
+      "elevation": 1500
+    },
+    {
+      "id": "loft-2d-mod",
+      "code": "loft-2d-mod",
+      "name": "LOFT 2 DOOR MODULAR",
+      "modelType": "wardrobe_modular_shelves",
+      "category": "loft",
+      "costCategory": "Wr - Modular - ONLY SHELVES",
+      "areaSqft": 8.718771191,
+      "icon": "🚪",
+      "dimensions": {
+        "W": 900,
+        "H": 750,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 13470.5
+      },
+      "customRate": 13470.5,
+      "elevation": 2100
+    },
+    {
+      "id": "loft-2d-os",
+      "code": "loft-2d-os",
+      "name": "LOFT 2 DOOR O/S",
+      "modelType": "loft_os",
+      "category": "loft",
+      "costCategory": "Loft - O/S",
+      "areaSqft": 7.26564266,
+      "icon": "📦",
+      "dimensions": {
+        "W": 750,
+        "H": 750,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "none",
+          "finish": "none"
+        }
+      },
+      "unitConfig": {
+        "isOnlyShutter": true,
+        "shutterThickness": 18,
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 6502.75
+      },
+      "customRate": 6502.75,
+      "elevation": 2100
+    },
+    {
+      "id": "wr-shelves",
+      "code": "wr-shelves",
+      "name": "WR 2 DOOR WITH SHELVBES",
+      "modelType": "wardrobe_modular_shelves",
+      "category": "wardrobe",
+      "costCategory": "Wr - Modular - ONLY SHELVES",
+      "areaSqft": 20.34379945,
+      "icon": "🚪",
+      "dimensions": {
+        "W": 900,
+        "H": 2100,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 5,
+        "drawers": 0,
+        "loft": true,
+        "loftH": 750,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 31431.17
+      },
+      "customRate": 31431.17
+    },
+    {
+      "id": "wr-drawers",
+      "code": "wr-drawers",
+      "name": "WR 2 DOOR WITH DRAWERS",
+      "modelType": "wardrobe_modular_drawers",
+      "category": "wardrobe",
+      "costCategory": "Wr - Modular - 2 DRAWERS",
+      "areaSqft": 20.34379945,
+      "icon": "🚪",
+      "dimensions": {
+        "W": 900,
+        "H": 2100,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 2,
+        "loft": true,
+        "loftH": 750,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707",
+        "internalDrawers": true,
+        "drawersInCenter": true,
+        "hasHangingRod": true,
+        "hangingRodTop": true
+      },
+      "pricingOverrides": {
+        "baseRate": 35398.21
+      },
+      "customRate": 35398.21
+    },
+    {
+      "id": "wr-1-shelves",
+      "code": "wr-1-shelves",
+      "name": "WR 1 DOOR WITH SHELVBES",
+      "modelType": "wardrobe_modular_shelves",
+      "category": "wardrobe",
+      "costCategory": "Wr - Modular - ONLY SHELVES",
+      "areaSqft": 13.56253296,
+      "icon": "🚪",
+      "dimensions": {
+        "W": 600,
+        "H": 2100,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 5,
+        "drawers": 0,
+        "loft": true,
+        "loftH": 750,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 20954.11
+      },
+      "customRate": 20954.11
+    },
+    {
+      "id": "wr-1-drawers",
+      "code": "wr-1-drawers",
+      "name": "WR 1 DOOR WITH DRAWERS",
+      "modelType": "wardrobe_modular_drawers",
+      "category": "wardrobe",
+      "costCategory": "Wr - Modular - 2 DRAWERS",
+      "areaSqft": 13.56253296,
+      "icon": "🚪",
+      "dimensions": {
+        "W": 600,
+        "H": 2100,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "BWP_18mm",
+          "finish": "MDF 6601"
+        }
+      },
+      "unitConfig": {
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 1,
+        "drawers": 1,
+        "loft": true,
+        "loftH": 750,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "MDF 6601",
+        "shutterCol": "MDF 7707",
+        "internalDrawers": true,
+        "drawersInCenter": true,
+        "hasHangingRod": true,
+        "hangingRodTop": true
+      },
+      "pricingOverrides": {
+        "baseRate": 23598.81
+      },
+      "customRate": 23598.81
+    },
+    {
+      "id": "wrb-60 o/s",
+      "code": "wrb-60 o/s",
+      "name": "WRB 60 O/S",
+      "description": "WRB ONLY SHUTTER 60",
+      "modelType": "loft_os",
+      "category": "wardrobe",
+      "costCategory": "Wardrobe - O/S",
+      "areaSqft": 13.56253296,
+      "icon": "🚪",
+      "dimensions": {
+        "W": 600,
+        "H": 2100,
+        "D": 18
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "none",
+          "finish": "none"
+        }
+      },
+      "unitConfig": {
+        "isOnlyShutter": true,
+        "shutterThickness": 18,
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "hasLegs": false,
+        "legs": 0,
+        "plinthH": 0,
+        "mountType": "floor",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "none",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 13508.28
+      },
+      "customRate": 13508.28,
+      "elevation": 0
+    },
+    {
+      "id": "wrb-120 o/s",
+      "code": "wrb-120 o/s",
+      "name": "WRB 120 O/S",
+      "description": "WRB ONLY SHUTTER 120",
+      "modelType": "loft_os",
+      "category": "wardrobe",
+      "costCategory": "Wardrobe - O/S",
+      "areaSqft": 27.12506593,
+      "icon": "🚪",
+      "dimensions": {
+        "W": 1200,
+        "H": 2100,
+        "D": 18
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "none",
+          "finish": "none"
+        }
+      },
+      "unitConfig": {
+        "isOnlyShutter": true,
+        "shutterThickness": 18,
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "hasLegs": false,
+        "legs": 0,
+        "plinthH": 0,
+        "mountType": "floor",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "none",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 27016.57
+      },
+      "customRate": 27016.57,
+      "elevation": 0
+    },
+    {
+      "id": "fm-120 o/s",
+      "code": "fm-120 o/s",
+      "name": "FM 120 O/S",
+      "modelType": "kitchen_o_s",
+      "category": "kitchen_fm",
+      "costCategory": "Kitchen O/S",
+      "areaSqft": 9.687523546,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 1200,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "none",
+          "finish": "none"
+        }
+      },
+      "unitConfig": {
+        "isOnlyShutter": true,
+        "shutterThickness": 18,
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "hasLegs": true,
+        "legs": 100,
+        "plinthH": 100,
+        "mountType": "floor",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "none",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 8670.33
+      },
+      "customRate": 8670.33,
+      "elevation": 0
+    },
+    {
+      "id": "fm-60 o/s",
+      "code": "fm-60 o/s",
+      "name": "FM 60 O/S",
+      "modelType": "kitchen_o_s",
+      "category": "kitchen_fm",
+      "costCategory": "Kitchen O/S",
+      "areaSqft": 4.843761773,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 600,
+        "H": 700,
+        "D": 550
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "none",
+          "finish": "none"
+        }
+      },
+      "unitConfig": {
+        "isOnlyShutter": true,
+        "shutterThickness": 18,
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "black",
+        "hasLegs": true,
+        "legs": 100,
+        "plinthH": 100,
+        "mountType": "floor",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "none",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 4335.17
+      },
+      "customRate": 4335.17,
+      "elevation": 0
+    },
+    {
+      "id": "wm-60 o/s",
+      "code": "wm-60 o/s",
+      "name": "WM  60 O/S",
+      "modelType": "kitchen_o_s",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen O/S",
+      "areaSqft": 3.875009418,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 600,
+        "H": 600,
+        "D": 350
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "none",
+          "finish": "none"
+        }
+      },
+      "unitConfig": {
+        "isOnlyShutter": true,
+        "shutterThickness": 18,
+        "shutters": 2,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "none",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 3468.13
+      },
+      "customRate": 3468.13,
+      "elevation": 1500
+    },
+    {
+      "id": "wm-30 o/s",
+      "code": "wm-30 o/s",
+      "name": "WM 30 O/S",
+      "modelType": "kitchen_o_s",
+      "category": "kitchen_wall",
+      "costCategory": "Kitchen O/S",
+      "areaSqft": 1.937504709,
+      "icon": "🍳",
+      "dimensions": {
+        "W": 300,
+        "H": 600,
+        "D": 350
+      },
+      "materials": {
+        "shutter": {
+          "material": "HDHMR_18mm",
+          "finish": "MDF 7707"
+        },
+        "carcass": {
+          "material": "none",
+          "finish": "none"
+        }
+      },
+      "unitConfig": {
+        "isOnlyShutter": true,
+        "shutterThickness": 18,
+        "shutters": 1,
+        "doorType": "hinged",
+        "dstyle": "slab",
+        "glassTint": "none",
+        "profileColor": "none",
+        "sections": 0,
+        "shelves": 0,
+        "drawers": 0,
+        "loft": false,
+        "loftH": 0,
+        "counter": "none",
+        "handle": "gprof",
+        "hfinish": "black",
+        "led": false,
+        "carcass": "none",
+        "shutterCol": "MDF 7707"
+      },
+      "pricingOverrides": {
+        "baseRate": 1734.07
+      },
+      "customRate": 1734.07,
+      "elevation": 1500
+    }
+  ];
 
   /* ─────────────────────────────────────────────────────────────────────────────
      Quotation Versioning & Snapshot Locking
@@ -7879,7 +7879,7 @@
     try {
       var mod = require('./orbix-unit-icons.js');
       if (mod && mod.getIcon) return mod.getIcon(item);
-    } catch (_) {}
+    } catch (_) { }
     var id = typeof item === 'string' ? item : (item.id || item.code || '');
     if (typeof item === 'object' && (item.thumbnailUrl || item.thumbnail)) return item.thumbnailUrl || item.thumbnail;
     var clean = sanitizeIconId(id);

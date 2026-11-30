@@ -2851,7 +2851,12 @@
         return null;
       }
 
-      var hits = ray.intersectObjects(homeObj.children, true);
+      // Fast-path: Only raycast against furniture groups instead of testing the entire scene graph (walls, cutouts, ceilings, floors)
+      if (!homeObj._cachedFurniture || homeObj._cacheDirty) {
+        getHomeWallsAndFurniture(homeObj);
+      }
+      var targetObjects = (homeObj._cachedFurniture && homeObj._cachedFurniture.length > 0) ? homeObj._cachedFurniture : homeObj.children;
+      var hits = ray.intersectObjects(targetObjects, true);
       for (var i = 0; i < hits.length; i++) {
         var ho = hits[i].object;
         if (!ho || !ho.isMesh || !isVisObj(ho, scene)) continue;
@@ -3462,13 +3467,7 @@
       var yaw = cam.yaw * Math.PI / 180, el = (-cam.pitch) * Math.PI / 180;
       var safeZoom = Math.max(0.18, 1 + cam.zoom);
       var d = Math.min(45000, Math.max(50, dist / safeZoom));
-      var minCamY = 85;
-      var rawCamY = target.y + d * Math.sin(el);
-      if (rawCamY < minCamY && d > 1) {
-        var minSin = Math.max(-1, Math.min(1, (minCamY - target.y) / d));
-        el = Math.asin(minSin);
-        cam.pitch = -(el * 180 / Math.PI);
-      }
+      var minCamY = 25; // Keep camera safely above concrete slab without fighting mouse orbit
       if (camera.far < d * 4) {
         camera.far = Math.max(1000000, d * 5);
         camera.updateProjectionMatrix();
@@ -4898,7 +4897,7 @@
   function camApply() {
     cam.pitch = Math.max(-85, Math.min(85, cam.pitch));
     cam.zoom = Math.max(-0.82, Math.min(25.0, cam.zoom));
-    if (GL.ok) { GL.apply(); return; }
+    if (GL.ok) { GL.apply(true); return; }
     var s = scale * (1 + cam.zoom);
     world.style.transform = "rotateX(" + (-cam.pitch) + "deg) rotateY(" + cam.yaw + "deg) scale3d(" + s + "," + s + "," + s + ")";
   }
@@ -4909,10 +4908,14 @@
 
     stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
-    // Hover feedback: show 'pointer' cursor over 3D furniture units when in interact mode
+    // Hover feedback: show 'pointer' cursor over 3D furniture units when in interact mode (throttled to ~16 FPS to eliminate mouse drag lag)
+    var lastHoverCheck = 0;
     stage.addEventListener("pointermove", function (e) {
       if (furnDrag || hDrag || Object.keys(pts).length > 0) return;
       if (studioCamMode === 'interact' && GL.ok && GL.pickFurniture) {
+        var now = performance.now();
+        if (now - lastHoverCheck < 60) return;
+        lastHoverCheck = now;
         var fHit = GL.pickFurniture(e.clientX, e.clientY);
         stage.style.cursor = fHit ? "pointer" : "";
       } else if (studioCamMode === 'pan') {
@@ -5219,7 +5222,7 @@
             }
             if (center) {
               GL.setTarget(center.x, center.y, center.z);
-              cam.zoom = Math.max(cam.zoom, 1.8);
+              cam.zoom = Math.max(cam.zoom, 0.45);
               camApply();
             }
           }
@@ -5238,7 +5241,7 @@
     // Main camera orbit & pan listeners
     stage.addEventListener("pointerdown", function (e) {
       if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 2 && e.button !== 1) return;
-      pts[e.pointerId] = { clientX: e.clientX, clientY: e.clientY, button: e.button, shiftKey: e.shiftKey };
+      pts[e.pointerId] = { clientX: e.clientX, clientY: e.clientY, button: e.button, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey };
       stage.setPointerCapture(e.pointerId);
       stage.classList.add("grab");
     });
@@ -5246,7 +5249,7 @@
     stage.addEventListener("pointermove", function (e) {
       if (!pts[e.pointerId]) return;
       var prev = pts[e.pointerId];
-      pts[e.pointerId] = { clientX: e.clientX, clientY: e.clientY, button: prev.button, shiftKey: e.shiftKey };
+      pts[e.pointerId] = { clientX: e.clientX, clientY: e.clientY, button: prev.button, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey };
       var ids = Object.keys(pts);
       if (ids.length === 2) {
         var a = pts[ids[0]], b = pts[ids[1]];
@@ -5256,7 +5259,8 @@
       } else {
         var dx = e.clientX - prev.clientX;
         var dy = e.clientY - prev.clientY;
-        if (prev.button === 2 || prev.button === 1 || e.shiftKey || studioCamMode === 'pan') {
+        var isPan = (prev.button === 2 || prev.button === 1 || e.shiftKey || e.ctrlKey || e.altKey || studioCamMode === 'pan');
+        if (isPan) {
           // Pan camera target across 3D space with mathematically exact screen-space vectors (Horizontal & Vertical)
           var yawRad = cam.yaw * Math.PI / 180;
           var elRad = (-cam.pitch) * Math.PI / 180;
@@ -5331,11 +5335,37 @@
     stage.addEventListener("pointercancel", up);
     stage.addEventListener("wheel", function (e) {
       e.preventDefault();
-      // Smoother zoom: scale by deltaMode and clamp zoom speed
-      var zoomFactor = e.deltaMode === 1 ? 20 : 1; // pixels vs lines
-      var zoomDelta = -e.deltaY * 0.0007 * zoomFactor;
-      var zoomAcc = 1 + Math.abs(cam.zoom) * 0.22; // less aggressive acceleration
-      cam.zoom = Math.max(-0.82, Math.min(25.0, cam.zoom + zoomDelta * zoomAcc));
+      // Smooth linear zoom step (eliminates exponential jumps through walls)
+      var delta = -e.deltaY;
+      if (e.deltaMode === 1) delta *= 16;
+      else if (e.deltaMode === 2) delta *= 300;
+      var step = Math.sign(delta) * Math.min(0.18, Math.abs(delta) * 0.00085);
+
+      // Zoom toward mouse cursor position
+      if (GL.ok && typeof THREE !== 'undefined') {
+        var camera = GL.getCamera ? GL.getCamera() : null;
+        var target = GL.getTarget ? GL.getTarget() : null;
+        if (camera && target && stage) {
+          var r = stage.getBoundingClientRect();
+          if (r && r.width > 0 && r.height > 0) {
+            var ndcX = ((e.clientX - r.left) / r.width) * 2 - 1;
+            var ndcY = -((e.clientY - r.top) / r.height) * 2 + 1;
+            var lookDir = new THREE.Vector3().subVectors(target, camera.position).normalize();
+            var plane = new THREE.Plane().setFromNormalAndCoplanarPoint(lookDir, target);
+            var raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+            var hitPt = new THREE.Vector3();
+            if (raycaster.ray.intersectPlane(plane, hitPt)) {
+              var shiftFactor = Math.max(0, Math.min(0.18, step * 1.3));
+              target.x += (hitPt.x - target.x) * shiftFactor;
+              target.y += (hitPt.y - target.y) * shiftFactor;
+              target.z += (hitPt.z - target.z) * shiftFactor;
+            }
+          }
+        }
+      }
+
+      cam.zoom = Math.max(-0.82, Math.min(25.0, cam.zoom + step));
       camApply();
     }, { passive: false });
 
