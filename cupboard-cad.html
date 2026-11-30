@@ -8236,6 +8236,8 @@ body.role-employee #adminCreateEmpBox,
       '/2dplan': 'plan',
       '/3d-studio': 'design',
       '/3dstudio': 'design',
+      '/3d studio': 'design',
+      '/3d%20studio': 'design',
       '/design': 'design',
       '/pricing': 'boq',
       '/boq': 'boq',
@@ -8276,7 +8278,9 @@ body.role-employee #adminCreateEmpBox,
     EMPLOYEE_ALLOWED: ['home', 'plan', 'design', 'elev', 'boq', 'quote-history'],
 
     initialTargetView: (function () {
-      var path = window.location.pathname.toLowerCase();
+      var rawPath = (window.location.pathname || '').toLowerCase();
+      var path = rawPath;
+      try { path = decodeURIComponent(rawPath); } catch (_) { }
       var map = {
         '/': 'home',
         '/home': 'home',
@@ -8287,6 +8291,8 @@ body.role-employee #adminCreateEmpBox,
         '/2dplan': 'plan',
         '/3d-studio': 'design',
         '/3dstudio': 'design',
+        '/3d studio': 'design',
+        '/3d%20studio': 'design',
         '/design': 'design',
         '/pricing': 'boq',
         '/boq': 'boq',
@@ -8998,6 +9004,10 @@ body.role-employee #adminCreateEmpBox,
           var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
           this.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
         } else {
+          var targetV = OrbixRouter.initialTargetView;
+          if (targetV && targetV !== 'login' && targetV !== 'home') {
+            try { sessionStorage.setItem('orbix_redirect_after_login', targetV); } catch (_) { }
+          }
           this.showLogin();
           OrbixRouter.updateUrl('login', true);
           return;
@@ -12492,8 +12502,18 @@ body.role-employee #adminCreateEmpBox,
             if (typeof showToast === 'function') {
               showToast('✓ Welcome back, ' + user.name + ' (' + (user.role === 'admin' ? 'Admin' : 'Employee') + ')');
             }
+            var targetView = 'home';
+            try {
+              var saved = sessionStorage.getItem('orbix_redirect_after_login');
+              if (saved && saved !== 'login') {
+                targetView = saved;
+                sessionStorage.removeItem('orbix_redirect_after_login');
+              } else if (root.OrbixRouter && root.OrbixRouter.initialTargetView && root.OrbixRouter.initialTargetView !== 'login') {
+                targetView = root.OrbixRouter.initialTargetView;
+              }
+            } catch (_) { }
             if (root.OrbixRouter) {
-              root.OrbixRouter.navigateTo('home', true);
+              root.OrbixRouter.navigateTo(targetView, true);
             }
             self.fetchUsers(function () {
               self.applyRolePermissions();
@@ -16386,12 +16406,27 @@ body.role-employee #adminCreateEmpBox,
     };
   }
 
+  function inferRoomType(name, explicitType) {
+    var n = String(name || '').toLowerCase();
+    if (/kitchen/i.test(n)) return 'kitchen';
+    if (/bath|toilet|washroom|wc/i.test(n)) return 'bathroom';
+    if (/utility|wash\s*area/i.test(n)) return 'utility';
+    if (/pooja|puja|mandir/i.test(n)) return 'pooja';
+    if (/living|hall|drawing|foyer|lounge|tv/i.test(n)) return 'living';
+    if (/dining/i.test(n)) return 'dining';
+    if (/balcony|terrace|patio|deck/i.test(n)) return 'balcony';
+    if (/bed|master|guest|kids/i.test(n)) return 'bedroom';
+    if (explicitType && explicitType !== 'bedroom') return explicitType;
+    return 'general';
+  }
+
   function createRoom(opts) {
     opts = opts || {};
+    var rName = opts.name || 'Room';
     return {
       id: opts.id || uid('room'),
-      name: opts.name || 'Room',
-      type: opts.type || 'bedroom', // 'living' | 'bedroom' | 'kitchen' | 'dining' | 'bathroom' | 'balcony' | 'utility'
+      name: rName,
+      type: inferRoomType(rName, opts.type), // 'living' | 'bedroom' | 'kitchen' | 'dining' | 'bathroom' | 'balcony' | 'utility' | 'pooja' | 'general'
       wallIds: opts.wallIds ? opts.wallIds.slice() : [],
       polygon: opts.polygon ? opts.polygon.map(Vec2.clone) : [],
       areaSqMm: opts.areaSqMm || 0,
@@ -24039,6 +24074,7 @@ body.role-employee #adminCreateEmpBox,
     createRoomDivider: createRoomDivider,
     createOpening: createOpening,
     createRoom: createRoom,
+    inferRoomType: inferRoomType,
     createFurniturePlacement: createFurniturePlacement,
     updateUnitNameForWidth: updateUnitNameForWidth,
     autoSplitWallAtJunctions: autoSplitWallAtJunctions,
@@ -42587,9 +42623,8 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
       var rooms = (plan && plan.rooms) ? plan.rooms : [];
       var html = '<option value="all">🏠 All Rooms</option>';
       rooms.forEach(function (rm, idx) {
-        var rName = rm.name || ('Room ' + (idx + 1));
-        var rType = rm.type ? (' (' + rm.type + ')') : '';
-        html += '<option value="' + rm.id + '">' + rName + rType + '</option>';
+        var rName = (rm.name || ('Room ' + (idx + 1))).trim();
+        html += '<option value="' + rm.id + '">📍 ' + rName + '</option>';
       });
       studioRoomSel.innerHTML = html;
       if (rooms.some(function (r) { return r.id === curVal; })) {
@@ -44824,6 +44859,9 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
         if (nameInput) {
           nameInput.addEventListener('input', function (e) {
             rm.name = e.target.value;
+            if (typeof Core !== 'undefined' && typeof Core.inferRoomType === 'function') {
+              rm.type = Core.inferRoomType(rm.name);
+            }
             self.editor.render();
             self.saveToLocalStorage();
             if (self.update3DStudioRoomOptions) self.update3DStudioRoomOptions();
@@ -44833,6 +44871,9 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
         document.querySelectorAll('.insp-room-chip').forEach(function (btn) {
           btn.addEventListener('click', function () {
             rm.name = btn.dataset.name;
+            if (typeof Core !== 'undefined' && typeof Core.inferRoomType === 'function') {
+              rm.type = Core.inferRoomType(rm.name);
+            }
             if (nameInput) nameInput.value = btn.dataset.name;
             self.editor.pushHistory('Rename Room');
             self.editor.render();

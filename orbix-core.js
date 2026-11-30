@@ -736,12 +736,27 @@
     };
   }
 
+  function inferRoomType(name, explicitType) {
+    var n = String(name || '').toLowerCase();
+    if (/kitchen/i.test(n)) return 'kitchen';
+    if (/bath|toilet|washroom|wc/i.test(n)) return 'bathroom';
+    if (/utility|wash\s*area/i.test(n)) return 'utility';
+    if (/pooja|puja|mandir/i.test(n)) return 'pooja';
+    if (/living|hall|drawing|foyer|lounge|tv/i.test(n)) return 'living';
+    if (/dining/i.test(n)) return 'dining';
+    if (/balcony|terrace|patio|deck/i.test(n)) return 'balcony';
+    if (/bed|master|guest|kids/i.test(n)) return 'bedroom';
+    if (explicitType && explicitType !== 'bedroom') return explicitType;
+    return 'general';
+  }
+
   function createRoom(opts) {
     opts = opts || {};
+    var rName = opts.name || 'Room';
     return {
       id: opts.id || uid('room'),
-      name: opts.name || 'Room',
-      type: opts.type || 'bedroom', // 'living' | 'bedroom' | 'kitchen' | 'dining' | 'bathroom' | 'balcony' | 'utility'
+      name: rName,
+      type: inferRoomType(rName, opts.type), // 'living' | 'bedroom' | 'kitchen' | 'dining' | 'bathroom' | 'balcony' | 'utility' | 'pooja' | 'general'
       wallIds: opts.wallIds ? opts.wallIds.slice() : [],
       polygon: opts.polygon ? opts.polygon.map(Vec2.clone) : [],
       areaSqMm: opts.areaSqMm || 0,
@@ -8389,6 +8404,7 @@
     createRoomDivider: createRoomDivider,
     createOpening: createOpening,
     createRoom: createRoom,
+    inferRoomType: inferRoomType,
     createFurniturePlacement: createFurniturePlacement,
     updateUnitNameForWidth: updateUnitNameForWidth,
     autoSplitWallAtJunctions: autoSplitWallAtJunctions,

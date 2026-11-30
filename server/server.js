@@ -431,6 +431,8 @@ const SPA_VIEWS = [
   '/2dplan',
   '/3d-studio',
   '/3dstudio',
+  '/3d studio',
+  '/3d%20studio',
   '/design',
   '/pricing',
   '/boq',

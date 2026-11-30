@@ -2159,9 +2159,8 @@
       var rooms = (plan && plan.rooms) ? plan.rooms : [];
       var html = '<option value="all">🏠 All Rooms</option>';
       rooms.forEach(function (rm, idx) {
-        var rName = rm.name || ('Room ' + (idx + 1));
-        var rType = rm.type ? (' (' + rm.type + ')') : '';
-        html += '<option value="' + rm.id + '">' + rName + rType + '</option>';
+        var rName = (rm.name || ('Room ' + (idx + 1))).trim();
+        html += '<option value="' + rm.id + '">📍 ' + rName + '</option>';
       });
       studioRoomSel.innerHTML = html;
       if (rooms.some(function (r) { return r.id === curVal; })) {
@@ -4396,6 +4395,9 @@
         if (nameInput) {
           nameInput.addEventListener('input', function (e) {
             rm.name = e.target.value;
+            if (typeof Core !== 'undefined' && typeof Core.inferRoomType === 'function') {
+              rm.type = Core.inferRoomType(rm.name);
+            }
             self.editor.render();
             self.saveToLocalStorage();
             if (self.update3DStudioRoomOptions) self.update3DStudioRoomOptions();
@@ -4405,6 +4407,9 @@
         document.querySelectorAll('.insp-room-chip').forEach(function (btn) {
           btn.addEventListener('click', function () {
             rm.name = btn.dataset.name;
+            if (typeof Core !== 'undefined' && typeof Core.inferRoomType === 'function') {
+              rm.type = Core.inferRoomType(rm.name);
+            }
             if (nameInput) nameInput.value = btn.dataset.name;
             self.editor.pushHistory('Rename Room');
             self.editor.render();

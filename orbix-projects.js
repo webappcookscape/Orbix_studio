@@ -21,6 +21,8 @@
       '/2dplan': 'plan',
       '/3d-studio': 'design',
       '/3dstudio': 'design',
+      '/3d studio': 'design',
+      '/3d%20studio': 'design',
       '/design': 'design',
       '/pricing': 'boq',
       '/boq': 'boq',
@@ -61,7 +63,9 @@
     EMPLOYEE_ALLOWED: ['home', 'plan', 'design', 'elev', 'boq', 'quote-history'],
 
     initialTargetView: (function () {
-      var path = window.location.pathname.toLowerCase();
+      var rawPath = (window.location.pathname || '').toLowerCase();
+      var path = rawPath;
+      try { path = decodeURIComponent(rawPath); } catch (_) { }
       var map = {
         '/': 'home',
         '/home': 'home',
@@ -72,6 +76,8 @@
         '/2dplan': 'plan',
         '/3d-studio': 'design',
         '/3dstudio': 'design',
+        '/3d studio': 'design',
+        '/3d%20studio': 'design',
         '/design': 'design',
         '/pricing': 'boq',
         '/boq': 'boq',
@@ -783,6 +789,10 @@
           var localUser = { id: 'usr_local', name: 'Local Designer', role: 'admin', email: 'designer@orbixstudio.local' };
           this.setCurrentUser(localUser, Date.now() + (365 * 24 * 60 * 60 * 1000));
         } else {
+          var targetV = OrbixRouter.initialTargetView;
+          if (targetV && targetV !== 'login' && targetV !== 'home') {
+            try { sessionStorage.setItem('orbix_redirect_after_login', targetV); } catch (_) { }
+          }
           this.showLogin();
           OrbixRouter.updateUrl('login', true);
           return;
@@ -4277,8 +4287,18 @@
             if (typeof showToast === 'function') {
               showToast('✓ Welcome back, ' + user.name + ' (' + (user.role === 'admin' ? 'Admin' : 'Employee') + ')');
             }
+            var targetView = 'home';
+            try {
+              var saved = sessionStorage.getItem('orbix_redirect_after_login');
+              if (saved && saved !== 'login') {
+                targetView = saved;
+                sessionStorage.removeItem('orbix_redirect_after_login');
+              } else if (root.OrbixRouter && root.OrbixRouter.initialTargetView && root.OrbixRouter.initialTargetView !== 'login') {
+                targetView = root.OrbixRouter.initialTargetView;
+              }
+            } catch (_) { }
             if (root.OrbixRouter) {
-              root.OrbixRouter.navigateTo('home', true);
+              root.OrbixRouter.navigateTo(targetView, true);
             }
             self.fetchUsers(function () {
               self.applyRolePermissions();
