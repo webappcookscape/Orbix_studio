@@ -2855,7 +2855,8 @@
       if (!homeObj._cachedFurniture || homeObj._cacheDirty) {
         getHomeWallsAndFurniture(homeObj);
       }
-      var targetObjects = (homeObj._cachedFurniture && homeObj._cachedFurniture.length > 0) ? homeObj._cachedFurniture : homeObj.children;
+      var targetObjects = (homeObj && homeObj._cachedFurniture && homeObj._cachedFurniture.length > 0) ? homeObj._cachedFurniture : (homeObj ? homeObj.children : []);
+      if (!targetObjects || targetObjects.length === 0) return null;
       var hits = ray.intersectObjects(targetObjects, true);
       for (var i = 0; i < hits.length; i++) {
         var ho = hits[i].object;
@@ -3462,12 +3463,18 @@
       }
       if (target.y < 0) target.y = 0;
       if (target.y > 6000) target.y = 6000;
-      cam.pitch = Math.max(-85, Math.min(85, cam.pitch));
+      cam.pitch = Math.max(-85, Math.min(22, cam.pitch));
       cam.zoom = Math.max(-0.82, Math.min(25.0, cam.zoom));
       var yaw = cam.yaw * Math.PI / 180, el = (-cam.pitch) * Math.PI / 180;
       var safeZoom = Math.max(0.18, 1 + cam.zoom);
       var d = Math.min(45000, Math.max(50, dist / safeZoom));
-      var minCamY = 25; // Keep camera safely above concrete slab without fighting mouse orbit
+      var minCamY = 85;
+      var rawCamY = target.y + d * Math.sin(el);
+      if (rawCamY < minCamY && d > 1) {
+        var minSin = Math.max(-1, Math.min(1, (minCamY - target.y) / d));
+        el = Math.asin(minSin);
+        cam.pitch = -(el * 180 / Math.PI);
+      }
       if (camera.far < d * 4) {
         camera.far = Math.max(1000000, d * 5);
         camera.updateProjectionMatrix();
@@ -4895,9 +4902,9 @@
   }
 
   function camApply() {
-    cam.pitch = Math.max(-85, Math.min(85, cam.pitch));
+    cam.pitch = Math.max(-85, Math.min(22, cam.pitch));
     cam.zoom = Math.max(-0.82, Math.min(25.0, cam.zoom));
-    if (GL.ok) { GL.apply(true); return; }
+    if (GL.ok) { GL.apply(); return; }
     var s = scale * (1 + cam.zoom);
     world.style.transform = "rotateX(" + (-cam.pitch) + "deg) rotateY(" + cam.yaw + "deg) scale3d(" + s + "," + s + "," + s + ")";
   }
@@ -5278,7 +5285,7 @@
             tgt.x += (-dx * cosY - dy * sinY * sinEl) * panSpeed;
             tgt.y += (dy * cosEl) * panSpeed;
             tgt.z += (dx * sinY - dy * cosY * sinEl) * panSpeed;
-            tgt.y = Math.max(0, Math.min(6000, tgt.y));
+            tgt.y = Math.max(50, Math.min(6000, tgt.y));
           }
         } else {
           // Orbit camera 360 degrees
@@ -6762,52 +6769,28 @@
         window._isTransitioningTo3D = false;
       }
 
-      var curProjPre = window.OrbixUI && (window.OrbixUI.project || (window.OrbixUI.editor && window.OrbixUI.editor.project));
-      var curProjIdPre = curProjPre ? String(curProjPre.id || curProjPre._projectId || '') : '';
-      var glScenePre = (GL.ok && GL.getScene) ? GL.getScene() : null;
-      var hasBuiltHomePre = !!(glScenePre && glScenePre.getObjectByName('OrbixHome3D'));
-      var texturesReady = !!(window.ORBIX_DADO_TEXTURES && window.ORBIX_FLOOR_TEXTURES && window.ORBIX_COUNTERTOP_TEXTURES);
-      var canInstantReuse = !!(texturesReady && window.OrbixUI && window.OrbixUI._3dDirty === false && hasBuiltHomePre && window.OrbixUI._lastRendered3DProjId === curProjIdPre);
+      if (window.OrbixUI) window.OrbixUI._3dDirty = true;
 
-      if (canInstantReuse) {
-        // Ultra-fast path: 3D scene is already built and clean -> single resize/render pass, no rebuild!
-        try {
-          if (typeof ensureGLReady === 'function') ensureGLReady();
-          if (GL.ok) {
-            GL.apply(true);
-            if (GL.settle) GL.settle();
-          }
-        } catch (err) {
-          console.error("3D Instant Reuse Error:", err);
+      var run3DBackendWork = function () {
+        if (activeSwitchSeq !== setView._designSwitchSeq) {
+          set3DLoaderVisible(false);
+          return;
         }
-      } else {
-        var run3DBackendWork = function () {
-          if (activeSwitchSeq !== setView._designSwitchSeq) {
-            set3DLoaderVisible(false);
-            return;
+        try {
+          if (typeof ensureGLReady === 'function') {
+            ensureGLReady();
           }
-          try {
-            if (typeof ensureGLReady === 'function') {
-              ensureGLReady();
-            }
-            var curProj = window.OrbixUI && (window.OrbixUI.project || (window.OrbixUI.editor && window.OrbixUI.editor.project));
-            var curProjId = curProj ? String(curProj.id || curProj._projectId || '') : '';
-            var glScene = (GL.ok && GL.getScene) ? GL.getScene() : null;
-            var hasBuiltHome = !!(glScene && glScene.getObjectByName('OrbixHome3D'));
-            var canReuse3D = !!(window.OrbixUI && window.OrbixUI._3dDirty === false && hasBuiltHome && window.OrbixUI._lastRendered3DProjId === curProjId);
-
-            if (window.OrbixUI && typeof window.OrbixUI.update3DStudioRoomOptions === 'function') {
-              window.OrbixUI.update3DStudioRoomOptions();
-            }
-            if (window.OrbixUI && typeof window.OrbixUI.syncProjectUnitsTo3DStudio === 'function') {
-              window.OrbixUI.syncProjectUnitsTo3DStudio();
-            }
-            if (window.OrbixUI && typeof window.OrbixUI.render3DHome === 'function') {
-              // Pass skipImmediateRender=true so camera framing + cutaway + settle run in ONE coalesced WebGL pass
-              window.OrbixUI.render3DHome(true, undefined, undefined, !canReuse3D, true);
-            } else if (typeof buildScene === 'function') {
-              buildScene();
-            }
+          if (window.OrbixUI && typeof window.OrbixUI.update3DStudioRoomOptions === 'function') {
+            window.OrbixUI.update3DStudioRoomOptions();
+          }
+          if (window.OrbixUI && typeof window.OrbixUI.syncProjectUnitsTo3DStudio === 'function') {
+            window.OrbixUI.syncProjectUnitsTo3DStudio();
+          }
+          if (window.OrbixUI && typeof window.OrbixUI.render3DHome === 'function') {
+            window.OrbixUI.render3DHome(true, undefined, undefined, true);
+          } else if (typeof buildScene === 'function') {
+            buildScene();
+          }
 
             // Frame camera on the active unit or whole home, then perform a single render + settle
             var plan = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function') ? window.OrbixUI.getPlan() : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
@@ -6831,24 +6814,24 @@
           } finally {
             set3DLoaderVisible(false);
           }
-        };
+      };
 
-        set3DLoaderVisible(true, texturesReady ? "Building 3D Studio..." : "Loading 3D textures...");
-        if (!texturesReady && window.OrbixLazyLoader && typeof window.OrbixLazyLoader.load3DTextures === 'function') {
-          window.OrbixLazyLoader.load3DTextures().then(function () {
-            if (activeSwitchSeq !== setView._designSwitchSeq) {
-              set3DLoaderVisible(false);
-              return;
-            }
-            if (window.OrbixUI) window.OrbixUI._3dDirty = true;
-            requestAnimationFrame(run3DBackendWork);
-          });
-        } else {
-          // Yield 1 animation frame so the tab switch & loader paint cleanly before heavy WebGL build
-          requestAnimationFrame(function () {
-            setTimeout(run3DBackendWork, 0);
-          });
-        }
+      var texturesReady = !!(window.ORBIX_DADO_TEXTURES && window.ORBIX_FLOOR_TEXTURES && window.ORBIX_COUNTERTOP_TEXTURES);
+      set3DLoaderVisible(true, texturesReady ? "Building 3D Studio..." : "Loading 3D textures...");
+      if (!texturesReady && window.OrbixLazyLoader && typeof window.OrbixLazyLoader.load3DTextures === 'function') {
+        window.OrbixLazyLoader.load3DTextures().then(function () {
+          if (activeSwitchSeq !== setView._designSwitchSeq) {
+            set3DLoaderVisible(false);
+            return;
+          }
+          if (window.OrbixUI) window.OrbixUI._3dDirty = true;
+          requestAnimationFrame(run3DBackendWork);
+        });
+      } else {
+        // Yield 1 animation frame so the tab switch & loader paint cleanly before heavy WebGL build
+        requestAnimationFrame(function () {
+          setTimeout(run3DBackendWork, 0);
+        });
       }
     }
     if (v === "panels") renderPanels();

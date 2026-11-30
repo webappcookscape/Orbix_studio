@@ -18,7 +18,7 @@ assert(appJs.includes('window.OrbixUI.render3DHome(true, undefined, undefined, t
 console.log('✓ PASS: setView("design") flags _3dDirty and requests forceHardRefresh');
 
 // 2. Check render3DHome supports forceHardRefresh and does not wipe _3dDirty prematurely
-assert(uiJs.includes('render3DHome: function (keepCamera, isolatedRoomId, targetFurnId, forceHardRefresh)'), 'render3DHome signature must include forceHardRefresh');
+assert(uiJs.includes('render3DHome: function (keepCamera, isolatedRoomId, targetFurnId, forceHardRefresh'), 'render3DHome signature must include forceHardRefresh');
 assert(uiJs.includes('if (!forceHardRefresh && !this._3dDirty && homeObj'), 'Fast-path bypass must be guarded by !forceHardRefresh && !this._3dDirty');
 console.log('✓ PASS: render3DHome skips fast-path memoization when forceHardRefresh or _3dDirty is true');
 

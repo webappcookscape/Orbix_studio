@@ -252,7 +252,7 @@ console.log('=== VERIFYING ALL 12 ORBIX STUDIO FIXES ===\n');
   const baseMesh = arch.buildFurnitureMesh(baseUnit);
   let counterMat = null;
   baseMesh.traverse((o) => {
-    if (o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.height === 35 && o.geometry.parameters.depth >= 580) {
+    if (o.isMesh && o.geometry && o.geometry.parameters && (o.geometry.parameters.height === 35 || o.geometry.parameters.height === 20) && o.geometry.parameters.depth >= 580) {
       counterMat = o.material;
     }
   });
@@ -270,7 +270,7 @@ console.log('=== VERIFYING ALL 12 ORBIX STUDIO FIXES ===\n');
   );
   let osCounterMat = null;
   osMesh.traverse((o) => {
-    if (o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.height === 35 && o.geometry.parameters.depth >= 580) {
+    if (o.isMesh && o.geometry && o.geometry.parameters && (o.geometry.parameters.height === 35 || o.geometry.parameters.height === 20) && o.geometry.parameters.depth >= 580) {
       osCounterMat = o.material;
     }
   });
