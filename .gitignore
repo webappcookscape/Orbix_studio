@@ -25,3 +25,5 @@ renders/output/
 renders/*.json
 __pycache__/
 *.pyc
+exports/
+exported-project.json
