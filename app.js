@@ -3430,7 +3430,7 @@
       }
     }
 
-    function apply(forceSync) {
+    function apply(forceSync, renderNow) {
       if (!ok) return;
       // Stable DPR: keep consistent pixel ratio without thrashing GPU buffers during orbit
       if (renderer && renderer.setPixelRatio && highDpr > 1) {
@@ -3486,7 +3486,7 @@
       );
       camera.lookAt(target);
       updateWallCutaway(forceSync);
-      if (forceSync) {
+      if (forceSync || renderNow) {
         render();
       } else {
         requestRender();
@@ -4903,7 +4903,13 @@
     if (camRafId) return;
     camRafId = requestAnimationFrame(function () {
       camRafId = null;
-      camApply();
+      if (GL.ok) {
+        cam.pitch = Math.max(-85, Math.min(22, cam.pitch));
+        cam.zoom = Math.max(-0.82, Math.min(25.0, cam.zoom));
+        GL.apply(false, true);
+      } else {
+        camApply();
+      }
     });
   }
 
@@ -5379,14 +5385,15 @@
       }
 
       cam.zoom = Math.max(-0.82, Math.min(25.0, cam.zoom + step));
-      camApply();
+      scheduleCamApply();
     }, { passive: false });
 
-    // Wire 3D Camera Controls: Rotate View, Move Centre, Move Unit, Re-Centre
+    // Wire 3D Camera Controls: Rotate View, Move Centre, Move Unit, Re-Centre, Zoom to Selection
     var btnCamRot = document.getElementById('camRotateModeBtn');
     var btnCamPan = document.getElementById('camPanModeBtn');
     var btnCamInt = document.getElementById('camInteractModeBtn');
     var btnCamReset = document.getElementById('camResetCentreBtn');
+    var btnCamZoomSel = document.getElementById('camZoomSelBtn');
 
     function setStudioCamMode(mode) {
       studioCamMode = mode;
@@ -5401,7 +5408,7 @@
     if (btnCamInt) btnCamInt.addEventListener('click', function () { setStudioCamMode('interact'); });
     if (btnCamReset) btnCamReset.addEventListener('click', function () {
       cam.yaw = 35;
-      cam.pitch = 28;
+      cam.pitch = -24;
       cam.zoom = 0;
       var tgt = GL.getTarget ? GL.getTarget() : null;
       if (tgt) {
@@ -5426,6 +5433,25 @@
       if (GL.ok && GL.frame) GL.frame('home');
       camApply();
       if (GL.ok) GL.settle();
+    });
+
+    if (btnCamZoomSel) btnCamZoomSel.addEventListener('click', function () {
+      var selId = null;
+      if (window.OrbixUI && window.OrbixUI.editor && Array.isArray(window.OrbixUI.editor.selected)) {
+        var fSel = window.OrbixUI.editor.selected.find(function (it) { return it && it.type === 'furniture'; });
+        if (fSel) selId = fSel.id;
+      }
+      if (!selId && window.GL && typeof window.GL.getGizmoFurnId === 'function') {
+        selId = window.GL.getGizmoFurnId();
+      }
+      if (!selId && window.S && Array.isArray(window.S.units) && window.S.units[window.S.active]) {
+        selId = window.S.units[window.S.active]._furnId;
+      }
+      if (selId && window.OrbixUI && typeof window.OrbixUI.zoomToFurnitureIn3D === 'function') {
+        window.OrbixUI.zoomToFurnitureIn3D(selId);
+      } else if (typeof toast === 'function') {
+        toast('Select a cabinet first to zoom to selection');
+      }
     });
 
     // Wire floating 3D navigation controls (Zoom In, Zoom Out, Reset, Pan)
