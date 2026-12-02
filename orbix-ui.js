@@ -295,11 +295,26 @@
             self._boqDirty = true;
           }
 
-          if (self.syncProjectUnitsTo3DStudio) self.syncProjectUnitsTo3DStudio();
-
           // Native CAD Incremental 3D: Update only dirty units without marking full scene dirty
           var isDesignActive = document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
+          if (!(changeContext && changeContext.transformOnly)) {
+            self._studioUnitsDirty = true;
+          }
+          if (isDesignActive && self.syncProjectUnitsTo3DStudio && !(changeContext && changeContext.transformOnly)) {
+            self.syncProjectUnitsTo3DStudio();
+          }
+
           var targetFurn = changeContext && changeContext.targetFurn;
+          if (!targetFurn && changeContext && changeContext.actionName &&
+              !/wall|divider|chain|split|room|vertex|opening|floor|stair|undo|redo|import|clear|sample|open|apply.*all/i.test(changeContext.actionName) &&
+              self.editor && self.editor.selected && self.editor.selected.length === 1 && self.editor.selected[0].type === 'furniture') {
+            var sFurnId = self.editor.selected[0].id;
+            var curPlan = self.getPlan();
+            if (curPlan && curPlan.furniture) {
+              targetFurn = curPlan.furniture.find(function (f) { return f.id === sFurnId; });
+            }
+          }
+
           if (targetFurn && targetFurn.id) {
             if (changeContext && changeContext.transformOnly) {
               self.syncFurnitureTransform(targetFurn.id, targetFurn.pos, targetFurn.rotY, targetFurn.elevation);
@@ -311,6 +326,14 @@
             }
           } else if (changeContext && changeContext.removedFurnId) {
             self.syncFurnitureDelta(changeContext.removedFurnId, true);
+          } else if (changeContext && Array.isArray(changeContext.removedFurnIds)) {
+            changeContext.removedFurnIds.forEach(function (rfId) {
+              self.syncFurnitureDelta(rfId, true);
+            });
+          } else if (changeContext && Array.isArray(changeContext.pastedFurn)) {
+            changeContext.pastedFurn.forEach(function (pf) {
+              if (pf && pf.id) self.syncFurnitureDelta(pf.id);
+            });
           } else {
             // Structural change (walls, rooms, openings)
             self._structureDirty = true;
@@ -3534,8 +3557,13 @@
               }
             }
           }
-          if (typeof window.renderRail === 'function') window.renderRail();
-          if (typeof window.renderAll === 'function') window.renderAll();
+          var isDesignOn = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
+          if (isDesignOn) {
+            if (typeof window.renderRail === 'function') window.renderRail();
+            if (typeof window.renderAll === 'function') window.renderAll();
+          } else {
+            self._studioUnitsDirty = true;
+          }
         }
 
         var elFurnName = document.getElementById('inspFurnName');
@@ -3568,7 +3596,7 @@
             self.editor.pushHistory('Change Unit Elevation');
             self.saveToLocalStorage();
             self.editor.render();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           };
           elElev.addEventListener('input', onElevInput);
           elElev.addEventListener('change', onElevInput);
@@ -3604,7 +3632,7 @@
             self.saveToLocalStorage();
             self.renderBOQ();
             self.editor.render();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
         var elFurnH = document.getElementById('inspFurnH');
@@ -3616,7 +3644,7 @@
             self.saveToLocalStorage();
             self.renderBOQ();
             self.editor.render();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
         var elFurnD = document.getElementById('inspFurnD');
@@ -3634,7 +3662,7 @@
             self.saveToLocalStorage();
             self.renderBOQ();
             self.editor.render();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
 
@@ -3678,7 +3706,7 @@
               self.saveToLocalStorage();
               self.renderBOQ();
               self.editor.render();
-              if (self.render3DHome) self.render3DHome(true);
+              if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
             });
           }
 
@@ -3696,7 +3724,7 @@
               self.saveToLocalStorage();
               self.renderBOQ();
               self.editor.render();
-              if (self.render3DHome) self.render3DHome(true);
+              if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
             });
           }
 
@@ -3711,7 +3739,7 @@
               self.saveToLocalStorage();
               self.renderBOQ();
               self.editor.render();
-              if (self.render3DHome) self.render3DHome(true);
+              if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
             });
           }
 
@@ -3728,7 +3756,7 @@
               self.saveToLocalStorage();
               self.renderBOQ();
               self.editor.render();
-              if (self.render3DHome) self.render3DHome(true);
+              if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
             });
           }
 
@@ -3744,7 +3772,7 @@
               self.saveToLocalStorage();
               self.renderBOQ();
               self.editor.render();
-              if (self.render3DHome) self.render3DHome(true);
+              if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
             });
           }
         }
@@ -3761,7 +3789,7 @@
             self.renderBOQ();
             self.editor.render();
             self.renderInspector(self.editor.selected);
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
         var elFurnDrawers = document.getElementById('inspFurnDrawers');
@@ -3777,7 +3805,7 @@
             self.renderBOQ();
             self.editor.render();
             self.renderInspector(self.editor.selected);
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
         var doorStyleSelect = document.getElementById('inspFurnDoorStyle');
@@ -3790,7 +3818,7 @@
             self.saveToLocalStorage();
             self.renderBOQ();
             self.editor.render();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
         var handleSelect = document.getElementById('inspFurnHandle');
@@ -3803,7 +3831,7 @@
             self.saveToLocalStorage();
             self.renderBOQ();
             self.editor.render();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
         var counterSelect = document.getElementById('inspFurnCounter');
@@ -3816,7 +3844,7 @@
             self.saveToLocalStorage();
             self.renderBOQ();
             self.editor.render();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
         var hobBtn = document.getElementById('inspToggleHobBtn');
@@ -3841,7 +3869,7 @@
             self.renderBOQ();
             self.editor.render();
             self.renderInspector(self.editor.selected);
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
         var sinkBtn = document.getElementById('inspToggleSinkBtn');
@@ -3866,7 +3894,7 @@
             self.renderBOQ();
             self.editor.render();
             self.renderInspector(self.editor.selected);
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
         var legsSelect = document.getElementById('inspFurnLegs');
@@ -3888,7 +3916,7 @@
             self.saveToLocalStorage();
             self.renderBOQ();
             self.editor.render();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
             self.renderInspector(self.editor.selected);
           });
         }
@@ -3905,7 +3933,7 @@
             self.saveToLocalStorage();
             self.renderBOQ();
             self.editor.render();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
 
@@ -3921,7 +3949,7 @@
             syncInspectorTo3D();
             self.editor.pushHistory('Set Elevation: 0mm (Floor)');
             self.saveToLocalStorage();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
             self.renderInspector(self.editor.selected);
           });
         }
@@ -3935,7 +3963,7 @@
             syncInspectorTo3D();
             self.editor.pushHistory('Set Elevation: 820mm (Countertop)');
             self.saveToLocalStorage();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
             self.renderInspector(self.editor.selected);
           });
         }
@@ -3949,7 +3977,7 @@
             syncInspectorTo3D();
             self.editor.pushHistory('Set Elevation: 1500mm (Wall)');
             self.saveToLocalStorage();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
             self.renderInspector(self.editor.selected);
           });
         }
@@ -3963,7 +3991,7 @@
             syncInspectorTo3D();
             self.editor.pushHistory('Set Elevation: 2100mm (Loft)');
             self.saveToLocalStorage();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
             self.renderInspector(self.editor.selected);
           });
         }
@@ -3986,7 +4014,7 @@
             syncInspectorTo3D();
             self.editor.pushHistory('Change Door Mechanism: ' + e.target.value);
             self.saveToLocalStorage();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
             self.renderInspector(self.editor.selected);
           });
         }
@@ -3999,7 +4027,7 @@
             self.editor.pushHistory('Open All Shutters');
             self.saveToLocalStorage();
             self.renderInspector(self.editor.selected);
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
         var btnCloseAll = document.getElementById('inspShutterCloseAll');
@@ -4010,7 +4038,7 @@
             self.editor.pushHistory('Close All Shutters');
             self.saveToLocalStorage();
             self.renderInspector(self.editor.selected);
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
         var btnApplyAll = document.getElementById('inspShutterApplyAll');
@@ -4033,7 +4061,7 @@
             self.editor.pushHistory('Apply Shutter Style to All');
             self.saveToLocalStorage();
             self.renderInspector(self.editor.selected);
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
 
@@ -4046,7 +4074,7 @@
             self.editor.pushHistory('Open All Drawers');
             self.saveToLocalStorage();
             self.renderInspector(self.editor.selected);
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
         var btnDrawerCloseAll = document.getElementById('inspDrawerCloseAll');
@@ -4057,7 +4085,7 @@
             self.editor.pushHistory('Close All Drawers');
             self.saveToLocalStorage();
             self.renderInspector(self.editor.selected);
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
 
@@ -4070,7 +4098,7 @@
             self.editor.pushHistory('Toggle Drawer ' + (idx + 1));
             self.saveToLocalStorage();
             self.renderInspector(self.editor.selected);
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         });
 
@@ -4084,7 +4112,7 @@
             self.editor.pushHistory('Toggle Shutter ' + (idx + 1));
             self.saveToLocalStorage();
             self.renderInspector(self.editor.selected);
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         });
 
@@ -4099,7 +4127,7 @@
             syncInspectorTo3D();
             self.editor.pushHistory('Change Shutter ' + (idx + 1) + ' Color');
             self.saveToLocalStorage();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         });
 
@@ -4114,7 +4142,7 @@
             syncInspectorTo3D();
             self.editor.pushHistory('Change Shutter ' + (idx + 1) + ' Material');
             self.saveToLocalStorage();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         });
         var elFurnCarcass = document.getElementById('inspFurnCarcass');
@@ -4130,7 +4158,7 @@
             self.saveToLocalStorage();
             self.renderBOQ();
             self.editor.render();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
 
@@ -4156,7 +4184,7 @@
             self.saveToLocalStorage();
             self.renderBOQ();
             self.renderInspector(self.editor.selected);
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
 
@@ -4170,7 +4198,7 @@
             self.editor.pushHistory('Change Handle Style');
             self.saveToLocalStorage();
             self.renderBOQ();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
 
@@ -4184,7 +4212,7 @@
             self.editor.pushHistory('Change Handle Finish');
             self.saveToLocalStorage();
             self.renderBOQ();
-            if (self.render3DHome) self.render3DHome(true);
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
 
@@ -4330,8 +4358,7 @@
                 window.S.units.push(newU);
                 window.S.active = window.S.units.length - 1;
               }
-              if (typeof window.renderRail === 'function') window.renderRail();
-              if (typeof window.renderAll === 'function') window.renderAll();
+              self._studioUnitsDirty = true;
               var vtab = document.querySelector('.vtab[data-view="design"]');
               if (vtab) vtab.click();
             }
@@ -4345,10 +4372,10 @@
               self.editor.rotateSelectedElement();
             } else {
               fn.rotY = ((fn.rotY || 0) + Math.PI / 2) % (Math.PI * 2);
-              self.editor.pushHistory('Rotate Furniture');
+              self.editor.pushHistory('Rotate Furniture', fn);
               self.saveToLocalStorage();
               self.editor.render();
-              if (self.render3DHome) self.render3DHome(true);
+              if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
             }
           });
         }
@@ -4360,9 +4387,8 @@
             if (window.S && window.S.units) {
               window.S.units = window.S.units.filter(function (u) { return u._furnId !== fn.id; });
               window.S.active = Math.max(0, window.S.units.length - 1);
-              if (typeof window.renderRail === 'function') window.renderRail();
             }
-            if (self.render3DHome) self.render3DHome(true);
+            self._studioUnitsDirty = true;
           });
         }
       } else if (sel.type === 'room') {
@@ -4931,6 +4957,7 @@
         if (typeof window.renderFoot === 'function') window.renderFoot();
       }
     } finally {
+      this._studioUnitsDirty = false;
       this._isSyncingUnitsTo3D = false;
     }
   },
@@ -4951,10 +4978,15 @@
           break;
         }
       }
-      if (typeof window.renderRail === 'function') window.renderRail();
-      if (typeof window.renderLegend === 'function') window.renderLegend();
-      if (typeof window.renderFoot === 'function') window.renderFoot();
-      if (typeof window.buildScene === 'function') window.buildScene();
+      var isDesignActive = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
+      if (isDesignActive) {
+        if (typeof window.renderRail === 'function') window.renderRail();
+        if (typeof window.renderLegend === 'function') window.renderLegend();
+        if (typeof window.renderFoot === 'function') window.renderFoot();
+        var glScene = (window.__cc && window.__cc.gl && window.__cc.gl.getScene) ? window.__cc.gl.getScene() : null;
+        var hasHome = !!(glScene && glScene.getObjectByName && glScene.getObjectByName('OrbixHome3D'));
+        if (!hasHome && typeof window.buildScene === 'function') window.buildScene();
+      }
 
       // Unit selection in 3D preserves camera angle and position perfectly (no unwanted teleport)
       this.highlight3DFurniture(furnId);
@@ -9565,7 +9597,6 @@
               curProj.date_time = dtVal;
               curProj.cp_code = cpVal;
               curProj.data = curProj.data || {};
-              };
             }
             window.OrbixProjects.saveActiveProject({
               plan: self.project,
@@ -9775,7 +9806,12 @@
 
       var isDesignActive = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
       if (!isDesignActive) {
-        this._3dDirty = true;
+        if (targetFurnId) {
+          if (!this._dirtyFurnIds) this._dirtyFurnIds = new Set();
+          this._dirtyFurnIds.add(targetFurnId);
+        } else {
+          this._3dDirty = true;
+        }
         return;
       }
 
@@ -9809,30 +9845,46 @@
         var homeObj = scene.getObjectByName('OrbixHome3D');
         var curProjId = proj ? String(proj.id || proj._projectId || '') : '';
 
+        var suppressImmediate = !!(skipImmediateRender || (typeof window !== 'undefined' && window._inSetViewDesign));
+        var flushDirtyFurniture = function (uiCtx, rSceneObj) {
+          if (!uiCtx._dirtyFurnIds || uiCtx._dirtyFurnIds.size === 0) return false;
+          var planP = uiCtx.getPlan();
+          uiCtx._dirtyFurnIds.forEach(function (fId) {
+            var it = planP && planP.furniture && planP.furniture.find(function (f) { return f.id === fId; });
+            if (it) {
+              if (uiCtx._dirtyFurnTransforms && uiCtx._dirtyFurnTransforms.has(fId) && typeof uiCtx.archRenderer.updateFurnitureTransform === 'function') {
+                uiCtx.archRenderer.updateFurnitureTransform(it.id, it.pos, it.rotY, it.elevation);
+              } else if (typeof uiCtx.archRenderer.addOrUpdateFurnitureMesh === 'function') {
+                uiCtx.archRenderer.addOrUpdateFurnitureMesh(it);
+              }
+            } else if (typeof uiCtx.archRenderer.removeFurnitureMesh === 'function') {
+              uiCtx.archRenderer.removeFurnitureMesh(fId);
+            }
+          });
+          uiCtx._dirtyFurnIds.clear();
+          if (uiCtx._dirtyFurnTransforms) uiCtx._dirtyFurnTransforms.clear();
+          return true;
+        };
+
         // Instant Fast-Path: Only if NOT hard-refreshing, NOT dirty, 3D home already built, and same project!
         if (!forceHardRefresh && !this._3dDirty && homeObj && this.archRenderer.group && this._lastRendered3DProjId === curProjId && isolatedRoomId === undefined && !this._structureDirty) {
-          // If individual furniture items changed while away from 3D, reconcile only them!
-          if (this._dirtyFurnIds && this._dirtyFurnIds.size > 0) {
-            var selfUi = this;
-            var planP = this.getPlan();
-            this._dirtyFurnIds.forEach(function (fId) {
-              var it = planP && planP.furniture && planP.furniture.find(function (f) { return f.id === fId; });
-              if (it) {
-                if (selfUi._dirtyFurnTransforms && selfUi._dirtyFurnTransforms.has(fId) && typeof selfUi.archRenderer.updateFurnitureTransform === 'function') {
-                  selfUi.archRenderer.updateFurnitureTransform(it.id, it.pos, it.rotY, it.elevation);
-                } else if (typeof selfUi.archRenderer.addOrUpdateFurnitureMesh === 'function') {
-                  selfUi.archRenderer.addOrUpdateFurnitureMesh(it);
-                }
-              } else if (typeof selfUi.archRenderer.removeFurnitureMesh === 'function') {
-                selfUi.archRenderer.removeFurnitureMesh(fId);
-              }
-            });
-            this._dirtyFurnIds.clear();
-            if (this._dirtyFurnTransforms) this._dirtyFurnTransforms.clear();
-          }
+          flushDirtyFurniture(this, homeObj);
           this._3dDirty = false;
-          if (gl.apply) gl.apply();
-          if (gl.settle) gl.settle();
+          if (!suppressImmediate) {
+            if (gl.apply) gl.apply();
+            if (gl.settle) gl.settle();
+          }
+          return;
+        }
+        // Incremental Fast-Path even if _3dDirty was toggled alongside dirty furniture IDs (structure unchanged)
+        if (!forceHardRefresh && !this._structureDirty && this._dirtyFurnIds && this._dirtyFurnIds.size > 0 && homeObj && this.archRenderer.group && this._lastRendered3DProjId === curProjId && isolatedRoomId === undefined) {
+          flushDirtyFurniture(this, homeObj);
+          this._3dDirty = false;
+          if (!suppressImmediate) {
+            if (gl.invalidateShadows) gl.invalidateShadows();
+            if (gl.apply) gl.apply();
+            if (gl.settle) gl.settle();
+          }
           return;
         }
         this._3dDirty = false;
@@ -9846,8 +9898,10 @@
             this.archRenderer.addOrUpdateFurnitureMesh(targetFurn);
             if (gl.invalidateShadows) gl.invalidateShadows();
             if (typeof this.updateProjectDetailsBadges === 'function') this.updateProjectDetailsBadges();
-            if (gl.apply) gl.apply(true);
-            if (gl.settle) gl.settle();
+            if (!suppressImmediate) {
+              if (gl.apply) gl.apply(true);
+              if (gl.settle) gl.settle();
+            }
             return;
           }
         }
@@ -9889,7 +9943,7 @@
             gl.gizmoSet(foundMesh, selFurnId);
           }
         }
-        if (!skipImmediateRender) {
+        if (!skipImmediateRender && !(typeof window !== 'undefined' && window._inSetViewDesign)) {
           if (!keepCamera && gl.frame) gl.frame();
           if (gl.updateWallCutaway) gl.updateWallCutaway(true);
           if (gl.apply) gl.apply();

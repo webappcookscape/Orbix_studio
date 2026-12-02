@@ -585,6 +585,7 @@
   };
 
   ArchitecturalRenderer.createWallBumpTexture = function () {
+    if (ArchitecturalRenderer._wallBumpTex) return ArchitecturalRenderer._wallBumpTex;
     if (typeof document === 'undefined') return null;
     var canvas = document.createElement('canvas');
     canvas.width = 256; canvas.height = 256;
@@ -603,6 +604,7 @@
     var tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(12, 12);
+    ArchitecturalRenderer._wallBumpTex = tex;
     return tex;
   };
 
@@ -772,22 +774,30 @@
     if (typeof THREE === 'undefined') return null;
     var group = new THREE.Group();
     group.name = 'UnderCabinetLED';
-    // Emissive slim diffuser strip
+    // Emissive slim diffuser strip (cached shared material)
     var stripW = Math.max(100, w - 40);
     var stripGeo = new THREE.BoxGeometry(stripW, 4, 12);
-    var stripMat = new THREE.MeshStandardMaterial({
-      color: 0xFFFBEB,
-      emissive: 0xFDE68A,
-      emissiveIntensity: 0.9,
-      roughness: 0.3
-    });
-    var stripMesh = new THREE.Mesh(stripGeo, stripMat);
+    if (!ArchitecturalRenderer._ledStripMat) {
+      var sm = new THREE.MeshStandardMaterial({
+        color: 0xFFFBEB,
+        emissive: 0xFDE68A,
+        emissiveIntensity: 0.9,
+        roughness: 0.3
+      });
+      sm.userData = sm.userData || {};
+      sm.userData.isSharedCachedMaterial = true;
+      ArchitecturalRenderer._ledStripMat = sm;
+    }
+    var stripMesh = new THREE.Mesh(stripGeo, ArchitecturalRenderer._ledStripMat);
     stripMesh.position.set(0, 2, -10);
     group.add(stripMesh);
 
-    // Downward warm task light
+    // Downward warm task light (disabled in WebGL shader loop when spotlightIntensity == 0)
     if (typeof THREE.PointLight !== 'undefined') {
-      var pLight = new THREE.PointLight(0xFFE8C4, 0.42, 1200, 2);
+      var curMult = (typeof window !== 'undefined' && window.spotlightIntensity !== undefined) ? parseFloat(window.spotlightIntensity) : 0;
+      var pLight = new THREE.PointLight(0xFFE8C4, curMult > 0 ? 0.42 * curMult : 0, 1200, 2);
+      pLight.visible = (curMult > 0);
+      pLight.userData = { isDownlight: true, baseIntensity: 0.42 };
       pLight.position.set(0, -10, -10);
       group.add(pLight);
     }
@@ -881,17 +891,28 @@
     return res.length >= 3 ? res : [];
   };
 
+  ArchitecturalRenderer._floorMatCache = ArchitecturalRenderer._floorMatCache || {};
   ArchitecturalRenderer.prototype.createFloorMaterial = function (type) {
     if (typeof THREE === 'undefined') return null;
     if (type === 'neutral_ground' || type === 'grass') {
-      return new THREE.MeshStandardMaterial({
+      if (ArchitecturalRenderer._floorMatCache.grass) return ArchitecturalRenderer._floorMatCache.grass;
+      var grassMat = new THREE.MeshStandardMaterial({
         color: 0x4E8A42, // Lush natural grass green (warm ecru / sage)
         roughness: 0.92,
         metalness: 0.0,
         side: THREE.DoubleSide
       });
+      grassMat.userData = grassMat.userData || {};
+      grassMat.userData.isSharedCachedMaterial = true;
+      ArchitecturalRenderer._floorMatCache.grass = grassMat;
+      return grassMat;
     }
     type = type || this.selectedFloorType || 'white_tile';
+    var isDesignMode = (typeof window !== 'undefined' && window.orbixRenderMode === 'design');
+    var cacheKey = type + '_' + (isDesignMode ? 'd' : 'r');
+    if (ArchitecturalRenderer._floorMatCache[cacheKey]) {
+      return ArchitecturalRenderer._floorMatCache[cacheKey];
+    }
     var tex = ArchitecturalRenderer.createFloorTexture(type);
     var isWood = (type === 'wooden' || type === 'tile_3' || type === 'designer_tile_3' || type === 'floor_tile_3');
     var isWhite = (type === 'white_tile');
@@ -900,19 +921,26 @@
       type === 'tile_3' || type === 'designer_tile_3' || type === 'custom_tile_3' || type === 'floor_tile_3');
 
     // Architectural PBR Physical Floor Tile Finish with calibrated specular sheen & clearcoat
-    var MatClass = (typeof THREE.MeshPhysicalMaterial === 'function') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
-    return new MatClass({
+    var MatClass = (!isDesignMode && typeof THREE.MeshPhysicalMaterial === 'function') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+    var matOpts = {
       map: tex,
       roughness: isWood ? 0.38 : (isCustomTile ? 0.16 : (isWhite ? 0.18 : 0.22)),
       metalness: 0.02,
-      clearcoat: isWood ? 0.15 : 0.72,
-      clearcoatRoughness: 0.06,
-      reflectivity: isWood ? 0.45 : 0.85,
       polygonOffset: true,
       polygonOffsetFactor: -1.0,
       polygonOffsetUnits: -1.0,
       side: THREE.DoubleSide
-    });
+    };
+    if (!isDesignMode && MatClass === THREE.MeshPhysicalMaterial) {
+      matOpts.clearcoat = isWood ? 0.15 : 0.72;
+      matOpts.clearcoatRoughness = 0.06;
+      matOpts.reflectivity = isWood ? 0.45 : 0.85;
+    }
+    var fMat = new MatClass(matOpts);
+    fMat.userData = fMat.userData || {};
+    fMat.userData.isSharedCachedMaterial = true;
+    ArchitecturalRenderer._floorMatCache[cacheKey] = fMat;
+    return fMat;
   };
 
   // Helper: Retrieve Base Hex Color for any Floor Tile Finish
@@ -1390,6 +1418,7 @@
      ───────────────────────────────────────────────────────────────────────────── */
 
 
+  ArchitecturalRenderer._wallMatCache = ArchitecturalRenderer._wallMatCache || {};
   ArchitecturalRenderer.prototype.createWallFinishMaterial = function (wall) {
     if (typeof THREE === 'undefined') return this.materials.wall;
     if (!wall) return this.materials.wall;
@@ -1398,6 +1427,13 @@
     var paintHex = wall.paintColor || '#B89F82';
     var wLen = Core.wallLength(wall) || 3000;
     var wH = wall.height || 2800;
+
+    if (!wallpaper || wallpaper === 'none') {
+      var wallKey = finishType + '|' + String(paintHex).toLowerCase();
+      if (ArchitecturalRenderer._wallMatCache[wallKey]) {
+        return ArchitecturalRenderer._wallMatCache[wallKey];
+      }
+    }
 
     function hexToInt(hex) {
       if (!hex) return 0xB89F82;
@@ -1492,7 +1528,11 @@
       matParams.bumpMap = bump;
       matParams.bumpScale = finishType === 'texture' ? 0.09 : 0.035;
     }
-    return new THREE.MeshStandardMaterial(matParams);
+    var wallMaterial = new THREE.MeshStandardMaterial(matParams);
+    wallMaterial.userData = wallMaterial.userData || {};
+    wallMaterial.userData.isSharedCachedMaterial = true;
+    ArchitecturalRenderer._wallMatCache[finishType + '|' + String(paintHex).toLowerCase()] = wallMaterial;
+    return wallMaterial;
   };
 
   ArchitecturalRenderer.prototype.buildWallWithCutouts = function (wall, ops) {
@@ -2385,35 +2425,52 @@
       spotPositions.push({ x: cx, z: cz });
     }
 
-    var currentSpotMultiplier = (typeof window !== 'undefined' && window.spotlightIntensity !== undefined) ? window.spotlightIntensity : 1.0;
+    var currentSpotMultiplier = (typeof window !== 'undefined' && window.spotlightIntensity !== undefined) ? parseFloat(window.spotlightIntensity) : 1.0;
+    var spotsVisible = (currentSpotMultiplier > 0);
     var downlightIntensity = (spotPositions.length > 1 ? Math.max(0.38, 1.15 / spotPositions.length) : 0.72) * currentSpotMultiplier;
 
-    for (var s = 0; s < spotPositions.length; s++) {
-      var sp = spotPositions[s];
-      // 3D Ceiling Spot Trim & Emissive Lens
-      if (typeof THREE.CylinderGeometry !== 'undefined') {
-        var trimGeo = new THREE.CylinderGeometry(45, 45, 10, 16);
-        var trimMat = new THREE.MeshStandardMaterial({ color: 0xF1F5F9, roughness: 0.4 });
-        var trim = new THREE.Mesh(trimGeo, trimMat);
-        trim.position.set(sp.x, ceilingH - 5, sp.z);
-        group.add(trim);
-
-        var lensGeo = new THREE.CylinderGeometry(35, 35, 4, 16);
-        var lensMat = new THREE.MeshStandardMaterial({
+    if (typeof THREE.CylinderGeometry !== 'undefined') {
+      if (!ArchitecturalRenderer._spotTrimGeo) {
+        ArchitecturalRenderer._spotTrimGeo = new THREE.CylinderGeometry(45, 45, 10, 16);
+        ArchitecturalRenderer._spotTrimGeo.userData = { isSharedCachedGeometry: true };
+      }
+      if (!ArchitecturalRenderer._spotLensGeo) {
+        ArchitecturalRenderer._spotLensGeo = new THREE.CylinderGeometry(35, 35, 4, 16);
+        ArchitecturalRenderer._spotLensGeo.userData = { isSharedCachedGeometry: true };
+      }
+      if (!ArchitecturalRenderer._spotTrimMat) {
+        ArchitecturalRenderer._spotTrimMat = new THREE.MeshStandardMaterial({ color: 0xF1F5F9, roughness: 0.4 });
+        ArchitecturalRenderer._spotTrimMat.userData = { isSharedCachedMaterial: true };
+      }
+      if (!ArchitecturalRenderer._spotLensMat) {
+        ArchitecturalRenderer._spotLensMat = new THREE.MeshStandardMaterial({
           color: 0xFFFBEB,
           emissive: 0xFEF08A,
           emissiveIntensity: 0.95,
           roughness: 0.2
         });
-        var lens = new THREE.Mesh(lensGeo, lensMat);
+        ArchitecturalRenderer._spotLensMat.userData = { isSharedCachedMaterial: true };
+      }
+    }
+
+    for (var s = 0; s < spotPositions.length; s++) {
+      var sp = spotPositions[s];
+      // 3D Ceiling Spot Trim & Emissive Lens (shared cached geometries/materials)
+      if (ArchitecturalRenderer._spotTrimGeo && ArchitecturalRenderer._spotTrimMat) {
+        var trim = new THREE.Mesh(ArchitecturalRenderer._spotTrimGeo, ArchitecturalRenderer._spotTrimMat);
+        trim.position.set(sp.x, ceilingH - 5, sp.z);
+        group.add(trim);
+
+        var lens = new THREE.Mesh(ArchitecturalRenderer._spotLensGeo, ArchitecturalRenderer._spotLensMat);
         lens.position.set(sp.x, ceilingH - 8, sp.z);
         group.add(lens);
       }
 
-      // Warm 3000K Architectural Downlight (decay=1 for clean millimeter distance falloff)
+      // Warm 3000K Architectural Downlight (visible only when spotlightIntensity > 0 so idle shader count stays minimal)
       if (typeof THREE.SpotLight !== 'undefined') {
         var spot = new THREE.SpotLight(0xFFF3DF, downlightIntensity);
         spot.name = 'roomSpotlight';
+        spot.visible = spotsVisible;
         spot.position.set(sp.x, ceilingH - 25, sp.z);
         spot.target.position.set(sp.x, 0, sp.z);
         spot.angle = Math.PI / 2.8;
@@ -2429,6 +2486,7 @@
     if (typeof THREE.PointLight !== 'undefined') {
       var fillLight = new THREE.PointLight(0xFFF6E8, 0.36 * currentSpotMultiplier, Math.max(5200, Math.max(rWidth, rDepth) * 1.45), 1.0);
       fillLight.name = 'roomFillLight';
+      fillLight.visible = spotsVisible;
       fillLight.position.set(cx, Math.max(1500, ceilingH * 0.72), cz);
       group.add(fillLight);
     }
@@ -6380,7 +6438,9 @@
     if (!group) return;
     group.traverse(function (obj) {
       if (obj.userData && obj.userData.isGltfMesh) return;
-      if (obj.geometry) obj.geometry.dispose();
+      if (obj.geometry && (!obj.geometry.userData || !obj.geometry.userData.isSharedCachedGeometry)) {
+        obj.geometry.dispose();
+      }
       if (obj.material) {
         var mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (var i = 0; i < mats.length; i++) {

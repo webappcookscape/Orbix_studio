@@ -4140,11 +4140,14 @@
       val = parseFloat(val);
       if (!isFinite(val)) return;
       window.spotlightIntensity = val;
+      var activeOn = (val > 0);
       if (scene) {
         scene.traverse(function (o) {
           if (o.isSpotLight || (o.isLight && (o.userData.isSpotlight || o.userData.isDownlight || (o.name && o.name.indexOf('Spotlight') !== -1) || (o.parent && o.parent.name && o.parent.name.indexOf('RoomLighting') !== -1)))) {
+            o.visible = activeOn;
             o.intensity = val * 0.9;
           } else if (o.isPointLight && (o.name === 'roomFillLight' || (o.parent && o.parent.name && o.parent.name.indexOf('RoomLighting') !== -1))) {
+            o.visible = activeOn;
             o.intensity = val * 0.45;
           }
         });
@@ -4210,10 +4213,13 @@
       });
 
       window.spotlightIntensity = spotIntensity;
+      var spotVisibleOn = (spotIntensity > 0);
       scene.traverse(function (o) {
         if (o.isSpotLight || (o.isLight && (o.userData.isSpotlight || o.userData.isDownlight || (o.name && o.name.indexOf('Spotlight') !== -1) || (o.parent && o.parent.name && o.parent.name.indexOf('RoomLighting') !== -1)))) {
+          o.visible = spotVisibleOn;
           o.intensity = spotIntensity * 0.9;
         } else if (o.isPointLight && (o.name === 'roomFillLight' || (o.parent && o.parent.name && o.parent.name.indexOf('RoomLighting') !== -1))) {
+          o.visible = spotVisibleOn;
           o.intensity = spotIntensity * 0.45;
         }
       });
@@ -6788,21 +6794,32 @@
           if (window.OrbixUI && typeof window.OrbixUI.update3DStudioRoomOptions === 'function') {
             window.OrbixUI.update3DStudioRoomOptions();
           }
-          if (window.OrbixUI && typeof window.OrbixUI.syncProjectUnitsTo3DStudio === 'function') {
-            window.OrbixUI.syncProjectUnitsTo3DStudio();
+          var uiObj = window.OrbixUI;
+          var hadDirtyFurn = !!(uiObj && uiObj._dirtyFurnIds && uiObj._dirtyFurnIds.size > 0);
+          var needsUnitSync = !!(uiObj && typeof uiObj.syncProjectUnitsTo3DStudio === 'function' &&
+            (uiObj._studioUnitsDirty !== false || !window.S || !window.S.units || !window.S.units.length));
+          if (needsUnitSync) {
+            uiObj.syncProjectUnitsTo3DStudio();
           }
-          if (window.OrbixUI && typeof window.OrbixUI.render3DHome === 'function') {
-            if (forceRebuild) {
-              window.OrbixUI.render3DHome(true, undefined, undefined, true);
-            } else {
-              window.OrbixUI.render3DHome(true, undefined, undefined, false);
+          window._inSetViewDesign = true;
+          try {
+            if (window.OrbixUI && typeof window.OrbixUI.render3DHome === 'function') {
+              if (forceRebuild) {
+                window.OrbixUI.render3DHome(true, undefined, undefined, true);
+              } else {
+                window.OrbixUI.render3DHome(true, undefined, undefined, false);
+              }
+            } else if (typeof buildScene === 'function') {
+              buildScene();
             }
-          } else if (typeof buildScene === 'function') {
-            buildScene();
+          } finally {
+            window._inSetViewDesign = false;
           }
 
-            // Frame camera on the active unit or whole home, then perform a single render + settle
-            var plan = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function') ? window.OrbixUI.getPlan() : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
+          // Only re-frame camera on cold rebuild or first time opening this project in 3D
+          var needCameraFrame = forceRebuild || (setView._framedProjId !== curProjId);
+          if (needCameraFrame) {
+            var plan = (uiObj && typeof uiObj.getPlan === 'function') ? uiObj.getPlan() : (uiObj && uiObj.project && uiObj.project.plan);
             var actU = U(), rot = 0;
             if (actU && actU._furnId && plan && plan.furniture) {
               var f = plan.furniture.find(function (it) { return it.id === actU._furnId; });
@@ -6811,18 +6828,22 @@
             cam.yaw = -(rot * 180 / Math.PI) - 24;
             cam.pitch = -10;
             fit();
-            if (GL.ok) {
-              if (GL.updateWallCutaway) GL.updateWallCutaway(true);
-              GL.apply(true);
-              if (GL.settle) GL.settle();
-            } else {
-              camApply();
-            }
-          } catch (err) {
-            console.error("3D Backend Work Error:", err);
-          } finally {
-            set3DLoaderVisible(false);
+            setView._framedProjId = curProjId;
           }
+          if (GL.ok) {
+            if (forceRebuild || hadDirtyFurn) {
+              GL.invalidateShadows();
+            }
+            // Single clean GPU render pass (GL.apply(true) already updates cutaway + renders once)
+            GL.apply(forceRebuild || hadDirtyFurn);
+          } else {
+            camApply();
+          }
+        } catch (err) {
+          console.error("3D Backend Work Error:", err);
+        } finally {
+          set3DLoaderVisible(false);
+        }
       };
 
       if (is3DWarm) {
@@ -8192,7 +8213,13 @@
     if (_glBooted || GL.ok) return true;
     _glBooted = true;
     loadThree(function () {
-      if (GL.init()) { fit(); buildScene(); }
+      if (GL.init()) {
+        var hasUiPlan = !!(window.OrbixUI && (window.OrbixUI.project || (typeof window.OrbixUI.getPlan === 'function' && window.OrbixUI.getPlan())));
+        if (EMBED || !hasUiPlan) {
+          fit();
+          buildScene();
+        }
+      }
       if (FX && GL.ok) loadFX(function () { if (GL.fxInit()) camApply(); });
       if (EMBED) {
         cam.yaw = ROOM.walls ? -12 : -30; cam.pitch = ROOM.walls ? -8 : -9; cam.zoom = 0.06; fit(); camApply();

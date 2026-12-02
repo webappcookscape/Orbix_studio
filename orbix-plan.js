@@ -336,6 +336,8 @@
       ? window.OrbixUI.project.plan.furniture
       : null;
 
+    var rotatedFurn = null;
+    var rotatedStair = false;
     // 1. If furniture or stair units are explicitly selected in 2D, rotate ONLY those selected units!
     for (var s = 0; s < (self.selected || []).length; s++) {
       if (self.selected[s].type === 'furniture') {
@@ -351,12 +353,14 @@
             if (uiFn && uiFn !== fn) uiFn.rotY = fn.rotY;
           }
           rotated = true;
+          rotatedFurn = fn;
         }
       } else if (self.selected[s].type === 'stair') {
         var stObj = ((self.project && self.project.plan && self.project.plan.stairs) || []).find(function (st) { return st.id === self.selected[s].id; });
         if (stObj) {
           stObj.rotY = ((stObj.rotY || 0) + Math.PI / 2) % (Math.PI * 2);
           rotated = true;
+          rotatedStair = true;
         }
       }
     }
@@ -376,18 +380,21 @@
         matchFn.rotY = ((matchFn.rotY || 0) + Math.PI / 2) % (Math.PI * 2);
         self.selected = [{ type: 'furniture', id: matchFn.id }];
         rotated = true;
+        rotatedFurn = matchFn;
       }
     }
 
     if (rotated) {
-      self.pushHistory('Rotate Element');
+      self.pushHistory(rotatedStair ? 'Rotate Staircase' : 'Rotate Element', rotatedFurn);
       self.render();
       if (typeof window !== 'undefined' && window.OrbixUI) {
-        if (window.OrbixUI.syncProjectUnitsTo3DStudio) window.OrbixUI.syncProjectUnitsTo3DStudio();
-        if (window.OrbixUI.render3DHome) window.OrbixUI.render3DHome(true);
+        if (rotatedFurn && typeof window.OrbixUI.syncFurnitureTransform === 'function') {
+          window.OrbixUI.syncFurnitureTransform(rotatedFurn.id, rotatedFurn.pos, rotatedFurn.rotY, rotatedFurn.elevation);
+        } else if (window.OrbixUI.render3DHome) {
+          window.OrbixUI.render3DHome(true);
+        }
         if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector(self.selected);
         if (window.OrbixUI.saveToLocalStorage) window.OrbixUI.saveToLocalStorage();
-        if (typeof buildScene === 'function') buildScene();
       }
       if (typeof window !== 'undefined' && typeof window.toast === 'function') {
         window.toast('↻ Unit rotated 90° (Spacebar)');
@@ -1280,6 +1287,10 @@
     var changeContext = null;
     if (targetItem && targetItem.id) {
       changeContext = { targetFurn: targetItem, actionName: actionName };
+    } else if (targetItem && Array.isArray(targetItem.removedFurnIds)) {
+      changeContext = { removedFurnIds: targetItem.removedFurnIds, actionName: actionName };
+    } else if (targetItem && Array.isArray(targetItem.pastedFurn)) {
+      changeContext = { pastedFurn: targetItem.pastedFurn, actionName: actionName };
     } else if (actionName) {
       changeContext = { actionName: actionName };
     }
@@ -1410,7 +1421,7 @@
       }
       this.selected = [];
       this.onSelectionChange(this.selected);
-      this.pushHistory(hasWallOrRoomOrOpening ? 'Delete' : 'Delete Furniture');
+      this.pushHistory(hasWallOrRoomOrOpening ? 'Delete' : 'Delete Furniture', hasWallOrRoomOrOpening ? null : { removedFurnIds: deletedFurnIds });
       this.render();
 
       var isDesignActive = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
@@ -2451,7 +2462,7 @@
         }
 
         if (self.dragState.type === 'rotate_furniture') {
-          self.pushHistory('Rotate Furniture');
+          self.pushHistory('Rotate Furniture', self.dragState.furniture);
           if (typeof self.onPlanChange === 'function') self.onPlanChange({ targetFurn: self.dragState.furniture, transformOnly: true });
         } else if (self.dragState.type === 'move_furniture') {
           if (!self.dragState.hasMoved && self.dragState.matchingHits && self.dragState.matchingHits.length > 1) {
@@ -2483,7 +2494,7 @@
             }
           }
           if (self.dragState.hasMoved) {
-            self.pushHistory('Move Furniture');
+            self.pushHistory('Move Furniture', self.dragState.furniture);
             if (typeof self.onPlanChange === 'function') self.onPlanChange({ targetFurn: self.dragState.furniture, transformOnly: true });
           }
         } else if (self.dragState.type === 'move_opening') {
@@ -2836,10 +2847,12 @@
 
             fObj.pos.x = Math.round((fObj.pos.x || 0) + dx);
             fObj.pos.y = Math.round((fObj.pos.y || 0) + dy);
-            self.pushHistory('Nudge ' + (fObj.name || 'Cabinet'));
+            self.pushHistory('Nudge ' + (fObj.name || 'Cabinet'), fObj);
             self.render();
             if (typeof window !== 'undefined' && window.OrbixUI) {
-              if (window.OrbixUI.render3DHome) window.OrbixUI.render3DHome(true);
+              if (typeof window.OrbixUI.syncFurnitureTransform === 'function') {
+                window.OrbixUI.syncFurnitureTransform(fObj.id, fObj.pos, fObj.rotY, fObj.elevation);
+              }
               if (window.OrbixUI.saveToLocalStorage) window.OrbixUI.saveToLocalStorage();
             }
             return;
@@ -4870,13 +4883,22 @@
     }
 
     if (newSelected.length > 0) {
+      var pastedItems = [];
+      if (this.project && this.project.plan && this.project.plan.furniture) {
+        newSelected.forEach(function (sIt) {
+          var foundP = this.project.plan.furniture.find(function (pf) { return pf.id === sIt.id; });
+          if (foundP) pastedItems.push(foundP);
+        }, this);
+      }
       this.selected = newSelected;
-      this.pushHistory('Paste Object(s)');
+      this.pushHistory('Paste Object(s)', pastedItems.length ? { pastedFurn: pastedItems } : null);
       this.onSelectionChange(this.selected);
       this.render();
       if (typeof window !== 'undefined' && window.OrbixUI) {
-        if (window.OrbixUI.syncProjectUnitsTo3DStudio) window.OrbixUI.syncProjectUnitsTo3DStudio();
-        if (window.OrbixUI.render3DHome) window.OrbixUI.render3DHome(true);
+        window.OrbixUI._studioUnitsDirty = true;
+        if (pastedItems.length === 1 && pastedItems[0].id && typeof window.OrbixUI.render3DHome === 'function') {
+          window.OrbixUI.render3DHome(true, undefined, pastedItems[0].id);
+        }
       }
     }
   };

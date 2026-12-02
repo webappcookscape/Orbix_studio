@@ -134,6 +134,35 @@ assert.strictEqual(homeGroup.getObjectByName('Furniture_' + testFurn.id), null, 
 assert.strictEqual(homeGroup.children.length, 0, 'Home group should have 0 children remaining');
 console.log('✓ Test 3 Passed: Incremental removal drops single unit mesh without touching the scene');
 
+// Test 4: Shared Wall & Floor Material Caching (eliminates redundant shader/texture compile on 2D -> 3D)
+const wallA = { id: 'w1', start: { x: 0, y: 0 }, end: { x: 3000, y: 0 }, wallFinishType: 'paint', paintColor: '#FFFFFF' };
+const wallB = { id: 'w2', start: { x: 3000, y: 0 }, end: { x: 3000, y: 3000 }, wallFinishType: 'paint', paintColor: '#ffffff' };
+const wMatA = renderer.createWallFinishMaterial(wallA);
+const wMatB = renderer.createWallFinishMaterial(wallB);
+assert.strictEqual(wMatA, wMatB, 'Walls with same finish/color must reuse identical cached material');
+
+const fMatA = renderer.createFloorMaterial('white_tile');
+const fMatB = renderer.createFloorMaterial('white_tile');
+assert.strictEqual(fMatA, fMatB, 'Floors with same finish must reuse identical cached material');
+console.log('✓ Test 4 Passed: Wall & Floor materials are cached & shared across geometry rebuilds');
+
+// Test 5: Hidden SpotLights / PointLights when spotlightIntensity == 0 (prevents 30-light shader freeze)
+global.THREE.CylinderGeometry = function () {};
+global.THREE.SpotLight = function (c, i) { this.color = c; this.intensity = i; this.visible = true; this.position = { set: () => {} }; this.target = { position: { set: () => {} } }; };
+global.THREE.PointLight = function (c, i) { this.color = c; this.intensity = i; this.visible = true; this.position = { set: () => {} }; };
+global.window.spotlightIntensity = 0;
+const roomLightGrp = renderer.buildRoomInteriorLighting({
+  id: 'rm1',
+  polygon: [{ x: 0, y: 0 }, { x: 4000, y: 0 }, { x: 4000, y: 4000 }, { x: 0, y: 4000 }]
+}, 2800);
+assert(roomLightGrp && roomLightGrp.children.length > 0, 'Room lighting group built');
+roomLightGrp.children.forEach(c => {
+  if (c instanceof global.THREE.SpotLight || c instanceof global.THREE.PointLight) {
+    assert.strictEqual(c.visible, false, 'Light must start visible=false when spotlightIntensity=0 so Three.js skips shader loops');
+  }
+});
+console.log('✓ Test 5 Passed: Interior WebGL lights skip shader loops when spotlightIntensity is 0');
+
 console.log('==================================================');
 console.log('ALL INCREMENTAL DELTA UPDATE TESTS PASSED (100%)!');
 console.log('==================================================');
