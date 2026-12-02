@@ -29,6 +29,7 @@
     this.doorPreset = { width: 900, height: 2100, swing: 'in-left' };
     this.windowPreset = { width: 1200, height: 1200, sillHeight: 900 };
     this.wallPreset = { thickness: 150, height: 2800 };
+    this.wallAlignMode = 'center'; // 'center' (middle) | 'upper' | 'lower' — cycled via Spacebar during wall creation
     this.furniturePreset = null;
     this.furnitureRotY = 0;
 
@@ -40,6 +41,7 @@
     this.selected = []; // array of { type: 'wall'|'opening'|'room', id: string }
     this.hovered = null; // { type, id, part }
     this.dragState = null;
+    this.pendingMarquee = null;
     this.wallChainStart = null;
     this.wallChainFirstPoint = null;
     this.isShiftDown = false;
@@ -50,6 +52,8 @@
     this.placeNextMode = false; // Continuous rapid unit placement
     this.cursorWorld = { x: 0, y: 0 };
     this.numericInputBuffer = '';
+    this.wallNumericEditMode = 'length'; // 'length' | 'inner_offset'
+    this.innerWallRefSide = 0; // 0 = auto/nearest, -1 = upper/left wall, 1 = lower/right wall
     this.clipboard = [];
     this.pasteCount = 0;
 
@@ -93,6 +97,336 @@
       var labels = { auto: 'Auto Snap', wall: 'Wall Only Snap', adjacent: 'Adjacent Unit Snap', free: 'Free Placement' };
       window.toast('Snap Mode: ' + (labels[this.furnitureSnapMode] || this.furnitureSnapMode));
     }
+  };
+
+  PlanEditor.prototype.cycleWallAlignMode = function () {
+    var order = ['center', 'upper', 'lower'];
+    var cur = this.wallAlignMode || 'center';
+    var next = order[(order.indexOf(cur) + 1) % order.length];
+    this.wallAlignMode = next;
+    if (typeof this.requestRender === 'function') this.requestRender();
+    else if (typeof this.render === 'function') this.render();
+    if (typeof window !== 'undefined' && typeof window.toast === 'function') {
+      var labels = { center: 'Middle (Center)', upper: 'Upper Edge', lower: 'Lower Edge' };
+      window.toast('🧱 Wall Align: ' + (labels[next] || next) + ' [Space]');
+    }
+    return next;
+  };
+
+  PlanEditor.prototype.getWallAlignedSegment = function (rawStart, rawEnd, thickness, alignMode) {
+    var mode = alignMode || this.wallAlignMode || 'center';
+    var start = { x: Math.round(rawStart.x), y: Math.round(rawStart.y) };
+    var end = { x: Math.round(rawEnd.x), y: Math.round(rawEnd.y) };
+    var dx = rawEnd.x - rawStart.x;
+    var dy = rawEnd.y - rawStart.y;
+    var len = Math.hypot(dx, dy);
+    if (mode === 'center' || len < 1e-3) {
+      return { start: start, end: end, offset: { x: 0, y: 0 }, upperNorm: { x: 0, y: -1 }, mode: mode };
+    }
+    // Canonical "upper" normal: points up (-Y) for horizontal/angled walls, or left (-X) for pure vertical walls
+    var nx = -dy / len;
+    var ny = dx / len;
+    if (ny > 0.001 || (Math.abs(ny) <= 0.001 && nx > 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var halfT = (thickness || (this.wallPreset && this.wallPreset.thickness) || 150) / 2;
+    var sign = (mode === 'upper') ? 1 : -1;
+    var shiftX = Math.round(nx * halfT * sign);
+    var shiftY = Math.round(ny * halfT * sign);
+    return {
+      start: { x: Math.round(rawStart.x + shiftX), y: Math.round(rawStart.y + shiftY) },
+      end: { x: Math.round(rawEnd.x + shiftX), y: Math.round(rawEnd.y + shiftY) },
+      offset: { x: shiftX, y: shiftY },
+      upperNorm: { x: nx, y: ny },
+      mode: mode
+    };
+  };
+
+  PlanEditor.prototype.collectConnectedWallEndpoints = function (w) {
+    var allWalls = (this.project && this.project.plan && this.project.plan.walls) || [];
+    var connectedStart = [];
+    var connectedEnd = [];
+    var connectedTee = [];
+    for (var cw = 0; cw < allWalls.length; cw++) {
+      var other = allWalls[cw];
+      if (!other || other.id === w.id || !other.start || !other.end) continue;
+      if (Vec2.dist(w.start, other.start) < 60) {
+        connectedStart.push({ wall: other, endpoint: 'start', orig: Vec2.clone(other.start) });
+      } else if (Vec2.dist(w.start, other.end) < 60) {
+        connectedStart.push({ wall: other, endpoint: 'end', orig: Vec2.clone(other.end) });
+      }
+      if (Vec2.dist(w.end, other.start) < 60) {
+        connectedEnd.push({ wall: other, endpoint: 'start', orig: Vec2.clone(other.start) });
+      } else if (Vec2.dist(w.end, other.end) < 60) {
+        connectedEnd.push({ wall: other, endpoint: 'end', orig: Vec2.clone(other.end) });
+      }
+      if (Vec2.dist(w.start, other.start) >= 60 && Vec2.dist(w.end, other.start) >= 60) {
+        var prS = Vec2.projectOnSegment(other.start, w.start, w.end);
+        if (prS && prS.dist < 60 && prS.t > 0.02 && prS.t < 0.98) {
+          connectedTee.push({ wall: other, endpoint: 'start', orig: Vec2.clone(other.start), t: prS.t });
+        }
+      }
+      if (Vec2.dist(w.start, other.end) >= 60 && Vec2.dist(w.end, other.end) >= 60) {
+        var prE = Vec2.projectOnSegment(other.end, w.start, w.end);
+        if (prE && prE.dist < 60 && prE.t > 0.02 && prE.t < 0.98) {
+          connectedTee.push({ wall: other, endpoint: 'end', orig: Vec2.clone(other.end), t: prE.t });
+        }
+      }
+    }
+    return { connectedStart: connectedStart, connectedEnd: connectedEnd, connectedTee: connectedTee };
+  };
+
+  PlanEditor.prototype.findParallelInnerWallContext = function (w, preferSideSign) {
+    if (!w || !w.start || !w.end || !this.project || !this.project.plan) return null;
+    var walls = this.project.plan.walls || [];
+    var dx = w.end.x - w.start.x;
+    var dy = w.end.y - w.start.y;
+    var isHoriz = Math.abs(dy) <= Math.abs(dx);
+    if (isHoriz && Math.abs(dy) > Math.max(40, Math.abs(dx) * 0.15)) return null;
+    if (!isHoriz && Math.abs(dx) > Math.max(40, Math.abs(dy) * 0.15)) return null;
+
+    var wThick = w.thickness || 150;
+    var coord = isHoriz ? (w.start.y + w.end.y) / 2 : (w.start.x + w.end.x) / 2;
+    var spanMin = isHoriz ? Math.min(w.start.x, w.end.x) : Math.min(w.start.y, w.end.y);
+    var spanMax = isHoriz ? Math.max(w.start.x, w.end.x) : Math.max(w.start.y, w.end.y);
+
+    var nearestNeg = null, nearestPos = null;
+    for (var i = 0; i < walls.length; i++) {
+      var ow = walls[i];
+      if (!ow || ow.id === w.id || !ow.start || !ow.end) continue;
+      var odx = ow.end.x - ow.start.x;
+      var ody = ow.end.y - ow.start.y;
+      var oHoriz = Math.abs(ody) <= Math.abs(odx);
+      if (oHoriz !== isHoriz) continue;
+      if (isHoriz && Math.abs(ody) > Math.max(40, Math.abs(odx) * 0.15)) continue;
+      if (!isHoriz && Math.abs(odx) > Math.max(40, Math.abs(odx) ? Math.abs(odx) * 999 : 0) && false) continue;
+      if (!isHoriz && Math.abs(odx) > Math.max(40, Math.abs(ody) * 0.15)) continue;
+
+      var oCoord = isHoriz ? (ow.start.y + ow.end.y) / 2 : (ow.start.x + ow.end.x) / 2;
+      var oMin = isHoriz ? Math.min(ow.start.x, ow.end.x) : Math.min(ow.start.y, ow.end.y);
+      var oMax = isHoriz ? Math.max(ow.start.x, ow.end.x) : Math.max(ow.start.y, ow.end.y);
+      var overlapMin = Math.max(spanMin, oMin);
+      var overlapMax = Math.min(spanMax, oMax);
+      if (overlapMax < overlapMin - 80) continue;
+
+      var oThick = ow.thickness || 150;
+      var centerDist = Math.abs(oCoord - coord);
+      if (centerDist < (wThick + oThick) / 2 + 10) continue;
+      var clearInner = Math.max(0, Math.round(centerDist - (wThick + oThick) / 2));
+      var cand = {
+        refWall: ow,
+        refCoord: oCoord,
+        clearInner: clearInner,
+        overlapMid: Math.round((overlapMin + overlapMax) / 2),
+        sideSign: (oCoord < coord) ? -1 : 1
+      };
+      if (cand.sideSign < 0) {
+        if (!nearestNeg || cand.clearInner < nearestNeg.clearInner) nearestNeg = cand;
+      } else {
+        if (!nearestPos || cand.clearInner < nearestPos.clearInner) nearestPos = cand;
+      }
+    }
+
+    var chosen = null;
+    if (preferSideSign < 0 && nearestNeg) chosen = nearestNeg;
+    else if (preferSideSign > 0 && nearestPos) chosen = nearestPos;
+    else if (nearestNeg && nearestPos) chosen = (nearestNeg.clearInner <= nearestPos.clearInner) ? nearestNeg : nearestPos;
+    else chosen = nearestNeg || nearestPos;
+
+    if (!chosen) return null;
+    return {
+      wall: w,
+      isHoriz: isHoriz,
+      coord: coord,
+      refWall: chosen.refWall,
+      refCoord: chosen.refCoord,
+      clearInner: chosen.clearInner,
+      overlapMid: chosen.overlapMid,
+      sideSign: chosen.sideSign,
+      hasNeg: !!nearestNeg,
+      hasPos: !!nearestPos,
+      nearestNeg: nearestNeg,
+      nearestPos: nearestPos
+    };
+  };
+
+  PlanEditor.prototype.setWallDistanceFromInner = function (w, targetInnerDist, preferSideSign) {
+    if (!w || !isFinite(targetInnerDist) || targetInnerDist < 0) return false;
+    var sideHint = preferSideSign || this.innerWallRefSide || 0;
+    var ctxInfo = this.findParallelInnerWallContext(w, sideHint);
+    if (!ctxInfo || !ctxInfo.refWall) return false;
+
+    var tSum = ((w.thickness || 150) + (ctxInfo.refWall.thickness || 150)) / 2;
+    var targetCoord = (ctxInfo.sideSign < 0)
+      ? Math.round(ctxInfo.refCoord + tSum + targetInnerDist)
+      : Math.round(ctxInfo.refCoord - (tSum + targetInnerDist));
+
+    var conn = (this.dragState && this.dragState.type === 'move_wall' && this.dragState.wall === w)
+      ? this.dragState
+      : this.collectConnectedWallEndpoints(w);
+
+    var applyGroup = function (list, isHoriz) {
+      if (!list) return;
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        if (!c || !c.wall || !c.wall[c.endpoint]) continue;
+        if (isHoriz) {
+          c.wall[c.endpoint].y = targetCoord;
+        } else {
+          c.wall[c.endpoint].x = targetCoord;
+        }
+      }
+    };
+
+    if (ctxInfo.isHoriz) {
+      w.start.y = targetCoord;
+      w.end.y = targetCoord;
+      applyGroup(conn.connectedStart, true);
+      applyGroup(conn.connectedEnd, true);
+      applyGroup(conn.connectedTee, true);
+    } else {
+      w.start.x = targetCoord;
+      w.end.x = targetCoord;
+      applyGroup(conn.connectedStart, false);
+      applyGroup(conn.connectedEnd, false);
+      applyGroup(conn.connectedTee, false);
+    }
+    return true;
+  };
+
+  PlanEditor.prototype.selectItemsInBox = function (p1, p2, isShift) {
+    if (!p1 || !p2 || !this.project || !this.project.plan) return [];
+    var minX = Math.min(p1.x, p2.x);
+    var maxX = Math.max(p1.x, p2.x);
+    var minY = Math.min(p1.y, p2.y);
+    var maxY = Math.max(p1.y, p2.y);
+
+    var boxHits = function (aMinX, aMaxX, aMinY, aMaxY, bMinX, bMaxX, bMinY, bMaxY) {
+      return aMaxX >= bMinX && aMinX <= bMaxX && aMaxY >= bMinY && aMinY <= bMaxY;
+    };
+    // Liang-Barsky parametric segment-vs-AABB intersection check
+    var segHitsBox = function (x1, y1, x2, y2, bMinX, bMaxX, bMinY, bMaxY) {
+      var dx = x2 - x1, dy = y2 - y1;
+      var t0 = 0, t1 = 1;
+      var p = [-dx, dx, -dy, dy];
+      var q = [x1 - bMinX, bMaxX - x1, y1 - bMinY, bMaxY - y1];
+      for (var i = 0; i < 4; i++) {
+        if (Math.abs(p[i]) < 1e-8) {
+          if (q[i] < 0) return false;
+        } else {
+          var t = q[i] / p[i];
+          if (p[i] < 0) {
+            if (t > t1) return false;
+            if (t > t0) t0 = t;
+          } else {
+            if (t < t0) return false;
+            if (t < t1) t1 = t;
+          }
+        }
+      }
+      return t0 <= t1;
+    };
+
+    var hits = [];
+    var addHit = function (type, id) {
+      for (var h = 0; h < hits.length; h++) {
+        if (hits[h].type === type && hits[h].id === id) return;
+      }
+      hits.push({ type: type, id: id });
+    };
+
+    var plan = this.project.plan;
+    var walls = plan.walls || [];
+    var wallMap = {};
+    for (var wi = 0; wi < walls.length; wi++) {
+      var w = walls[wi];
+      if (!w || !w.start || !w.end) continue;
+      wallMap[w.id] = w;
+      var halfT = (w.thickness || 150) / 2;
+      if (segHitsBox(w.start.x, w.start.y, w.end.x, w.end.y, minX - halfT, maxX + halfT, minY - halfT, maxY + halfT)) {
+        addHit('wall', w.id);
+      }
+    }
+
+    var openings = plan.openings || [];
+    for (var oi = 0; oi < openings.length; oi++) {
+      var op = openings[oi];
+      var pw = op && wallMap[op.wallId];
+      if (!pw || !pw.start || !pw.end) continue;
+      var oLen = Vec2.dist(pw.start, pw.end) || 1;
+      var ux = (pw.end.x - pw.start.x) / oLen;
+      var uy = (pw.end.y - pw.start.y) / oLen;
+      var halfOp = (op.width || 900) / 2;
+      var c0 = Math.max(0, (op.offset || 0) - halfOp);
+      var c1 = Math.min(oLen, (op.offset || 0) + halfOp);
+      if (segHitsBox(pw.start.x + ux * c0, pw.start.y + uy * c0, pw.start.x + ux * c1, pw.start.y + uy * c1, minX - 60, maxX + 60, minY - 60, maxY + 60)) {
+        addHit('opening', op.id);
+      }
+    }
+
+    var furnList = plan.furniture || [];
+    for (var fi = 0; fi < furnList.length; fi++) {
+      var fn = furnList[fi];
+      if (!fn || !fn.pos) continue;
+      if (this.unitTierFilter && this.unitTierFilter !== 'all' && typeof this.getUnitTier === 'function') {
+        if (this.getUnitTier(fn) !== this.unitTierFilter) continue;
+      }
+      var fMinX = fn.pos.x, fMaxX = fn.pos.x, fMinY = fn.pos.y, fMaxY = fn.pos.y;
+      if (Core && typeof Core.getFurniturePolygon === 'function') {
+        var poly = Core.getFurniturePolygon(fn);
+        if (poly && poly.length) {
+          fMinX = Infinity; fMaxX = -Infinity; fMinY = Infinity; fMaxY = -Infinity;
+          for (var pi = 0; pi < poly.length; pi++) {
+            if (poly[pi].x < fMinX) fMinX = poly[pi].x;
+            if (poly[pi].x > fMaxX) fMaxX = poly[pi].x;
+            if (poly[pi].y < fMinY) fMinY = poly[pi].y;
+            if (poly[pi].y > fMaxY) fMaxY = poly[pi].y;
+          }
+        }
+      } else {
+        var fw = ((fn.dimensions && fn.dimensions.W) || 600) / 2;
+        var fd = ((fn.dimensions && fn.dimensions.D) || 600) / 2;
+        fMinX -= fw; fMaxX += fw; fMinY -= fd; fMaxY += fd;
+      }
+      if (boxHits(fMinX, fMaxX, fMinY, fMaxY, minX, maxX, minY, maxY)) {
+        addHit('furniture', fn.id);
+      }
+    }
+
+    var stairs = plan.stairs || [];
+    for (var si = 0; si < stairs.length; si++) {
+      var st = stairs[si];
+      if (!st || !st.pos) continue;
+      var sw = (st.width || 900) / 2;
+      if (boxHits(st.pos.x - sw, st.pos.x + sw, st.pos.y - sw, st.pos.y + sw, minX, maxX, minY, maxY)) {
+        addHit('stair', st.id);
+      }
+    }
+
+    var dims = plan.dimensions || [];
+    for (var di = 0; di < dims.length; di++) {
+      var dm = dims[di];
+      if (!dm) continue;
+      var dP1 = dm.p1 || dm.start || dm.pos;
+      var dP2 = dm.p2 || dm.end || dP1;
+      if (dP1 && dP2 && segHitsBox(dP1.x, dP1.y, dP2.x, dP2.y, minX, maxX, minY, maxY)) {
+        addHit('dimension', dm.id);
+      }
+    }
+
+    if (isShift && Array.isArray(this.selected) && this.selected.length > 0) {
+      var merged = this.selected.slice();
+      for (var mi = 0; mi < hits.length; mi++) {
+        var exists = merged.some(function (m) { return m.type === hits[mi].type && m.id === hits[mi].id; });
+        if (!exists) merged.push(hits[mi]);
+      }
+      this.selected = merged;
+    } else {
+      this.selected = hits;
+    }
+    this.onSelectionChange(this.selected);
+    return hits;
   };
 
   PlanEditor.prototype.setWallOffsetMm = function (offset) {
@@ -1547,6 +1881,7 @@
     });
 
     this.canvas.addEventListener('mousedown', function (e) {
+      self.pendingMarquee = null;
       var rect = self.canvas.getBoundingClientRect();
       var mouseScreen = { x: e.clientX - rect.left, y: e.clientY - rect.top };
       self.lastMouseScreen = mouseScreen;
@@ -1839,6 +2174,28 @@
         return;
       }
 
+      if (!self.dragState && self.pendingMarquee && (e.buttons & 1) && self.activeTool === 'select') {
+        var mDx = (self.cursorWorld.x - self.pendingMarquee.startWorld.x) * (self.zoom || 0.12);
+        var mDy = (self.cursorWorld.y - self.pendingMarquee.startWorld.y) * (self.zoom || 0.12);
+        if (Math.hypot(mDx, mDy) > 5) {
+          self.dragState = {
+            type: 'marquee_select',
+            startWorld: self.pendingMarquee.startWorld,
+            currentWorld: Vec2.clone(self.cursorWorld),
+            isShift: self.pendingMarquee.isShift,
+            hasMoved: true
+          };
+          self.pendingMarquee = null;
+        }
+      }
+
+      if (self.dragState && self.dragState.type === 'marquee_select') {
+        self.dragState.currentWorld = Vec2.clone(self.cursorWorld);
+        self.dragState.hasMoved = true;
+        self.requestRender();
+        return;
+      }
+
       if (self.dragState && (self.dragState.type === 'draw_divider_line' || self.dragState.type === 'draw_divider_box')) {
         self.dragState.currentWorld = Vec2.clone(self.cursorWorld);
         if (!self.dragState.hasMoved && Vec2.dist(self.cursorWorld, self.dragState.startWorld) > 10) {
@@ -1864,6 +2221,8 @@
         // Connected horizontal walls stretch along X keeping their Y strictly fixed.
         var isHoriz = Math.abs(ds.origEnd.y - ds.origStart.y) <= Math.abs(ds.origEnd.x - ds.origStart.x);
         var hasConnected = (ds.connectedStart.length > 0 || ds.connectedEnd.length > 0);
+        if (isHoriz && Math.abs(rawDy) > 10) ds.dragSideSign = (rawDy > 0) ? 1 : -1;
+        else if (!isHoriz && Math.abs(rawDx) > 10) ds.dragSideSign = (rawDx > 0) ? 1 : -1;
 
         var dispX = 0, dispY = 0;
         if (isHoriz) {
@@ -2280,7 +2639,22 @@
 
     window.addEventListener('mouseup', function (e) {
       e = e || window.event || {};
+      var hadPendingOverEmpty = !!(self.pendingMarquee && !self.pendingMarquee.overRoom && !self.pendingMarquee.isShift);
+      self.pendingMarquee = null;
       if (self.dragState) {
+        if (self.dragState.type === 'marquee_select') {
+          var dsM = self.dragState;
+          self.dragState = null;
+          var endM = dsM.currentWorld || self.cursorWorld;
+          if (dsM.hasMoved && Vec2.dist(dsM.startWorld, endM) > 15) {
+            self.selectItemsInBox(dsM.startWorld, endM, dsM.isShift);
+          } else if (!dsM.isShift) {
+            self.selected = [];
+            self.onSelectionChange(self.selected);
+          }
+          self.render();
+          return;
+        }
         if (self.dragState.type === 'draw_divider_line' || self.dragState.type === 'draw_divider_box') {
           var dsBox = self.dragState;
           self.dragState = null;
@@ -2565,6 +2939,20 @@
     window.addEventListener('keydown', function (e) {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
 
+      // Spacebar during 2D wall creation shifts alignment: Middle -> Upper -> Lower
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'Space' || e.key === ' ') &&
+          (self.activeTool === 'wall' || (self.wallChainStart && self.activeTool !== 'divider'))) {
+        if (e.repeat || e._orbixWallAligned) {
+          e.preventDefault();
+          return;
+        }
+        e._orbixWallAligned = true;
+        e.preventDefault();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        self.cycleWallAlignMode();
+        return;
+      }
+
       // Spacebar or R / r: Rotate selected unit if any unit is selected or being placed!
       if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'Space' || e.key === ' ' || e.key === 'r' || e.key === 'R')) {
         if (e.repeat || e._orbixRotated) {
@@ -2692,20 +3080,25 @@
         }
       }
 
-      if (e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.metaKey) {
+      var viewDesignEl = (typeof document !== 'undefined') ? document.getElementById('view-design') : null;
+      var isDesignViewOn = !!(viewDesignEl && viewDesignEl.classList && viewDesignEl.classList.contains('is-on'));
+      if (!isDesignViewOn && !self.numericInputBuffer && (e.key.toLowerCase() === 't' || e.key.toLowerCase() === 'm') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
         var dimBtn = document.getElementById('planDimensionBtn');
         if (dimBtn) dimBtn.click();
+        else self.setTool('dimension');
         return;
       }
 
-      if (e.key.toLowerCase() === 'k' && !e.ctrlKey && !e.metaKey) {
+      if (!isDesignViewOn && e.key.toLowerCase() === 'k' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         var stBtn = document.getElementById('planStairBtn');
         if (stBtn) stBtn.click();
         return;
       }
-      if (e.key.toLowerCase() === 't' && !e.ctrlKey && !e.metaKey) {
+      if (!isDesignViewOn && !self.numericInputBuffer && e.key.toLowerCase() === 'b' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         var dadoBtn = document.getElementById('planDadoBtn');
         if (dadoBtn) dadoBtn.click();
+        else self.setTool('dado');
         return;
       }
 
@@ -2769,9 +3162,12 @@
               y: Math.round(self.wallChainStart.y + Math.sin(ang) * targetCenterline)
             };
             if (Vec2.dist(self.wallChainStart, exactEndPt) > 50) {
+              var alignedTyped = (self.activeTool !== 'divider' && self.getWallAlignedSegment)
+                ? self.getWallAlignedSegment(self.wallChainStart, exactEndPt, self.wallPreset.thickness, self.wallAlignMode)
+                : { start: self.wallChainStart, end: exactEndPt };
               var newW = Core.createWall({
-                start: self.wallChainStart,
-                end: exactEndPt,
+                start: alignedTyped.start,
+                end: alignedTyped.end,
                 thickness: self.wallPreset.thickness,
                 height: self.wallPreset.height
               });
@@ -2787,9 +3183,21 @@
         }
       }
 
-      // 1b. Numeric and Imperial typing for stretching existing selected wall
-      var isSingleWallSelected = self.selected && self.selected.length === 1 && self.selected[0].type === 'wall';
+      // 1b. Numeric and Imperial typing for existing selected wall (or dragging wall)
+      var activeDragWall = (self.dragState && self.dragState.type === 'move_wall' && self.dragState.wall) ? self.dragState.wall : null;
+      var isSingleWallSelected = !!(activeDragWall || (self.selected && self.selected.length === 1 && self.selected[0].type === 'wall'));
       if (isSingleWallSelected && !self.wallChainStart) {
+        if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          self.wallNumericEditMode = (self.wallNumericEditMode === 'inner_offset') ? 'length' : 'inner_offset';
+          self.render();
+          if (typeof window !== 'undefined' && typeof window.toast === 'function') {
+            window.toast(self.wallNumericEditMode === 'inner_offset'
+              ? '⌨ Wall Input: Distance from Inner Wall [Tab]'
+              : '⌨ Wall Input: Wall Length [Tab]');
+          }
+          return;
+        }
         var validKeyWall = (e.key >= '0' && e.key <= '9') || e.key === '.' || e.key === '\'' || e.key === '"' || e.key === ' ' ||
           e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 't' || e.key.toLowerCase() === 'i' || e.key.toLowerCase() === 'n' || e.key.toLowerCase() === 'm';
         if (validKeyWall) {
@@ -2806,16 +3214,32 @@
         }
         if (e.key === 'Enter' && self.numericInputBuffer && self.numericInputBuffer.trim().length > 0) {
           e.preventDefault();
-          var w = (self.project && self.project.plan && self.project.plan.walls || []).find(function (item) { return item.id === self.selected[0].id; });
+          var w = activeDragWall || (self.project && self.project.plan && self.project.plan.walls || []).find(function (item) { return item.id === self.selected[0].id; });
           if (w) {
-            var targetInner = self.parseDimInput(self.numericInputBuffer);
-            if (targetInner > 50) {
+            var targetVal = self.parseDimInput(self.numericInputBuffer);
+            var useInnerOffset = !!(activeDragWall || self.wallNumericEditMode === 'inner_offset');
+            if (useInnerOffset && isFinite(targetVal) && targetVal >= 0) {
+              var sideHint = activeDragWall ? (self.dragState.dragSideSign || self.innerWallRefSide || 0) : (self.innerWallRefSide || 0);
+              if (self.setWallDistanceFromInner && self.setWallDistanceFromInner(w, targetVal, sideHint)) {
+                self.dragState = null;
+                if (Core.detectRooms) Core.detectRooms(self.project);
+                self.pushHistory('Move Wall (Inner Dist ' + self.formatDim(targetVal) + ')');
+                self.numericInputBuffer = '';
+                self.render();
+                if (typeof window !== 'undefined' && window.OrbixUI) {
+                  if (window.OrbixUI.render3DHome) window.OrbixUI.render3DHome(true);
+                  if (window.OrbixUI.updateInspector) window.OrbixUI.updateInspector();
+                }
+                return;
+              }
+            }
+            if (targetVal > 50) {
               var anchor = (w.startLocked === false && w.endLocked !== false) ? 'end' : 'start';
               if (Core.setWallInnerLength) {
-                Core.setWallInnerLength(w, targetInner, self.project.plan, anchor);
+                Core.setWallInnerLength(w, targetVal, self.project.plan, anchor);
               }
               if (Core.detectRooms) Core.detectRooms(self.project);
-              self.pushHistory('Stretch Wall (' + self.formatDim(targetInner) + ')');
+              self.pushHistory('Stretch Wall (' + self.formatDim(targetVal) + ')');
               self.numericInputBuffer = '';
               self.render();
               if (typeof window !== 'undefined' && window.OrbixUI) {
@@ -3035,38 +3459,8 @@
         }
 
         if (true) {
-          var allWalls = this.project.plan.walls || [];
-          var connectedStart = [];
-          var connectedEnd = [];
-          var connectedTee = [];
-          for (var cw = 0; cw < allWalls.length; cw++) {
-            var other = allWalls[cw];
-            if (!other || other.id === w.id) continue;
-            if (other.start && Vec2.dist(w.start, other.start) < 60) {
-              connectedStart.push({ wall: other, endpoint: 'start', orig: Vec2.clone(other.start) });
-            } else if (other.end && Vec2.dist(w.start, other.end) < 60) {
-              connectedStart.push({ wall: other, endpoint: 'end', orig: Vec2.clone(other.end) });
-            }
-            if (other.start && Vec2.dist(w.end, other.start) < 60) {
-              connectedEnd.push({ wall: other, endpoint: 'start', orig: Vec2.clone(other.start) });
-            } else if (other.end && Vec2.dist(w.end, other.end) < 60) {
-              connectedEnd.push({ wall: other, endpoint: 'end', orig: Vec2.clone(other.end) });
-            }
-
-            // Also check all intermediate T-junction walls connected along the wall body
-            if (other.start && Vec2.dist(w.start, other.start) >= 60 && Vec2.dist(w.end, other.start) >= 60) {
-              var prS = Vec2.projectOnSegment(other.start, w.start, w.end);
-              if (prS.dist < 60 && prS.t > 0.02 && prS.t < 0.98) {
-                connectedTee.push({ wall: other, endpoint: 'start', orig: Vec2.clone(other.start), t: prS.t });
-              }
-            }
-            if (other.end && Vec2.dist(w.end, other.end) >= 60 && Vec2.dist(w.end, other.end) >= 60) {
-              var prE = Vec2.projectOnSegment(other.end, w.start, w.end);
-              if (prE.dist < 60 && prE.t > 0.02 && prE.t < 0.98) {
-                connectedTee.push({ wall: other, endpoint: 'end', orig: Vec2.clone(other.end), t: prE.t });
-              }
-            }
-          }
+          this.innerWallRefSide = 0;
+          var connW = this.collectConnectedWallEndpoints(w);
 
           this.dragState = {
             type: 'move_wall',
@@ -3076,9 +3470,9 @@
             origEnd: Vec2.clone(w.end),
             origDir: Core.wallDirection(w),
             origNorm: Core.wallNormal(w),
-            connectedStart: connectedStart,
-            connectedEnd: connectedEnd,
-            connectedTee: connectedTee,
+            connectedStart: connW.connectedStart,
+            connectedEnd: connW.connectedEnd,
+            connectedTee: connW.connectedTee,
             hasMoved: false
           };
         }
@@ -3102,14 +3496,17 @@
       var curSelRoomId = (this.selected && this.selected.length === 1 && this.selected[0].type === 'room') ? this.selected[0].id : null;
       var isAlreadySelected = (curSelRoomId === targetRoom.id);
 
-      // Room selection via double-click opens inspector, but rooms and their enclosed units are stationary and locked from accidental drag movement
+      // Room selection via double-click opens inspector, but rooms stay locked from dragging;
+      // Allow drag-marquee selection inside room area to bulk-select items
       this.dragState = null;
+      this.pendingMarquee = { startWorld: Vec2.clone(worldPt), isShift: !!isShift, overRoom: true };
 
       this.render();
       return;
     }
 
-    // Clicked empty space -> clear selection
+    // Clicked empty space -> clear selection and prepare drag-select marquee
+    this.pendingMarquee = { startWorld: Vec2.clone(worldPt), isShift: !!isShift, overRoom: false };
     if (!isShift) {
       this.selected = [];
       this.onSelectionChange(this.selected);
@@ -3152,14 +3549,18 @@
           }
         }
 
+        var wallSegPos = (!isDivider && this.getWallAlignedSegment)
+          ? this.getWallAlignedSegment(this.wallChainStart, endPt, this.wallPreset.thickness, this.wallAlignMode)
+          : { start: this.wallChainStart, end: endPt };
+
         var newW = isDivider
           ? Core.createRoomDivider({
               start: this.wallChainStart,
               end: finalEndPt
             })
           : Core.createWall({
-              start: this.wallChainStart,
-              end: endPt,
+              start: wallSegPos.start,
+              end: wallSegPos.end,
               thickness: this.wallPreset.thickness,
               height: this.wallPreset.height
             });
@@ -6856,18 +7257,71 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
       drawCoreArrow(lastOpEndT, lMm, 'B', '2');
     }
 
-    // Floating keyboard input HUD for selected wall direct value input (Item 1)
+    // Parallel Clear Inner Distance indicator between selected/dragged wall and nearest facing parallel wall
+    var isSingleSelWall = (isSelected && !this.wallChainStart && this.selected && this.selected.length === 1 && this.selected[0].type === 'wall' && this.selected[0].id === w.id);
+    var activeDragSide = (this.dragState && this.dragState.type === 'move_wall' && this.dragState.wall === w) ? (this.dragState.dragSideSign || 0) : (this.innerWallRefSide || 0);
+    var pInnerCtx = isSingleSelWall ? this.findParallelInnerWallContext(w, activeDragSide) : null;
+    if (pInnerCtx && pInnerCtx.refWall) {
+      var wHalf = (w.thickness || 150) / 2;
+      var refHalf = (pInnerCtx.refWall.thickness || 150) / 2;
+      var faceA = pInnerCtx.coord + (pInnerCtx.sideSign > 0 ? wHalf : -wHalf);
+      var faceB = pInnerCtx.refCoord + (pInnerCtx.sideSign > 0 ? -refHalf : refHalf);
+      var wpA = pInnerCtx.isHoriz ? { x: pInnerCtx.overlapMid, y: faceA } : { x: faceA, y: pInnerCtx.overlapMid };
+      var wpB = pInnerCtx.isHoriz ? { x: pInnerCtx.overlapMid, y: faceB } : { x: faceB, y: pInnerCtx.overlapMid };
+      var spA = this.worldToScreen(wpA);
+      var spB = this.worldToScreen(wpB);
+
+      ctx.save();
+      ctx.strokeStyle = '#0d9488';
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([5, 3]);
+      ctx.beginPath();
+      ctx.moveTo(spA.x, spA.y);
+      ctx.lineTo(spB.x, spB.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      var cap = 7;
+      ctx.beginPath();
+      if (pInnerCtx.isHoriz) {
+        ctx.moveTo(spA.x - cap, spA.y); ctx.lineTo(spA.x + cap, spA.y);
+        ctx.moveTo(spB.x - cap, spB.y); ctx.lineTo(spB.x + cap, spB.y);
+      } else {
+        ctx.moveTo(spA.x, spA.y - cap); ctx.lineTo(spA.x, spA.y + cap);
+        ctx.moveTo(spB.x, spB.y - cap); ctx.lineTo(spB.x, spB.y + cap);
+      }
+      ctx.stroke();
+
+      var gapMidX = (spA.x + spB.x) / 2;
+      var gapMidY = (spA.y + spB.y) / 2;
+      var gapLabel = 'Inner Gap: ' + this.formatDim(pInnerCtx.clearInner) + (this.wallNumericEditMode === 'inner_offset' ? ' [Typing Active]' : ' [Tab: Type]');
+      ctx.font = '700 11px "IBM Plex Mono", monospace';
+      var gtw = ctx.measureText(gapLabel).width;
+      ctx.fillStyle = '#0f766e';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(gapMidX - gtw / 2 - 8, gapMidY - 10, gtw + 16, 20, 4);
+      else ctx.rect(gapMidX - gtw / 2 - 8, gapMidY - 10, gtw + 16, 20);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(gapLabel, gapMidX, gapMidY);
+      ctx.restore();
+    }
+
+    // Floating keyboard input HUD for selected/dragged wall direct value input
     if (isSelected && this.numericInputBuffer && !this.wallChainStart) {
       var midWPt = { x: (w.start.x + w.end.x) / 2, y: (w.start.y + w.end.y) / 2 };
       var sMid = this.worldToScreen(midWPt);
       ctx.save();
       ctx.font = '700 13px "IBM Plex Mono", monospace';
       var parsedL = this.parseDimInput(this.numericInputBuffer);
-      var previewTxt = parsedL > 0 ? (' = ' + this.formatDim(parsedL)) : '';
-      var hudText = '⌨ Wall Length: [ ' + this.numericInputBuffer + ' ]' + previewTxt + '  (↵ Enter to apply, Esc to cancel)';
+      var previewTxt = isFinite(parsedL) && (parsedL > 0 || (this.numericInputBuffer.trim() === '0')) ? (' = ' + this.formatDim(parsedL)) : '';
+      var isOffsetInput = !!(this.dragState && this.dragState.type === 'move_wall') || (this.wallNumericEditMode === 'inner_offset');
+      var hudText = (isOffsetInput ? '⌨ Inner Wall Dist: [ ' : '⌨ Wall Length: [ ') + this.numericInputBuffer + ' ]' + previewTxt + '  (↵ Enter to apply' + (isOffsetInput ? '' : ', Tab: Inner Dist') + ', Esc)';
       var htw = ctx.measureText(hudText).width;
-      ctx.fillStyle = '#1e3a8a';
-      ctx.strokeStyle = '#60a5fa';
+      ctx.fillStyle = isOffsetInput ? '#0f766e' : '#1e3a8a';
+      ctx.strokeStyle = isOffsetInput ? '#5eead4' : '#60a5fa';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(sMid.x - htw / 2 - 12, sMid.y - 14, htw + 24, 28, 6);
@@ -8019,6 +8473,12 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
       }
 
       // Draw ghost wall line or ghost divider
+      var wallAlignInfo = (this.activeTool !== 'divider' && this.getWallAlignedSegment)
+        ? this.getWallAlignedSegment(this.wallChainStart, snap.pt, this.wallPreset.thickness, this.wallAlignMode)
+        : { start: this.wallChainStart, end: snap.pt, mode: 'center' };
+      var sWallStart = this.worldToScreen(wallAlignInfo.start);
+      var sWallEnd = this.worldToScreen(wallAlignInfo.end);
+
       if (this.activeTool === 'divider') {
         ctx.save();
         ctx.strokeStyle = '#8B5CF6';
@@ -8030,31 +8490,42 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
         ctx.stroke();
         ctx.restore();
       } else {
+        ctx.save();
         ctx.strokeStyle = '#1B4F72';
         ctx.lineWidth = Math.max(2, this.wallPreset.thickness * this.zoom);
         ctx.beginPath();
-        ctx.moveTo(sStart.x, sStart.y);
-        ctx.lineTo(sEnd.x, sEnd.y);
+        ctx.moveTo(sWallStart.x, sWallStart.y);
+        ctx.lineTo(sWallEnd.x, sWallEnd.y);
         ctx.stroke();
+        if (wallAlignInfo.mode !== 'center') {
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(sStart.x, sStart.y);
+          ctx.lineTo(sEnd.x, sEnd.y);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
 
       // Corner A & B labels and parallel dimension line with witness lines
       if (distMm > 60) {
-        var gDx = snap.pt.x - this.wallChainStart.x;
-        var gDy = snap.pt.y - this.wallChainStart.y;
+        var gDx = wallAlignInfo.end.x - wallAlignInfo.start.x;
+        var gDy = wallAlignInfo.end.y - wallAlignInfo.start.y;
         var gLen = Math.hypot(gDx, gDy) || 1;
         var gDirX = gDx / gLen, gDirY = gDy / gLen;
         var gNormX = -gDirY, gNormY = gDirX;
         var gDimOff = (this.wallPreset.thickness / 2) + 220;
 
-        var gDsWorld = { x: this.wallChainStart.x + gNormX * gDimOff, y: this.wallChainStart.y + gNormY * gDimOff };
-        var gDeWorld = { x: snap.pt.x + gNormX * gDimOff, y: snap.pt.y + gNormY * gDimOff };
+        var gDsWorld = { x: wallAlignInfo.start.x + gNormX * gDimOff, y: wallAlignInfo.start.y + gNormY * gDimOff };
+        var gDeWorld = { x: wallAlignInfo.end.x + gNormX * gDimOff, y: wallAlignInfo.end.y + gDimOff * gNormY };
         var sGDs = this.worldToScreen(gDsWorld);
         var sGDe = this.worldToScreen(gDeWorld);
 
         // Witness lines
-        var sExtS = this.worldToScreen({ x: this.wallChainStart.x + gNormX * (this.wallPreset.thickness / 2 + 15), y: this.wallChainStart.y + gNormY * (this.wallPreset.thickness / 2 + 15) });
-        var sExtE = this.worldToScreen({ x: snap.pt.x + gNormX * (this.wallPreset.thickness / 2 + 15), y: snap.pt.y + gNormY * (this.wallPreset.thickness / 2 + 15) });
+        var sExtS = this.worldToScreen({ x: wallAlignInfo.start.x + gNormX * (this.wallPreset.thickness / 2 + 15), y: wallAlignInfo.start.y + gNormY * (this.wallPreset.thickness / 2 + 15) });
+        var sExtE = this.worldToScreen({ x: wallAlignInfo.end.x + gNormX * (this.wallPreset.thickness / 2 + 15), y: wallAlignInfo.end.y + gNormY * (this.wallPreset.thickness / 2 + 15) });
         var sExtSTip = this.worldToScreen({ x: gDsWorld.x + gNormX * 45, y: gDsWorld.y + gNormY * 45 });
         var sExtETip = this.worldToScreen({ x: gDeWorld.x + gNormX * 45, y: gDeWorld.y + gNormY * 45 });
 
@@ -8083,8 +8554,8 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
         ctx.fill();
 
         // Direction arrow 1 inside ghost wall pointing towards Corner A
-        var sGMidX = (sStart.x + sEnd.x) / 2;
-        var sGMidY = (sStart.y + sEnd.y) / 2;
+        var sGMidX = (sWallStart.x + sWallEnd.x) / 2;
+        var sGMidY = (sWallStart.y + sWallEnd.y) / 2;
         var ax = -gDirX, ay = -gDirY;
         var anX = -ay, anY = ax;
         ctx.fillStyle = '#2563eb';
@@ -8106,8 +8577,8 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
 
         // Corner A label
         var sALabel = this.worldToScreen({
-          x: this.wallChainStart.x - gDirX * 50 + gNormX * (this.wallPreset.thickness / 2 + 35),
-          y: this.wallChainStart.y - gDirY * 50 + gNormY * (this.wallPreset.thickness / 2 + 35)
+          x: wallAlignInfo.start.x - gDirX * 50 + gNormX * (this.wallPreset.thickness / 2 + 35),
+          y: wallAlignInfo.start.y - gDirY * 50 + gNormY * (this.wallPreset.thickness / 2 + 35)
         });
         ctx.font = '700 15px "IBM Plex Sans", -apple-system, sans-serif';
         ctx.lineWidth = 3;
@@ -8118,8 +8589,8 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
 
         // Corner B label
         var sBLabel = this.worldToScreen({
-          x: snap.pt.x + gDirX * 50 + gNormX * (this.wallPreset.thickness / 2 + 35),
-          y: snap.pt.y + gDirY * 50 + gNormY * (this.wallPreset.thickness / 2 + 35)
+          x: wallAlignInfo.end.x + gDirX * 50 + gNormX * (this.wallPreset.thickness / 2 + 35),
+          y: wallAlignInfo.end.y + gDirY * 50 + gNormY * (this.wallPreset.thickness / 2 + 35)
         });
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#ffffff';
@@ -8130,8 +8601,11 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
       }
 
       // Dimension & Typing HUD Pill
-      var midX = (sStart.x + sEnd.x) / 2;
-      var midY = (sStart.y + sEnd.y) / 2 - 14;
+      var midX = (sWallStart.x + sWallEnd.x) / 2;
+      var midY = (sWallStart.y + sWallEnd.y) / 2 - 14;
+      var alignTag = (this.activeTool !== 'divider')
+        ? ('  |  Align: ' + (wallAlignInfo.mode === 'upper' ? 'Upper' : (wallAlignInfo.mode === 'lower' ? 'Lower' : 'Middle')) + ' [Space]')
+        : '';
 
       if (this.numericInputBuffer) {
         // Floating keyboard input HUD
@@ -8139,7 +8613,7 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
         ctx.font = '700 13px "IBM Plex Mono", monospace';
         var parsedLen = this.parseDimInput(this.numericInputBuffer);
         var previewFormatted = parsedLen > 0 ? (' = ' + this.formatDim(parsedLen) + ' [Inner]') : '';
-        var hudText = '⌨ Inner: [ ' + this.numericInputBuffer + ' ]' + previewFormatted + '  (↵ Enter to draw)';
+        var hudText = '⌨ Inner: [ ' + this.numericInputBuffer + ' ]' + previewFormatted + alignTag + '  (↵ Enter)';
         var htw = ctx.measureText(hudText).width;
         ctx.fillStyle = '#1e3a8a';
         ctx.strokeStyle = '#60a5fa';
@@ -8155,7 +8629,7 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
         ctx.fillText(hudText, midX, midY);
         ctx.restore();
       } else {
-        // Standard dimension indicator with Clear Inner Span
+        // Standard dimension indicator with Clear Inner Span + Wall Align indicator
         ctx.save();
         ctx.font = '600 12px "IBM Plex Mono", monospace';
         var pWalls = (this.project && this.project.plan && this.project.plan.walls) || [];
@@ -8169,10 +8643,10 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
         var innerPrev = Math.max(0, distMm - (sDed + eDed));
 
         var dText = (this.numericInputBuffer && parsedLen > 0)
-          ? (this.formatDim(parsedLen) + ' [Inner]')
-          : ((sDed > 0 || eDed > 0)
+          ? (this.formatDim(parsedLen) + ' [Inner]' + alignTag)
+          : (((sDed > 0 || eDed > 0)
             ? (this.formatDim(innerPrev) + ' [Inner]')
-            : this.formatDim(distMm));
+            : this.formatDim(distMm)) + alignTag);
         var dtw = ctx.measureText(dText).width;
         ctx.fillStyle = 'rgba(27, 79, 114, 0.95)';
         ctx.beginPath();
@@ -8192,6 +8666,24 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
       // 1c. Render precision CAD crosshair reticle (+) before starting first wall or divider
       var snap0 = this.snapPoint(this.cursorWorld);
       this.renderCrosshairReticle(ctx, snap0.pt, snap0, false);
+      if (this.activeTool === 'wall') {
+        var sSnap0 = this.worldToScreen(snap0.pt);
+        var modeLbl = (this.wallAlignMode === 'upper') ? 'Upper' : (this.wallAlignMode === 'lower' ? 'Lower' : 'Middle');
+        var preTxt = 'Align: ' + modeLbl + ' [Space]';
+        ctx.save();
+        ctx.font = '600 11.5px "IBM Plex Sans", sans-serif';
+        var ptw = ctx.measureText(preTxt).width;
+        ctx.fillStyle = 'rgba(30, 58, 138, 0.9)';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(sSnap0.x + 14, sSnap0.y + 14, ptw + 14, 20, 4);
+        else ctx.rect(sSnap0.x + 14, sSnap0.y + 14, ptw + 14, 20);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(preTxt, sSnap0.x + 21, sSnap0.y + 24);
+        ctx.restore();
+      }
     }
 
     // 2. Joint snap indicator for select tool disabled per user request: "i dont need joint snaps"
@@ -8700,6 +9192,37 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
         }
         ctx.restore();
       }
+    }
+
+    // 8. Marquee Drag-Select box in Select tool
+    if (this.dragState && this.dragState.type === 'marquee_select' && this.dragState.startWorld && this.dragState.currentWorld) {
+      var mS = this.worldToScreen(this.dragState.startWorld);
+      var mE = this.worldToScreen(this.dragState.currentWorld);
+      var rx = Math.min(mS.x, mE.x);
+      var ry = Math.min(mS.y, mE.y);
+      var rw = Math.abs(mE.x - mS.x);
+      var rh = Math.abs(mE.y - mS.y);
+      ctx.save();
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.12)';
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeStyle = '#2563eb';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 3]);
+      ctx.strokeRect(rx, ry, rw, rh);
+      ctx.setLineDash([]);
+      ctx.font = '600 11px "IBM Plex Sans", sans-serif';
+      var mLabel = 'Drag Select (Release, then Delete)';
+      var mlw = ctx.measureText(mLabel).width;
+      ctx.fillStyle = 'rgba(30, 58, 138, 0.9)';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(mE.x + 12, mE.y + 12, mlw + 14, 20, 4);
+      else ctx.rect(mE.x + 12, mE.y + 12, mlw + 14, 20);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(mLabel, mE.x + 19, mE.y + 22);
+      ctx.restore();
     }
   };
 

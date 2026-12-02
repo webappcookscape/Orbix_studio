@@ -4162,8 +4162,8 @@
       var bgCol = 0x82C3EC; // Day sky
       var sunCol = 0xFFFBF2; // Warm 5400K sunlight
       var sunPos = new THREE.Vector3(-3800, 7200, 5600);
-      var sunIntensity = 0.85;
-      var spotIntensity = 0.45;
+      var sunIntensity = (window.sunlightIntensity !== undefined && isFinite(parseFloat(window.sunlightIntensity))) ? parseFloat(window.sunlightIntensity) : 0;
+      var spotIntensity = (window.spotlightIntensity !== undefined && isFinite(parseFloat(window.spotlightIntensity))) ? parseFloat(window.spotlightIntensity) : 0;
       var hemiSky = 0x82C3EC;
       var hemiGround = 0x4E8A42;
 
@@ -4171,16 +4171,12 @@
         bgCol = 0xDE8B59; // Golden sunset twilight
         sunCol = 0xFFA756; // 3200K Golden hour sun
         sunPos.set(-5800, 2400, 4800); // Low sun angle
-        sunIntensity = 0.95;
-        spotIntensity = 1.15; // Indoor lights on
         hemiSky = 0xDE8B59;
         hemiGround = 0x3D2C1E;
       } else if (mode === 'night') {
         bgCol = 0x0B1220; // Deep midnight architectural blue
         sunCol = 0x4A6FA5; // Cool exterior moonlight
         sunPos.set(-2000, 4500, 2000);
-        sunIntensity = 0.22;
-        spotIntensity = 1.45; // Brilliant warm interior spotlights & undercabinet LED
         hemiSky = 0x131D33;
         hemiGround = 0x070B14;
       }
@@ -4201,13 +4197,13 @@
         }
         if (o.isDirectionalLight && o !== keyL) {
           if (mode === 'night') {
-            o.intensity = 0.1;
+            o.intensity = sunIntensity * 0.12;
           } else if (mode === 'evening') {
             o.color.setHex(0xFFD4A3);
-            o.intensity = 0.45;
+            o.intensity = sunIntensity * 0.45;
           } else {
             o.color.setHex(0xEDF4FC);
-            o.intensity = 0.38;
+            o.intensity = sunIntensity * 0.38;
           }
         }
       });

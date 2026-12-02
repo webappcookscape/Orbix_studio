@@ -2425,7 +2425,7 @@
       spotPositions.push({ x: cx, z: cz });
     }
 
-    var currentSpotMultiplier = (typeof window !== 'undefined' && window.spotlightIntensity !== undefined) ? parseFloat(window.spotlightIntensity) : 1.0;
+    var currentSpotMultiplier = (typeof window !== 'undefined' && window.spotlightIntensity !== undefined) ? parseFloat(window.spotlightIntensity) : 0;
     var spotsVisible = (currentSpotMultiplier > 0);
     var downlightIntensity = (spotPositions.length > 1 ? Math.max(0.38, 1.15 / spotPositions.length) : 0.72) * currentSpotMultiplier;
 

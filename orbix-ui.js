@@ -1202,10 +1202,14 @@
         });
       }
 
-      // Sunlight & Spotlight intensity sliders
+      // Sunlight & Spotlight intensity sliders (default manually to 0 unless user drags them)
+      if (window.sunlightIntensity === undefined) window.sunlightIntensity = 0;
+      if (window.spotlightIntensity === undefined) window.spotlightIntensity = 0;
       var sunSlider = document.getElementById('sunlightSlider');
       var sunLabel = document.getElementById('sunlightValLabel');
       if (sunSlider) {
+        sunSlider.value = String(window.sunlightIntensity);
+        if (sunLabel) sunLabel.textContent = parseFloat(sunSlider.value || 0).toFixed(1);
         sunSlider.addEventListener('input', function () {
           var v = parseFloat(sunSlider.value);
           if (sunLabel) sunLabel.textContent = v.toFixed(1);
@@ -1218,6 +1222,8 @@
       var spotSlider = document.getElementById('spotlightSlider');
       var spotLabel = document.getElementById('spotlightValLabel');
       if (spotSlider) {
+        spotSlider.value = String(window.spotlightIntensity);
+        if (spotLabel) spotLabel.textContent = parseFloat(spotSlider.value || 0).toFixed(1);
         spotSlider.addEventListener('input', function () {
           var v = parseFloat(spotSlider.value);
           if (spotLabel) spotLabel.textContent = v.toFixed(1);
@@ -2207,8 +2213,37 @@
       if (!panel) return;
       var self = this;
 
-      if (!selected) {
+      if (!selected || (Array.isArray(selected) && selected.length === 0)) {
         panel.innerHTML = '<div class="insp-empty">Select a wall, door, window, or room to inspect and edit exact dimensions.</div>';
+        return;
+      }
+
+      var ed = this.editor || (self && self.editor) || (window.OrbixUI && window.OrbixUI.editor);
+      if (!ed) return;
+
+      if (Array.isArray(selected) && selected.length > 1) {
+        var counts = { furniture: 0, wall: 0, opening: 0, stair: 0, dimension: 0, other: 0 };
+        selected.forEach(function (it) {
+          if (it && counts[it.type] !== undefined) counts[it.type]++;
+          else counts.other++;
+        });
+        var summaryParts = [];
+        if (counts.furniture) summaryParts.push(counts.furniture + ' unit' + (counts.furniture > 1 ? 's' : ''));
+        if (counts.wall) summaryParts.push(counts.wall + ' wall' + (counts.wall > 1 ? 's' : ''));
+        if (counts.opening) summaryParts.push(counts.opening + ' opening' + (counts.opening > 1 ? 's' : ''));
+        if (counts.stair) summaryParts.push(counts.stair + ' stair' + (counts.stair > 1 ? 's' : ''));
+        if (counts.dimension) summaryParts.push(counts.dimension + ' dim' + (counts.dimension > 1 ? 's' : ''));
+        panel.innerHTML =
+          '<div class="insp-title">Multiple Selected (' + selected.length + ')</div>' +
+          '<div style="font-size:12px;color:#475569;margin-bottom:12px;">Selected: ' + (summaryParts.join(', ') || (selected.length + ' items')) + '</div>' +
+          '<button class="btn danger full" id="inspDelMulti" style="background:#DC2626;">🗑️ Delete Selected (' + selected.length + ')</button>' +
+          '<div style="font-size:11px;color:#64748B;margin-top:8px;">Tip: Press <b>Delete</b> or <b>Backspace</b> to remove all selected items.</div>';
+        var btnDelMulti = document.getElementById('inspDelMulti');
+        if (btnDelMulti) {
+          btnDelMulti.addEventListener('click', function () {
+            ed.deleteSelected();
+          });
+        }
         return;
       }
 
@@ -2217,8 +2252,6 @@
         panel.innerHTML = '<div class="insp-empty">Select a wall, door, window, or room to inspect and edit exact dimensions.</div>';
         return;
       }
-      var ed = this.editor || (self && self.editor) || (window.OrbixUI && window.OrbixUI.editor);
-      if (!ed) return;
 
       if (sel.type === 'wall') {
         if (typeof ed.getWall !== 'function') return;
@@ -2257,6 +2290,23 @@
         var planObj = ed.project && ed.project.plan;
         var innerMm = Math.round(Core.getWallInnerLength ? Core.getWallInnerLength(w, planObj) : lenMm);
         var innerDisplay = (ed.formatDim ? ed.formatDim(innerMm) : (innerMm + ' mm'));
+        var parallelCtx = (typeof ed.findParallelInnerWallContext === 'function')
+          ? ed.findParallelInnerWallContext(w, ed.innerWallRefSide || 0)
+          : null;
+        var sideName = parallelCtx
+          ? (parallelCtx.isHoriz ? (parallelCtx.sideSign < 0 ? 'Upper Inner Wall' : 'Lower Inner Wall') : (parallelCtx.sideSign < 0 ? 'Left Inner Wall' : 'Right Inner Wall'))
+          : '';
+        var innerDistVal = parallelCtx ? (ed.unitSystem === 'imperial' ? ed.formatDim(parallelCtx.clearInner) : parallelCtx.clearInner) : '';
+        var innerDistHtml = parallelCtx ? (
+          '<div class="insp-row" style="background:#f0fdfa;padding:7px 8px;border:1px solid #99f6e4;border-radius:6px;margin-bottom:6px;">' +
+          '  <label style="color:#0f766e;font-weight:700;">Distance from Inner Wall ' + (ed.unitSystem === 'imperial' ? '(e.g. 10ft or mm)' : '(mm)') + '</label>' +
+          '  <div style="display:flex;gap:6px;align-items:center;">' +
+          '    <input type="text" id="inspWallInnerDist" value="' + innerDistVal + '" style="flex:1;">' +
+          ((parallelCtx.hasNeg && parallelCtx.hasPos) ? '<button type="button" id="inspWallInnerDistFlip" class="btn small" title="Switch reference parallel wall side" style="padding:4px 8px;font-size:11px;background:#ccfbf1;color:#0f766e;border:1px solid #5eead4;">⇄ Side</button>' : '') +
+          '  </div>' +
+          '  <span style="font-size:11px;color:#0f766e;font-weight:600;">From ' + sideName + ': ' + (ed.formatDim ? ed.formatDim(parallelCtx.clearInner) : (parallelCtx.clearInner + ' mm')) + ' (' + parallelCtx.clearInner + ' mm)</span>' +
+          '</div>'
+        ) : '';
         var hasDado = !!(w.dadoTile || (w.dadoSegments && w.dadoSegments.length > 0));
         var dSeg0 = (w.dadoSegments && w.dadoSegments.length > 0) ? w.dadoSegments[0] : { startOffset: 0, endOffset: Math.round(lenMm) };
         var dStartOff = Math.max(0, Math.round(dSeg0.startOffset || 0));
@@ -2264,6 +2314,7 @@
         var dLenMm = Math.max(100, dEndOff - dStartOff);
         panel.innerHTML =
           '<div class="insp-title">Wall Properties</div>' +
+          innerDistHtml +
           '<div class="insp-row"><label>Clear Inner Length ' + (ed.unitSystem === 'imperial' ? '(e.g. 5ft or mm)' : '(mm)') + '</label><input type="text" id="inspWallInnerLen" value="' + (ed.unitSystem === 'imperial' ? innerDisplay : innerMm) + '">' +
           '<span style="font-size:11px;color:#0284c7;font-weight:600;">Clear Inner: ' + innerDisplay + ' (' + innerMm + ' mm)</span></div>' +
           '<div class="insp-row"><label>Centerline Length</label><input type="text" id="inspWallLen" value="' + (ed.unitSystem === 'imperial' ? lenDisplay : lenMm) + '">' +
@@ -2352,6 +2403,30 @@
           '  </div>' +
           '</div>' +
           '<button class="btn danger full" id="inspDelWall" style="margin-top:12px">Delete Wall</button>'
+
+        var elInnerDist = document.getElementById('inspWallInnerDist');
+        if (elInnerDist && typeof ed.setWallDistanceFromInner === 'function') {
+          elInnerDist.addEventListener('change', function (e) {
+            var targetDist = ed.parseDimInput(e.target.value);
+            if (isFinite(targetDist) && targetDist >= 0) {
+              if (ed.setWallDistanceFromInner(w, targetDist, ed.innerWallRefSide || 0)) {
+                Core.detectRooms(ed.project);
+                ed.pushHistory('Move Wall (Inner Dist ' + targetDist + 'mm)');
+                ed.render();
+                self.renderInspector(ed.selected);
+                if (self.render3DHome) self.render3DHome(true);
+              }
+            }
+          });
+        }
+        var elInnerDistFlip = document.getElementById('inspWallInnerDistFlip');
+        if (elInnerDistFlip && parallelCtx) {
+          elInnerDistFlip.addEventListener('click', function () {
+            ed.innerWallRefSide = (parallelCtx.sideSign < 0) ? 1 : -1;
+            ed.render();
+            self.renderInspector(ed.selected);
+          });
+        }
 
         var elInner = document.getElementById('inspWallInnerLen');
         if (elInner) {
