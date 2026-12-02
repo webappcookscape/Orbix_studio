@@ -9565,18 +9565,6 @@
               curProj.date_time = dtVal;
               curProj.cp_code = cpVal;
               curProj.data = curProj.data || {};
-              curProj.data.details = {
-                clientName: clientVal,
-                contactNumber: contactVal,
-                phone: contactVal,
-                location: locVal,
-                siteAddress: locVal,
-                bhName: bhVal,
-                designerName: bhVal,
-                dateTime: dtVal,
-                dateCreated: dtVal,
-                cpCode: cpVal,
-                quoteId: cpVal
               };
             }
             window.OrbixProjects.saveActiveProject({
