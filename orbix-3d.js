@@ -7058,7 +7058,7 @@
     meshes.forEach(function (mesh) {
       if (!mesh.geometry) return;
       if (!mesh.geometry.boundingBox) {
-        try { mesh.geometry.computeBoundingBox(); } catch (_) {}
+        try { mesh.geometry.computeBoundingBox(); } catch (_) { }
       }
       var b = mesh.geometry.boundingBox;
       if (!b) return;

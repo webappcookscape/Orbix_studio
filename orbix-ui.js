@@ -82,7 +82,7 @@
             var tx = db.transaction([STORE_NAME], 'readwrite');
             var store = tx.objectStore(STORE_NAME);
             store.put({ projectId: String(projectId), data: underlayData, timestamp: Date.now() });
-          } catch (_) {}
+          } catch (_) { }
         });
       },
       get: function (projectId, callback) {
@@ -109,7 +109,7 @@
             var tx = db.transaction([STORE_NAME], 'readwrite');
             var store = tx.objectStore(STORE_NAME);
             store.delete(String(projectId));
-          } catch (_) {}
+          } catch (_) { }
         });
       }
     };
@@ -150,7 +150,7 @@
             var tx = db.transaction([STORE_NAME], 'readwrite');
             var store = tx.objectStore(STORE_NAME);
             store.put({ modelId: String(modelId), buffer: arrayBuffer, timestamp: Date.now() });
-          } catch (_) {}
+          } catch (_) { }
         });
       },
       get: function (modelId, callback) {
@@ -177,7 +177,7 @@
             var tx = db.transaction([STORE_NAME], 'readwrite');
             var store = tx.objectStore(STORE_NAME);
             store.delete(String(modelId));
-          } catch (_) {}
+          } catch (_) { }
         });
       }
     };
@@ -306,8 +306,8 @@
 
           var targetFurn = changeContext && changeContext.targetFurn;
           if (!targetFurn && changeContext && changeContext.actionName &&
-              !/wall|divider|chain|split|room|vertex|opening|floor|stair|undo|redo|import|clear|sample|open|apply.*all/i.test(changeContext.actionName) &&
-              self.editor && self.editor.selected && self.editor.selected.length === 1 && self.editor.selected[0].type === 'furniture') {
+            !/wall|divider|chain|split|room|vertex|opening|floor|stair|undo|redo|import|clear|sample|open|apply.*all/i.test(changeContext.actionName) &&
+            self.editor && self.editor.selected && self.editor.selected.length === 1 && self.editor.selected[0].type === 'furniture') {
             var sFurnId = self.editor.selected[0].id;
             var curPlan = self.getPlan();
             if (curPlan && curPlan.furniture) {
@@ -790,10 +790,10 @@
         }
         var currentUnits = (window.S && window.S.units) ? window.S.units : [];
         var activeId = (window.OrbixProjects && window.OrbixProjects.activeProjectId) ||
-                       localStorage.getItem('orbix_active_project_id') ||
-                       (this.project && this.project._projectId) ||
-                       (this.project && this.project.meta && this.project.meta.id) ||
-                       (this.project && this.project.id) || '';
+          localStorage.getItem('orbix_active_project_id') ||
+          (this.project && this.project._projectId) ||
+          (this.project && this.project.meta && this.project.meta.id) ||
+          (this.project && this.project.id) || '';
         if (activeId && !this.project._projectId) {
           this.project._projectId = String(activeId);
         }
@@ -857,14 +857,14 @@
         if (uData) {
           try {
             localStorage.setItem('orbix_underlay_' + pId, JSON.stringify(uData));
-          } catch (_) {}
+          } catch (_) { }
           if (window.OrbixUnderlayDB) {
             window.OrbixUnderlayDB.save(pId, uData);
           }
         } else {
           try {
             localStorage.removeItem('orbix_underlay_' + pId);
-          } catch (_) {}
+          } catch (_) { }
           if (window.OrbixUnderlayDB) {
             window.OrbixUnderlayDB.remove(pId);
           }
@@ -935,7 +935,7 @@
               return;
             }
           }
-        } catch (_) {}
+        } catch (_) { }
 
         // 3. Check IndexedDB fallback (handles 10MB+ images without quota limit)
         if (window.OrbixUnderlayDB) {
@@ -1477,7 +1477,7 @@
       if (cpFsToggleBtn) {
         cpFsToggleBtn.addEventListener('click', function () {
           if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen().catch(function () {});
+            document.documentElement.requestFullscreen().catch(function () { });
             cpFsToggleBtn.textContent = '✕ Windowed';
           } else {
             if (document.exitFullscreen) document.exitFullscreen();
@@ -2033,8 +2033,8 @@
         siteAddress: 'Flat 402, Skyline Residency, Bangalore',
         quoteId: 'ORB-2026-089',
         designerName: 'Orbix Studio',
-        dateCreated: new Date().toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' }),
-        validUntil: new Date(Date.now() + 30 * 86400000).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' }),
+        dateCreated: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+        validUntil: new Date(Date.now() + 30 * 86400000).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
         status: 'approved'
       };
 
@@ -2321,7 +2321,7 @@
           '<span style="font-size:11px;color:#64748B;">Centerline: ' + lenDisplay + ' (' + lenMm + ' mm)</span></div>' +
           '<div class="insp-row"><label>Thickness (mm)</label><input type="number" id="inspWallThick" value="' + (w.thickness || 150) + '" step="10"></div>' +
           '<div class="insp-row"><label>Height (mm)</label><input type="number" id="inspWallH" value="' + (w.height || 2800) + '" step="50"></div>' +
-          
+
           '<div style="margin-top:12px;padding:10px;background:#faf5ff;border:1px solid #e9d5ff;border-radius:8px;">' +
           '  <div style="font-weight:700;font-size:12px;color:#7c3aed;margin-bottom:8px;">🎨 Wall Finish & Wallpaper</div>' +
           '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">' +
@@ -2362,35 +2362,35 @@
           (hasDado ? '✓ Length: ' + dLenMm + ' mm (850–1500mm H). Drag green handles in 2D or edit below.' : 'No dado tile on this wall. Check to enable backsplash.') +
           '  </div>' +
           (hasDado ? (
-          '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">' +
-          '    <div>' +
-          '      <label style="font-size:10.5px;font-weight:600;color:#166534;display:block;margin-bottom:2px;">Start Offset (mm)</label>' +
-          '      <input type="number" id="inspWallDadoStart" value="' + dStartOff + '" min="0" max="' + Math.max(0, Math.round(lenMm) - 100) + '" step="50" style="width:100%;height:26px;font-size:11.5px;padding:0 5px;">' +
-          '    </div>' +
-          '    <div>' +
-          '      <label style="font-size:10.5px;font-weight:600;color:#166534;display:block;margin-bottom:2px;">Tile Length (mm)</label>' +
-          '      <input type="number" id="inspWallDadoLen" value="' + dLenMm + '" min="100" max="' + Math.max(100, Math.round(lenMm) - dStartOff) + '" step="50" style="width:100%;height:26px;font-size:11.5px;padding:0 5px;">' +
-          '    </div>' +
-          '  </div>' +
-          '  <div style="display:flex;gap:6px;margin-top:6px;align-items:center;">' +
-          '    <button type="button" id="inspWallDadoFull" style="padding:3px 8px;font-size:10.5px;font-weight:600;border:1px solid #86efac;background:#dcfce7;color:#166534;border-radius:4px;cursor:pointer;">Reset Full Wall</button>' +
-          '    <button type="button" id="inspWallDadoFlip" style="padding:3px 8px;font-size:10.5px;font-weight:600;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:4px;cursor:pointer;" title="Flip dado tile to other side of wall">⇄ Flip Side (' + (w.dadoSide === 'back' ? 'Back' : (w.dadoSide === 'front' ? 'Front' : 'Auto')) + ')</button>' +
-          '    <span style="font-size:10px;color:#15803d;margin-left:auto;">Max ' + Math.round(lenMm) + ' mm</span>' +
-          '  </div>' +
-          '  <div style="margin-top:8px;">' +
-          '    <label style="font-size:11px;font-weight:600;color:#166534;display:block;margin-bottom:3px;">Tile Pattern</label>' +
-          '    <select id="inspWallDadoStyle" style="width:100%;height:26px;font-size:11px;border:1px solid #bbf7d0;border-radius:4px;background:#ffffff;padding:0 4px;">' +
-          '      <option value="dado_1"' + ((w.dadoTileStyle || window.dadoTileStyle || 'dado_1') === 'dado_1' ? ' selected' : '') + '>Dado 1: Modern Geo Stone</option>' +
-          '      <option value="dado_2"' + ((w.dadoTileStyle || window.dadoTileStyle) === 'dado_2' ? ' selected' : '') + '>Dado 2: Sage Green Mosaic</option>' +
-          '      <option value="dado_3"' + ((w.dadoTileStyle || window.dadoTileStyle) === 'dado_3' ? ' selected' : '') + '>Dado 3: Classic Ceramic Motif</option>' +
-          '      <option value="dado_4"' + ((w.dadoTileStyle || window.dadoTileStyle) === 'dado_4' ? ' selected' : '') + '>Dado 4: Carrara Subway Glaze</option>' +
-          '      <option value="dado_5"' + ((w.dadoTileStyle || window.dadoTileStyle) === 'dado_5' ? ' selected' : '') + '>Dado 5: Warm Calacatta Marble</option>' +
-          '      <option value="rhombus_sage"' + ((w.dadoTileStyle || window.dadoTileStyle) === 'rhombus_sage' ? ' selected' : '') + '>Pattern: Sage Diamond</option>' +
-          '      <option value="chevron_mono"' + ((w.dadoTileStyle || window.dadoTileStyle) === 'chevron_mono' ? ' selected' : '') + '>Pattern: Mono Chevron</option>' +
-          '      <option value="subway_white"' + ((w.dadoTileStyle || window.dadoTileStyle) === 'subway_white' ? ' selected' : '') + '>Pattern: White Subway</option>' +
-          '    </select>' +
-          '  </div>') : '') +
-                    '</div>' +
+            '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">' +
+            '    <div>' +
+            '      <label style="font-size:10.5px;font-weight:600;color:#166534;display:block;margin-bottom:2px;">Start Offset (mm)</label>' +
+            '      <input type="number" id="inspWallDadoStart" value="' + dStartOff + '" min="0" max="' + Math.max(0, Math.round(lenMm) - 100) + '" step="50" style="width:100%;height:26px;font-size:11.5px;padding:0 5px;">' +
+            '    </div>' +
+            '    <div>' +
+            '      <label style="font-size:10.5px;font-weight:600;color:#166534;display:block;margin-bottom:2px;">Tile Length (mm)</label>' +
+            '      <input type="number" id="inspWallDadoLen" value="' + dLenMm + '" min="100" max="' + Math.max(100, Math.round(lenMm) - dStartOff) + '" step="50" style="width:100%;height:26px;font-size:11.5px;padding:0 5px;">' +
+            '    </div>' +
+            '  </div>' +
+            '  <div style="display:flex;gap:6px;margin-top:6px;align-items:center;">' +
+            '    <button type="button" id="inspWallDadoFull" style="padding:3px 8px;font-size:10.5px;font-weight:600;border:1px solid #86efac;background:#dcfce7;color:#166534;border-radius:4px;cursor:pointer;">Reset Full Wall</button>' +
+            '    <button type="button" id="inspWallDadoFlip" style="padding:3px 8px;font-size:10.5px;font-weight:600;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:4px;cursor:pointer;" title="Flip dado tile to other side of wall">⇄ Flip Side (' + (w.dadoSide === 'back' ? 'Back' : (w.dadoSide === 'front' ? 'Front' : 'Auto')) + ')</button>' +
+            '    <span style="font-size:10px;color:#15803d;margin-left:auto;">Max ' + Math.round(lenMm) + ' mm</span>' +
+            '  </div>' +
+            '  <div style="margin-top:8px;">' +
+            '    <label style="font-size:11px;font-weight:600;color:#166534;display:block;margin-bottom:3px;">Tile Pattern</label>' +
+            '    <select id="inspWallDadoStyle" style="width:100%;height:26px;font-size:11px;border:1px solid #bbf7d0;border-radius:4px;background:#ffffff;padding:0 4px;">' +
+            '      <option value="dado_1"' + ((w.dadoTileStyle || window.dadoTileStyle || 'dado_1') === 'dado_1' ? ' selected' : '') + '>Dado 1: Modern Geo Stone</option>' +
+            '      <option value="dado_2"' + ((w.dadoTileStyle || window.dadoTileStyle) === 'dado_2' ? ' selected' : '') + '>Dado 2: Sage Green Mosaic</option>' +
+            '      <option value="dado_3"' + ((w.dadoTileStyle || window.dadoTileStyle) === 'dado_3' ? ' selected' : '') + '>Dado 3: Classic Ceramic Motif</option>' +
+            '      <option value="dado_4"' + ((w.dadoTileStyle || window.dadoTileStyle) === 'dado_4' ? ' selected' : '') + '>Dado 4: Carrara Subway Glaze</option>' +
+            '      <option value="dado_5"' + ((w.dadoTileStyle || window.dadoTileStyle) === 'dado_5' ? ' selected' : '') + '>Dado 5: Warm Calacatta Marble</option>' +
+            '      <option value="rhombus_sage"' + ((w.dadoTileStyle || window.dadoTileStyle) === 'rhombus_sage' ? ' selected' : '') + '>Pattern: Sage Diamond</option>' +
+            '      <option value="chevron_mono"' + ((w.dadoTileStyle || window.dadoTileStyle) === 'chevron_mono' ? ' selected' : '') + '>Pattern: Mono Chevron</option>' +
+            '      <option value="subway_white"' + ((w.dadoTileStyle || window.dadoTileStyle) === 'subway_white' ? ' selected' : '') + '>Pattern: White Subway</option>' +
+            '    </select>' +
+            '  </div>') : '') +
+          '</div>' +
           '<div style="margin-top:10px;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;">' +
           '  <label style="font-size:11px;font-weight:700;color:#1e293b;display:block;margin-bottom:4px;">🧱 RCC Column Joint (Separate Wall)</label>' +
           '  <div style="font-size:10.5px;color:#64748b;margin-bottom:6px;">Split this straight wall into separate walls at an RCC joint:</div>' +
@@ -2587,7 +2587,7 @@
             }
           });
         }
-        
+
         var elWallColor = document.getElementById('inspWallColor');
         if (elWallColor) {
           elWallColor.addEventListener('input', function () {
@@ -2621,7 +2621,7 @@
           });
         }
 
-        
+
         var elSplitMid = document.getElementById('inspWallSplitMid');
         if (elSplitMid) {
           elSplitMid.addEventListener('click', function () {
@@ -2671,7 +2671,7 @@
             ed.deleteSelected();
           });
         }
-            } else if (sel.type === 'stair') {
+      } else if (sel.type === 'stair') {
         var stairId = sel.id;
         var planTarget = (this.project && this.project.plan) || (this.editor && this.editor.project && this.editor.project.plan);
         var stair = (planTarget && planTarget.stairs ? planTarget.stairs : []).find(function (st) { return st.id === stairId; });
@@ -3265,9 +3265,9 @@
         }
 
         var shutterFinish = (fn.materials && fn.materials.shutter && fn.materials.shutter.finish) ||
-                            (fn.unitConfig && fn.unitConfig.shutterCol) || 'Navy Blue Matte';
+          (fn.unitConfig && fn.unitConfig.shutterCol) || 'Navy Blue Matte';
         var carcassFinish = (fn.materials && fn.materials.carcass && fn.materials.carcass.finish) ||
-                            (fn.unitConfig && fn.unitConfig.carcass) || 'Gloss White';
+          (fn.unitConfig && fn.unitConfig.carcass) || 'Gloss White';
         var curHandle = (fn.unitConfig && fn.unitConfig.handle) || fn.handleType || 'bar';
         var curHFinish = (fn.unitConfig && (fn.unitConfig.hfinish || fn.unitConfig.handleFinish)) || fn.handleFinish || 'black';
         var shuttersCount = (fn.unitConfig && fn.unitConfig.shutters !== undefined) ? fn.unitConfig.shutters : (fn.dimensions.W > 1200 ? 3 : fn.dimensions.W > 600 ? 2 : 1);
@@ -3279,9 +3279,9 @@
         var isWall = (window.OrbixCore && window.OrbixCore.isWallUnit) ?
           window.OrbixCore.isWallUnit(fn.category, fn.name, fn.code || fn.catalogItemId, fn.costCategory) :
           ((fn.category && fn.category.toLowerCase().indexOf('wall') !== -1) ||
-           (fn.name && fn.name.toLowerCase().indexOf('wall') !== -1) ||
-           fn.category === 'kitchen_wall' ||
-           /(^|\b|_|-)(wm|wcm)($|\b|_|-|\d+)/i.test(fn.name));
+            (fn.name && fn.name.toLowerCase().indexOf('wall') !== -1) ||
+            fn.category === 'kitchen_wall' ||
+            /(^|\b|_|-)(wm|wcm)($|\b|_|-|\d+)/i.test(fn.name));
 
         var isKitchenBase = !isWall && (
           fn.category === 'kitchen_base' || fn.category === 'kitchen_fm' || fn.category === 'kitchen_corner' || fn.category === 'kitchen_drawers' ||
@@ -3388,10 +3388,10 @@
         }
 
         var isSliding = (fn.unitConfig && (fn.unitConfig.doorType === "sliding" || fn.unitConfig.type === "sliding")) ||
-                        fn.doorType === "sliding" ||
-                        fn.type === "sliding" ||
-                        (fn.modelType && /sliding/i.test(fn.modelType)) ||
-                        (fn.name && /sliding/i.test(fn.name));
+          fn.doorType === "sliding" ||
+          fn.type === "sliding" ||
+          (fn.modelType && /sliding/i.test(fn.modelType)) ||
+          (fn.name && /sliding/i.test(fn.name));
 
         var isLCornerUnit = !!(
           (fn.unitConfig && (fn.unitConfig.geometryType === 'l_shaped_corner' || fn.unitConfig.unitType === 'fbcm' || fn.unitConfig.unitType === 'wbcm' || (fn.unitConfig.corner && fn.unitConfig.corner.enabled))) ||
@@ -3411,194 +3411,194 @@
         var curShutterB = Math.max(0, Math.round(curLegD - curCornerDepth));
         var fbcmHtml = !isLCornerUnit ? '' : (
           '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,0.03);">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
-              '<span style="font-size:11px;font-weight:700;color:#1e40af;text-transform:uppercase;letter-spacing:0.5px;">📐 L-Corner Both Sides & Shutters</span>' +
-              '<span style="font-size:10px;color:#3b82f6;font-weight:600;">Independent Wings</span>' +
-            '</div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">' +
-              '<div>' +
-                '<label style="font-size:10px;font-weight:700;color:#1e3a8a;display:block;margin-bottom:2px;">Side 1 (Arm A) Length</label>' +
-                '<input type="number" id="inspFbcmLegW" value="' + curLegW + '" step="50" style="width:100%;font-size:11.5px;padding:4px 6px;border:1px solid #93c5fd;border-radius:4px;font-weight:600;color:#1e3a8a;">' +
-              '</div>' +
-              '<div>' +
-                '<label style="font-size:10px;font-weight:700;color:#1e3a8a;display:block;margin-bottom:2px;">Shutter 1 (Arm A)</label>' +
-                '<input type="number" id="inspFbcmShutterA" value="' + curShutterA + '" step="50" style="width:100%;font-size:11.5px;padding:4px 6px;border:1px solid #93c5fd;border-radius:4px;font-weight:600;color:#1d4ed8;">' +
-              '</div>' +
-            '</div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">' +
-              '<div>' +
-                '<label style="font-size:10px;font-weight:700;color:#1e3a8a;display:block;margin-bottom:2px;">Side 2 (Arm B) Length</label>' +
-                '<input type="number" id="inspFbcmLegD" value="' + curLegD + '" step="50" style="width:100%;font-size:11.5px;padding:4px 6px;border:1px solid #93c5fd;border-radius:4px;font-weight:600;color:#1e3a8a;">' +
-              '</div>' +
-              '<div>' +
-                '<label style="font-size:10px;font-weight:700;color:#1e3a8a;display:block;margin-bottom:2px;">Shutter 2 (Arm B)</label>' +
-                '<input type="number" id="inspFbcmShutterB" value="' + curShutterB + '" step="50" style="width:100%;font-size:11.5px;padding:4px 6px;border:1px solid #93c5fd;border-radius:4px;font-weight:600;color:#1d4ed8;">' +
-              '</div>' +
-            '</div>' +
-            '<div class="insp-row" style="margin-bottom:0;">' +
-              '<label style="color:#1e3a8a;font-weight:600;">Corner Carcass Depth</label>' +
-              '<input type="number" id="inspFbcmDepth" value="' + curCornerDepth + '" step="10" style="border:1px solid #93c5fd;border-radius:4px;">' +
-            '</div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+          '<span style="font-size:11px;font-weight:700;color:#1e40af;text-transform:uppercase;letter-spacing:0.5px;">📐 L-Corner Both Sides & Shutters</span>' +
+          '<span style="font-size:10px;color:#3b82f6;font-weight:600;">Independent Wings</span>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">' +
+          '<div>' +
+          '<label style="font-size:10px;font-weight:700;color:#1e3a8a;display:block;margin-bottom:2px;">Side 1 (Arm A) Length</label>' +
+          '<input type="number" id="inspFbcmLegW" value="' + curLegW + '" step="50" style="width:100%;font-size:11.5px;padding:4px 6px;border:1px solid #93c5fd;border-radius:4px;font-weight:600;color:#1e3a8a;">' +
+          '</div>' +
+          '<div>' +
+          '<label style="font-size:10px;font-weight:700;color:#1e3a8a;display:block;margin-bottom:2px;">Shutter 1 (Arm A)</label>' +
+          '<input type="number" id="inspFbcmShutterA" value="' + curShutterA + '" step="50" style="width:100%;font-size:11.5px;padding:4px 6px;border:1px solid #93c5fd;border-radius:4px;font-weight:600;color:#1d4ed8;">' +
+          '</div>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">' +
+          '<div>' +
+          '<label style="font-size:10px;font-weight:700;color:#1e3a8a;display:block;margin-bottom:2px;">Side 2 (Arm B) Length</label>' +
+          '<input type="number" id="inspFbcmLegD" value="' + curLegD + '" step="50" style="width:100%;font-size:11.5px;padding:4px 6px;border:1px solid #93c5fd;border-radius:4px;font-weight:600;color:#1e3a8a;">' +
+          '</div>' +
+          '<div>' +
+          '<label style="font-size:10px;font-weight:700;color:#1e3a8a;display:block;margin-bottom:2px;">Shutter 2 (Arm B)</label>' +
+          '<input type="number" id="inspFbcmShutterB" value="' + curShutterB + '" step="50" style="width:100%;font-size:11.5px;padding:4px 6px;border:1px solid #93c5fd;border-radius:4px;font-weight:600;color:#1d4ed8;">' +
+          '</div>' +
+          '</div>' +
+          '<div class="insp-row" style="margin-bottom:0;">' +
+          '<label style="color:#1e3a8a;font-weight:600;">Corner Carcass Depth</label>' +
+          '<input type="number" id="inspFbcmDepth" value="' + curCornerDepth + '" step="10" style="border:1px solid #93c5fd;border-radius:4px;">' +
+          '</div>' +
           '</div>'
         );
 
         panel.innerHTML =
           '<div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:12px;">' +
-            '<div><div style="font-size:13px;font-weight:700;color:#0f172a;">Unit Properties</div><div style="font-size:11px;color:#64748b;">' + (fn.name || "Modular Cabinet") + '</div></div>' +
-            '<span style="font-size:10.5px;font-weight:600;background:' + (isRollingInsp ? "#ecfdf5;color:#047857;border:1px solid #a7f3d0;" : (isWall ? "#fef3c7;color:#b45309;border:1px solid #fde68a;" : isSliding ? "#f3e8ff;color:#7e22ce;border:1px solid #e9d5ff;" : "#e0f2fe;color:#0369a1;border:1px solid #bae6fd;")) + ';padding:2px 8px;border-radius:12px;">' +
-              (isRollingInsp ? "Countertop Rolling Shutter (750mm)" : (isWall ? "Wall-Mounted (1500mm)" : isSliding ? "Sliding Wardrobe" : "Floor Unit (0mm)")) + '</span>' +
+          '<div><div style="font-size:13px;font-weight:700;color:#0f172a;">Unit Properties</div><div style="font-size:11px;color:#64748b;">' + (fn.name || "Modular Cabinet") + '</div></div>' +
+          '<span style="font-size:10.5px;font-weight:600;background:' + (isRollingInsp ? "#ecfdf5;color:#047857;border:1px solid #a7f3d0;" : (isWall ? "#fef3c7;color:#b45309;border:1px solid #fde68a;" : isSliding ? "#f3e8ff;color:#7e22ce;border:1px solid #e9d5ff;" : "#e0f2fe;color:#0369a1;border:1px solid #bae6fd;")) + ';padding:2px 8px;border-radius:12px;">' +
+          (isRollingInsp ? "Countertop Rolling Shutter (750mm)" : (isWall ? "Wall-Mounted (1500mm)" : isSliding ? "Sliding Wardrobe" : "Floor Unit (0mm)")) + '</span>' +
           '</div>' +
 
           // ── Card 1: Identity & Room ──
           '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,0.03);">' +
-            '<div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">🏷️ Identity & Room</div>' +
-            '<div class="insp-row" style="margin-bottom:6px;"><label>Item Name</label><input type="text" id="inspFurnName" value="' + fn.name + '"></div>' +
-            '<div class="insp-row"><label>Room Assignment</label><select id="inspFurnRoom">' + roomOptions + '</select></div>' +
+          '<div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">🏷️ Identity & Room</div>' +
+          '<div class="insp-row" style="margin-bottom:6px;"><label>Item Name</label><input type="text" id="inspFurnName" value="' + fn.name + '"></div>' +
+          '<div class="insp-row"><label>Room Assignment</label><select id="inspFurnRoom">' + roomOptions + '</select></div>' +
           '</div>' +
 
           // ── Card 2: Dimensions & Mounting Elevation ──
           '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,0.03);">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
-              '<span style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.5px;">📐 Dimensions (mm)</span>' +
-              '<span style="font-size:10px;color:#94a3b8;">W × H × D</span>' +
-            '</div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;">' +
-              '<div><label style="font-size:10px;font-weight:600;color:#64748b;display:block;margin-bottom:2px;">Width</label><input type="number" id="inspFurnW" value="' + fn.dimensions.W + '" step="50" style="width:100%;font-size:11.5px;padding:4px 6px;"></div>' +
-              '<div><label style="font-size:10px;font-weight:600;color:#64748b;display:block;margin-bottom:2px;">Height</label><input type="number" id="inspFurnH" value="' + fn.dimensions.H + '" step="50" style="width:100%;font-size:11.5px;padding:4px 6px;"></div>' +
-              '<div><label style="font-size:10px;font-weight:600;color:#64748b;display:block;margin-bottom:2px;">Depth</label><input type="number" id="inspFurnD" value="' + fn.dimensions.D + '" step="50" style="width:100%;font-size:11.5px;padding:4px 6px;"></div>' +
-            '</div>' +
-            '<div class="insp-row" style="margin-bottom:4px;"><label>Floor Elevation (AFFL)</label><input type="number" id="inspFurnElev" value="' + curElev + '" step="50" min="0" max="3000"></div>' +
-            '<div style="display:flex;gap:4px;margin-top:6px;">' +
-              '<button type="button" class="btn small" id="btnPresetFloor" style="flex:1;font-size:10px;padding:3px;background:#f8fafc;border:1px solid #cbd5e1;">Floor (0 mm)</button>' +
-              '<button type="button" class="btn small" id="btnPresetCounter" style="flex:1;font-size:10px;padding:3px;background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;">Counter (820 mm)</button>' +
-              '<button type="button" class="btn small" id="btnPresetWall" style="flex:1;font-size:10px;padding:3px;background:#fef3c7;border:1px solid #fde68a;color:#92400e;">Wall (1500 mm)</button>' +
-              '<button type="button" class="btn small" id="btnPresetLoft" style="flex:1;font-size:10px;padding:3px;background:#ede9fe;border:1px solid #ddd6fe;color:#5b21b6;">Loft (2100 mm)</button>' +
-            '</div>' +
-            '<div style="margin-top:6px;">' +
-              '<button type="button" class="btn small full" id="inspFocusUnitBtn3D" style="font-size:11px;padding:4px;background:#059669;color:#ffffff;border:none;border-radius:4px;cursor:pointer;font-weight:600;">🎯 Zoom / Focus Unit in 3D</button>' +
-            '</div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+          '<span style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.5px;">📐 Dimensions (mm)</span>' +
+          '<span style="font-size:10px;color:#94a3b8;">W × H × D</span>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;">' +
+          '<div><label style="font-size:10px;font-weight:600;color:#64748b;display:block;margin-bottom:2px;">Width</label><input type="number" id="inspFurnW" value="' + fn.dimensions.W + '" step="50" style="width:100%;font-size:11.5px;padding:4px 6px;"></div>' +
+          '<div><label style="font-size:10px;font-weight:600;color:#64748b;display:block;margin-bottom:2px;">Height</label><input type="number" id="inspFurnH" value="' + fn.dimensions.H + '" step="50" style="width:100%;font-size:11.5px;padding:4px 6px;"></div>' +
+          '<div><label style="font-size:10px;font-weight:600;color:#64748b;display:block;margin-bottom:2px;">Depth</label><input type="number" id="inspFurnD" value="' + fn.dimensions.D + '" step="50" style="width:100%;font-size:11.5px;padding:4px 6px;"></div>' +
+          '</div>' +
+          '<div class="insp-row" style="margin-bottom:4px;"><label>Floor Elevation (AFFL)</label><input type="number" id="inspFurnElev" value="' + curElev + '" step="50" min="0" max="3000"></div>' +
+          '<div style="display:flex;gap:4px;margin-top:6px;">' +
+          '<button type="button" class="btn small" id="btnPresetFloor" style="flex:1;font-size:10px;padding:3px;background:#f8fafc;border:1px solid #cbd5e1;">Floor (0 mm)</button>' +
+          '<button type="button" class="btn small" id="btnPresetCounter" style="flex:1;font-size:10px;padding:3px;background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;">Counter (820 mm)</button>' +
+          '<button type="button" class="btn small" id="btnPresetWall" style="flex:1;font-size:10px;padding:3px;background:#fef3c7;border:1px solid #fde68a;color:#92400e;">Wall (1500 mm)</button>' +
+          '<button type="button" class="btn small" id="btnPresetLoft" style="flex:1;font-size:10px;padding:3px;background:#ede9fe;border:1px solid #ddd6fe;color:#5b21b6;">Loft (2100 mm)</button>' +
+          '</div>' +
+          '<div style="margin-top:6px;">' +
+          '<button type="button" class="btn small full" id="inspFocusUnitBtn3D" style="font-size:11px;padding:4px;background:#059669;color:#ffffff;border:none;border-radius:4px;cursor:pointer;font-weight:600;">🎯 Zoom / Focus Unit in 3D</button>' +
+          '</div>' +
           '</div>' +
 
           fbcmHtml +
 
           // ── Card 3: Door Style & Mechanisms ──
           '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,0.03);">' +
-            '<div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">🚪 Doors & Mechanism</div>' +
-            '<div class="insp-row" style="margin-bottom:6px;"><label>Mechanism</label><select id="inspFurnDoorMech">' +
-              '<option value="hinged"' + (!isSliding ? " selected" : "") + '>Hinged Doors (Pivot Swing)</option>' +
-              '<option value="sliding"' + (isSliding ? " selected" : "") + '>Sliding Doors (Dual Track)</option>' +
-            '</select></div>' +
-            '<div class="insp-row" style="margin-bottom:6px;"><label>Door Style</label><select id="inspFurnDoorStyle">' +
-              '<option value="slab"' + (doorStyle === "slab" ? " selected" : "") + '>Slab · Flat</option>' +
-              '<option value="shaker"' + (doorStyle === "shaker" ? " selected" : "") + '>Shaker · Frame</option>' +
-              '<option value="aluglass"' + (doorStyle === "aluglass" ? " selected" : "") + '>Aluminium Profile Glass</option>' +
-              '<option value="fluted"' + (doorStyle === "fluted" ? " selected" : "") + '>Fluted / Reeded</option>' +
-              '<option value="louvered"' + (doorStyle === "louvered" ? " selected" : "") + '>Louvered Slats</option>' +
-              '<option value="cane"' + (doorStyle === "cane" ? " selected" : "") + '>Cane / Rattan</option>' +
-              '<option value="glass"' + (doorStyle === "glass" ? " selected" : "") + '>Glass Frame</option>' +
-              '<option value="mirror"' + (doorStyle === "mirror" ? " selected" : "") + '>Mirror Front</option>' +
-            '</select></div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">' +
-              '<div><label style="font-size:10px;font-weight:600;color:#64748b;display:block;margin-bottom:2px;">Shutters</label><input type="number" id="inspFurnShutters" value="' + shuttersCount + '" min="0" max="8" style="width:100%;font-size:11.5px;padding:4px 6px;"></div>' +
-              '<div><label style="font-size:10px;font-weight:600;color:#64748b;display:block;margin-bottom:2px;">Drawers</label><input type="number" id="inspFurnDrawers" value="' + drawersCount + '" min="0" max="6" style="width:100%;font-size:11.5px;padding:4px 6px;"></div>' +
-            '</div>' +
-            (isBaseUnit ? ('<div class="insp-row" style="margin-bottom:6px;"><label>Countertop Slab</label><select id="inspFurnCounter">' +
-              '<option value="granite_black_galaxy"' + (counterType === "granite_black_galaxy" || counterType === "black" || counterType === "galaxy" ? " selected" : "") + '>Realistic Granite 1: Black Galaxy (Polished)</option>' +
-              '<option value="granite_kashmir_white"' + (counterType === "granite_kashmir_white" || counterType === "kashmir_white" || counterType === "river_white" ? " selected" : "") + '>Realistic Granite 2: Kashmir White (Polished)</option>' +
-              '<option value="granite_tan_brown"' + (counterType === "granite_tan_brown" || counterType === "tan_brown" ? " selected" : "") + '>Realistic Granite 3: Tan Brown (Polished)</option>' +
-              '<option value="quartz"' + (counterType === "quartz" ? " selected" : "") + '>Pure White Quartz</option>' +
-              '<option value="white"' + (counterType === "white" || counterType === "marble" ? " selected" : "") + '>White Italian Marble</option>' +
-              '<option value="greyq"' + (counterType === "greyq" ? " selected" : "") + '>Grey Quartz</option>' +
-              '<option value="beige"' + (counterType === "beige" ? " selected" : "") + '>Beige Marble</option>' +
-              '<option value="green"' + (counterType === "green" ? " selected" : "") + '>Green Granite</option>' +
-              '<option value="none"' + (counterType === "none" ? " selected" : "") + '>None (Carcass Top)</option>' +
+          '<div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">🚪 Doors & Mechanism</div>' +
+          '<div class="insp-row" style="margin-bottom:6px;"><label>Mechanism</label><select id="inspFurnDoorMech">' +
+          '<option value="hinged"' + (!isSliding ? " selected" : "") + '>Hinged Doors (Pivot Swing)</option>' +
+          '<option value="sliding"' + (isSliding ? " selected" : "") + '>Sliding Doors (Dual Track)</option>' +
+          '</select></div>' +
+          '<div class="insp-row" style="margin-bottom:6px;"><label>Door Style</label><select id="inspFurnDoorStyle">' +
+          '<option value="slab"' + (doorStyle === "slab" ? " selected" : "") + '>Slab · Flat</option>' +
+          '<option value="shaker"' + (doorStyle === "shaker" ? " selected" : "") + '>Shaker · Frame</option>' +
+          '<option value="aluglass"' + (doorStyle === "aluglass" ? " selected" : "") + '>Aluminium Profile Glass</option>' +
+          '<option value="fluted"' + (doorStyle === "fluted" ? " selected" : "") + '>Fluted / Reeded</option>' +
+          '<option value="louvered"' + (doorStyle === "louvered" ? " selected" : "") + '>Louvered Slats</option>' +
+          '<option value="cane"' + (doorStyle === "cane" ? " selected" : "") + '>Cane / Rattan</option>' +
+          '<option value="glass"' + (doorStyle === "glass" ? " selected" : "") + '>Glass Frame</option>' +
+          '<option value="mirror"' + (doorStyle === "mirror" ? " selected" : "") + '>Mirror Front</option>' +
+          '</select></div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">' +
+          '<div><label style="font-size:10px;font-weight:600;color:#64748b;display:block;margin-bottom:2px;">Shutters</label><input type="number" id="inspFurnShutters" value="' + shuttersCount + '" min="0" max="8" style="width:100%;font-size:11.5px;padding:4px 6px;"></div>' +
+          '<div><label style="font-size:10px;font-weight:600;color:#64748b;display:block;margin-bottom:2px;">Drawers</label><input type="number" id="inspFurnDrawers" value="' + drawersCount + '" min="0" max="6" style="width:100%;font-size:11.5px;padding:4px 6px;"></div>' +
+          '</div>' +
+          (isBaseUnit ? ('<div class="insp-row" style="margin-bottom:6px;"><label>Countertop Slab</label><select id="inspFurnCounter">' +
+            '<option value="granite_black_galaxy"' + (counterType === "granite_black_galaxy" || counterType === "black" || counterType === "galaxy" ? " selected" : "") + '>Realistic Granite 1: Black Galaxy (Polished)</option>' +
+            '<option value="granite_kashmir_white"' + (counterType === "granite_kashmir_white" || counterType === "kashmir_white" || counterType === "river_white" ? " selected" : "") + '>Realistic Granite 2: Kashmir White (Polished)</option>' +
+            '<option value="granite_tan_brown"' + (counterType === "granite_tan_brown" || counterType === "tan_brown" ? " selected" : "") + '>Realistic Granite 3: Tan Brown (Polished)</option>' +
+            '<option value="quartz"' + (counterType === "quartz" ? " selected" : "") + '>Pure White Quartz</option>' +
+            '<option value="white"' + (counterType === "white" || counterType === "marble" ? " selected" : "") + '>White Italian Marble</option>' +
+            '<option value="greyq"' + (counterType === "greyq" ? " selected" : "") + '>Grey Quartz</option>' +
+            '<option value="beige"' + (counterType === "beige" ? " selected" : "") + '>Beige Marble</option>' +
+            '<option value="green"' + (counterType === "green" ? " selected" : "") + '>Green Granite</option>' +
+            '<option value="none"' + (counterType === "none" ? " selected" : "") + '>None (Carcass Top)</option>' +
             '</select></div>' +
             '<div style="margin-top:8px;padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;">' +
-              '<div style="font-size:10.5px;font-weight:700;color:#334155;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">🍳 Built-in Countertop Appliances</div>' +
-              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
-                '<button type="button" class="btn small" id="inspToggleHobBtn" style="font-size:11px;padding:5px 8px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:4px;' + (hasHob ? 'background:#d97706;color:#ffffff;border-color:#b45309;' : 'background:#ffffff;color:#334155;border-color:#cbd5e1;') + '">' +
-                  '<span>🔥 Built-in HOB</span>' + (hasHob ? ' ✓' : '') +
-                '</button>' +
-                '<button type="button" class="btn small" id="inspToggleSinkBtn" style="font-size:11px;padding:5px 8px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:4px;' + (hasSink ? 'background:#0284c7;color:#ffffff;border-color:#0369a1;' : 'background:#ffffff;color:#334155;border-color:#cbd5e1;') + '">' +
-                  '<span>🚰 Kitchen Sink</span>' + (hasSink ? ' ✓' : '') +
-                '</button>' +
-              '</div>' +
+            '<div style="font-size:10.5px;font-weight:700;color:#334155;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">🍳 Built-in Countertop Appliances</div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+            '<button type="button" class="btn small" id="inspToggleHobBtn" style="font-size:11px;padding:5px 8px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:4px;' + (hasHob ? 'background:#d97706;color:#ffffff;border-color:#b45309;' : 'background:#ffffff;color:#334155;border-color:#cbd5e1;') + '">' +
+            '<span>🔥 Built-in HOB</span>' + (hasHob ? ' ✓' : '') +
+            '</button>' +
+            '<button type="button" class="btn small" id="inspToggleSinkBtn" style="font-size:11px;padding:5px 8px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:4px;' + (hasSink ? 'background:#0284c7;color:#ffffff;border-color:#0369a1;' : 'background:#ffffff;color:#334155;border-color:#cbd5e1;') + '">' +
+            '<span>🚰 Kitchen Sink</span>' + (hasSink ? ' ✓' : '') +
+            '</button>' +
+            '</div>' +
             '</div>') : "") +
-            (!isWall ? ('<div class="insp-row" style="margin-top:6px;"><label>Base & Legs</label><select id="inspFurnLegs">' +
-              '<option value="legs"' + (hasLegs ? " selected" : "") + '>Floor Standing (100mm Legs / Plinth)</option>' +
-              '<option value="floating"' + (!hasLegs ? " selected" : "") + '>Floating / Wall-Hung (No Legs)</option>' +
+          (!isWall ? ('<div class="insp-row" style="margin-top:6px;"><label>Base & Legs</label><select id="inspFurnLegs">' +
+            '<option value="legs"' + (hasLegs ? " selected" : "") + '>Floor Standing (100mm Legs / Plinth)</option>' +
+            '<option value="floating"' + (!hasLegs ? " selected" : "") + '>Floating / Wall-Hung (No Legs)</option>' +
             '</select></div>') : "") +
           '</div>' +
 
           // ── Card 4: Materials & Laminate Finishes ──
           '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,0.03);">' +
-            '<div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">🎨 Materials & Finishes</div>' +
-            '<div class="insp-row" style="margin-bottom:6px;"><label>Carcass</label><select id="inspFurnCarcass">' +
-              '<option value="MDF 6601"' + (carcassFinish.indexOf("Gloss") !== -1 || carcassFinish.indexOf("6601") !== -1 ? " selected" : "") + '>Gloss White (MDF 6601)</option>' +
-              '<option value="Absolute White"' + (carcassFinish.indexOf("White") !== -1 && carcassFinish.indexOf("Gloss") === -1 && carcassFinish.indexOf("6601") === -1 || carcassFinish === "MDF 1135" ? " selected" : "") + '>Absolute White (MDF 1135)</option>' +
-              '<option value="Brazilian Horizontal Walnut"' + (carcassFinish.indexOf("Walnut") !== -1 || carcassFinish === "MDF 3410" ? " selected" : "") + '>Walnut Woodgrain (MDF 3410)</option>' +
-              '<option value="Sonoma Oak"' + (carcassFinish.indexOf("Oak") !== -1 || carcassFinish === "MDF 2204" ? " selected" : "") + '>Sonoma Oak (MDF 2204)</option>' +
-              '<option value="Dark Wenge"' + (carcassFinish.indexOf("Wenge") !== -1 || carcassFinish === "MDF 3411" ? " selected" : "") + '>Dark Wenge (MDF 3411)</option>' +
-              '<option value="Natural Teak"' + (carcassFinish.indexOf("Teak") !== -1 || carcassFinish === "MDF 2210" ? " selected" : "") + '>Natural Teak (MDF 2210)</option>' +
-              '<option value="Grey Oak Scandi"' + (carcassFinish.indexOf("Grey") !== -1 || carcassFinish === "MDF 4402" ? " selected" : "") + '>Grey Oak (MDF 4402)</option>' +
-              '<option value="Graphite Grey"' + (carcassFinish.indexOf("Graphite") !== -1 || carcassFinish === "MDF 5501" ? " selected" : "") + '>Graphite Grey (MDF 5501)</option>' +
-              '<option value="Sage Green Matte"' + (carcassFinish.indexOf("Sage") !== -1 || carcassFinish === "MDF 7701" ? " selected" : "") + '>Sage Green Matte (MDF 7701)</option>' +
-              '<option value="Charcoal Matte"' + (carcassFinish.indexOf("Charcoal") !== -1 || carcassFinish === "MDF 7702" ? " selected" : "") + '>Charcoal Matte (MDF 7702)</option>' +
-              '<option value="Concrete Look"' + (carcassFinish.indexOf("Concrete") !== -1 || carcassFinish === "MDF 8801" ? " selected" : "") + '>Concrete Look (MDF 8801)</option>' +
-              '<option value="Ivory Cream"' + (carcassFinish.indexOf("Ivory") !== -1 || carcassFinish === "MDF 1101" ? " selected" : "") + '>Ivory Cream (MDF 1101)</option>' +
-            '</select></div>' +
-            '<div class="insp-row"><label>Shutter Finish</label><select id="inspFurnShutter">' +
-              '<option value="MDF 7707"' + (shutterFinish.indexOf("Navy") !== -1 || shutterFinish.indexOf("7707") !== -1 || shutterFinish === "BLUE" ? " selected" : "") + '>Navy Blue Matte (MDF 7707)</option>' +
-              '<option value="Brazilian Horizontal Walnut"' + (shutterFinish.indexOf("Walnut") !== -1 || shutterFinish === "MDF 3410" ? " selected" : "") + '>Brazilian Walnut (MDF 3410)</option>' +
-              '<option value="Absolute White Gloss"' + (shutterFinish.indexOf("Gloss") !== -1 || shutterFinish === "MDF 6601" ? " selected" : "") + '>Absolute White Gloss (MDF 6601)</option>' +
-              '<option value="Absolute White Matte"' + (shutterFinish.indexOf("White") !== -1 && shutterFinish.indexOf("Gloss") === -1 && shutterFinish.indexOf("Navy") === -1 || shutterFinish === "MDF 1135" ? " selected" : "") + '>White Matte (MDF 1135)</option>' +
-              '<option value="Sonoma Oak"' + (shutterFinish.indexOf("Oak") !== -1 || shutterFinish === "MDF 2204" ? " selected" : "") + '>Sonoma Oak (MDF 2204)</option>' +
-              '<option value="Sage Green Matte"' + (shutterFinish.indexOf("Sage") !== -1 || shutterFinish === "MDF 7701" ? " selected" : "") + '>Sage Green Matte (MDF 7701)</option>' +
-              '<option value="Dark Wenge"' + (shutterFinish.indexOf("Wenge") !== -1 || shutterFinish === "MDF 3411" ? " selected" : "") + '>Dark Wenge (MDF 3411)</option>' +
-              '<option value="Natural Teak"' + (shutterFinish.indexOf("Teak") !== -1 || shutterFinish === "MDF 2210" ? " selected" : "") + '>Natural Teak (MDF 2210)</option>' +
-              '<option value="Grey Oak Scandi"' + (shutterFinish.indexOf("Grey Oak") !== -1 || shutterFinish === "MDF 4402" ? " selected" : "") + '>Grey Oak (MDF 4402)</option>' +
-              '<option value="Graphite Grey"' + (shutterFinish.indexOf("Graphite") !== -1 || shutterFinish === "MDF 5501" ? " selected" : "") + '>Graphite Grey (MDF 5501)</option>' +
-              '<option value="Charcoal Matte"' + (shutterFinish.indexOf("Charcoal") !== -1 || shutterFinish === "MDF 7702" ? " selected" : "") + '>Charcoal Matte (MDF 7702)</option>' +
-              '<option value="Concrete Look"' + (shutterFinish.indexOf("Concrete") !== -1 || shutterFinish === "MDF 8801" ? " selected" : "") + '>Concrete Look (MDF 8801)</option>' +
-            '</select></div>' +
+          '<div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">🎨 Materials & Finishes</div>' +
+          '<div class="insp-row" style="margin-bottom:6px;"><label>Carcass</label><select id="inspFurnCarcass">' +
+          '<option value="MDF 6601"' + (carcassFinish.indexOf("Gloss") !== -1 || carcassFinish.indexOf("6601") !== -1 ? " selected" : "") + '>Gloss White (MDF 6601)</option>' +
+          '<option value="Absolute White"' + (carcassFinish.indexOf("White") !== -1 && carcassFinish.indexOf("Gloss") === -1 && carcassFinish.indexOf("6601") === -1 || carcassFinish === "MDF 1135" ? " selected" : "") + '>Absolute White (MDF 1135)</option>' +
+          '<option value="Brazilian Horizontal Walnut"' + (carcassFinish.indexOf("Walnut") !== -1 || carcassFinish === "MDF 3410" ? " selected" : "") + '>Walnut Woodgrain (MDF 3410)</option>' +
+          '<option value="Sonoma Oak"' + (carcassFinish.indexOf("Oak") !== -1 || carcassFinish === "MDF 2204" ? " selected" : "") + '>Sonoma Oak (MDF 2204)</option>' +
+          '<option value="Dark Wenge"' + (carcassFinish.indexOf("Wenge") !== -1 || carcassFinish === "MDF 3411" ? " selected" : "") + '>Dark Wenge (MDF 3411)</option>' +
+          '<option value="Natural Teak"' + (carcassFinish.indexOf("Teak") !== -1 || carcassFinish === "MDF 2210" ? " selected" : "") + '>Natural Teak (MDF 2210)</option>' +
+          '<option value="Grey Oak Scandi"' + (carcassFinish.indexOf("Grey") !== -1 || carcassFinish === "MDF 4402" ? " selected" : "") + '>Grey Oak (MDF 4402)</option>' +
+          '<option value="Graphite Grey"' + (carcassFinish.indexOf("Graphite") !== -1 || carcassFinish === "MDF 5501" ? " selected" : "") + '>Graphite Grey (MDF 5501)</option>' +
+          '<option value="Sage Green Matte"' + (carcassFinish.indexOf("Sage") !== -1 || carcassFinish === "MDF 7701" ? " selected" : "") + '>Sage Green Matte (MDF 7701)</option>' +
+          '<option value="Charcoal Matte"' + (carcassFinish.indexOf("Charcoal") !== -1 || carcassFinish === "MDF 7702" ? " selected" : "") + '>Charcoal Matte (MDF 7702)</option>' +
+          '<option value="Concrete Look"' + (carcassFinish.indexOf("Concrete") !== -1 || carcassFinish === "MDF 8801" ? " selected" : "") + '>Concrete Look (MDF 8801)</option>' +
+          '<option value="Ivory Cream"' + (carcassFinish.indexOf("Ivory") !== -1 || carcassFinish === "MDF 1101" ? " selected" : "") + '>Ivory Cream (MDF 1101)</option>' +
+          '</select></div>' +
+          '<div class="insp-row"><label>Shutter Finish</label><select id="inspFurnShutter">' +
+          '<option value="MDF 7707"' + (shutterFinish.indexOf("Navy") !== -1 || shutterFinish.indexOf("7707") !== -1 || shutterFinish === "BLUE" ? " selected" : "") + '>Navy Blue Matte (MDF 7707)</option>' +
+          '<option value="Brazilian Horizontal Walnut"' + (shutterFinish.indexOf("Walnut") !== -1 || shutterFinish === "MDF 3410" ? " selected" : "") + '>Brazilian Walnut (MDF 3410)</option>' +
+          '<option value="Absolute White Gloss"' + (shutterFinish.indexOf("Gloss") !== -1 || shutterFinish === "MDF 6601" ? " selected" : "") + '>Absolute White Gloss (MDF 6601)</option>' +
+          '<option value="Absolute White Matte"' + (shutterFinish.indexOf("White") !== -1 && shutterFinish.indexOf("Gloss") === -1 && shutterFinish.indexOf("Navy") === -1 || shutterFinish === "MDF 1135" ? " selected" : "") + '>White Matte (MDF 1135)</option>' +
+          '<option value="Sonoma Oak"' + (shutterFinish.indexOf("Oak") !== -1 || shutterFinish === "MDF 2204" ? " selected" : "") + '>Sonoma Oak (MDF 2204)</option>' +
+          '<option value="Sage Green Matte"' + (shutterFinish.indexOf("Sage") !== -1 || shutterFinish === "MDF 7701" ? " selected" : "") + '>Sage Green Matte (MDF 7701)</option>' +
+          '<option value="Dark Wenge"' + (shutterFinish.indexOf("Wenge") !== -1 || shutterFinish === "MDF 3411" ? " selected" : "") + '>Dark Wenge (MDF 3411)</option>' +
+          '<option value="Natural Teak"' + (shutterFinish.indexOf("Teak") !== -1 || shutterFinish === "MDF 2210" ? " selected" : "") + '>Natural Teak (MDF 2210)</option>' +
+          '<option value="Grey Oak Scandi"' + (shutterFinish.indexOf("Grey Oak") !== -1 || shutterFinish === "MDF 4402" ? " selected" : "") + '>Grey Oak (MDF 4402)</option>' +
+          '<option value="Graphite Grey"' + (shutterFinish.indexOf("Graphite") !== -1 || shutterFinish === "MDF 5501" ? " selected" : "") + '>Graphite Grey (MDF 5501)</option>' +
+          '<option value="Charcoal Matte"' + (shutterFinish.indexOf("Charcoal") !== -1 || shutterFinish === "MDF 7702" ? " selected" : "") + '>Charcoal Matte (MDF 7702)</option>' +
+          '<option value="Concrete Look"' + (shutterFinish.indexOf("Concrete") !== -1 || shutterFinish === "MDF 8801" ? " selected" : "") + '>Concrete Look (MDF 8801)</option>' +
+          '</select></div>' +
           '</div>' +
 
           // ── Card 5: Handles & Hardware ──
           '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,0.03);">' +
-            '<div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">✨ Handles & Hardware</div>' +
-            '<div class="insp-row" style="margin-bottom:6px;"><label>Handle Style</label><select id="inspFurnHandle">' +
-              '<option value="bar"' + (curHandle === "bar" || curHandle === "bar128" || curHandle === "bar224" ? " selected" : "") + '>Bar Pull (Straight)</option>' +
-              '<option value="ibh10"' + (curHandle === "ibh10" ? " selected" : "") + '>Indian Bow Handle 10" (IBH)</option>' +
-              '<option value="ibh8"' + (curHandle === "ibh8" ? " selected" : "") + '>Indian Bow Handle 8" (IBH)</option>' +
-              '<option value="tbar"' + (curHandle === "tbar" ? " selected" : "") + '>T-Bar Modern</option>' +
-              '<option value="knob"' + (curHandle === "knob" ? " selected" : "") + '>Round Knob</option>' +
-              '<option value="edge"' + (curHandle === "edge" ? " selected" : "") + '>Edge Lip Pull</option>' +
-              '<option value="cup"' + (curHandle === "cup" ? " selected" : "") + '>Cup Pull (Traditional)</option>' +
-              '<option value="gprof"' + (curHandle === "gprof" ? " selected" : "") + '>Gola Profile (Recessed)</option>' +
-              '<option value="jprof"' + (curHandle === "jprof" ? " selected" : "") + '>J Profile Channel</option>' +
-              '<option value="none"' + (curHandle === "none" ? " selected" : "") + '>Handleless / Push-to-Open</option>' +
-            '</select></div>' +
-            '<div class="insp-row"><label>Handle Finish</label><select id="inspFurnHFinish">' +
-              '<option value="black"' + (curHFinish === "black" ? " selected" : "") + '>Matte Black</option>' +
-              '<option value="chrome"' + (curHFinish === "chrome" ? " selected" : "") + '>Polished Chrome</option>' +
-              '<option value="nickel"' + (curHFinish === "nickel" ? " selected" : "") + '>Satin Nickel / Steel</option>' +
-              '<option value="brass"' + (curHFinish === "brass" ? " selected" : "") + '>Warm Brass / Gold</option>' +
-              '<option value="rose_gold"' + (curHFinish === "rose_gold" ? " selected" : "") + '>Rose Gold / Copper</option>' +
-            '</select></div>' +
+          '<div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">✨ Handles & Hardware</div>' +
+          '<div class="insp-row" style="margin-bottom:6px;"><label>Handle Style</label><select id="inspFurnHandle">' +
+          '<option value="bar"' + (curHandle === "bar" || curHandle === "bar128" || curHandle === "bar224" ? " selected" : "") + '>Bar Pull (Straight)</option>' +
+          '<option value="ibh10"' + (curHandle === "ibh10" ? " selected" : "") + '>Indian Bow Handle 10" (IBH)</option>' +
+          '<option value="ibh8"' + (curHandle === "ibh8" ? " selected" : "") + '>Indian Bow Handle 8" (IBH)</option>' +
+          '<option value="tbar"' + (curHandle === "tbar" ? " selected" : "") + '>T-Bar Modern</option>' +
+          '<option value="knob"' + (curHandle === "knob" ? " selected" : "") + '>Round Knob</option>' +
+          '<option value="edge"' + (curHandle === "edge" ? " selected" : "") + '>Edge Lip Pull</option>' +
+          '<option value="cup"' + (curHandle === "cup" ? " selected" : "") + '>Cup Pull (Traditional)</option>' +
+          '<option value="gprof"' + (curHandle === "gprof" ? " selected" : "") + '>Gola Profile (Recessed)</option>' +
+          '<option value="jprof"' + (curHandle === "jprof" ? " selected" : "") + '>J Profile Channel</option>' +
+          '<option value="none"' + (curHandle === "none" ? " selected" : "") + '>Handleless / Push-to-Open</option>' +
+          '</select></div>' +
+          '<div class="insp-row"><label>Handle Finish</label><select id="inspFurnHFinish">' +
+          '<option value="black"' + (curHFinish === "black" ? " selected" : "") + '>Matte Black</option>' +
+          '<option value="chrome"' + (curHFinish === "chrome" ? " selected" : "") + '>Polished Chrome</option>' +
+          '<option value="nickel"' + (curHFinish === "nickel" ? " selected" : "") + '>Satin Nickel / Steel</option>' +
+          '<option value="brass"' + (curHFinish === "brass" ? " selected" : "") + '>Warm Brass / Gold</option>' +
+          '<option value="rose_gold"' + (curHFinish === "rose_gold" ? " selected" : "") + '>Rose Gold / Copper</option>' +
+          '</select></div>' +
           '</div>' +
 
           // ── Card 6: Interactive 3D Open / Close Controls ──
           '<div style="margin:12px 0 8px 0;padding:10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
-              '<span style="font-weight:700;font-size:11.5px;color:#166534;">🎛️ Interactive 3D Controls</span>' +
-              '<div style="display:flex;gap:4px;">' +
-                '<button class="btn small" id="inspShutterOpenAll" style="font-size:10px;padding:2px 8px;">Open All 🚪</button>' +
-                '<button class="btn small" id="inspShutterCloseAll" style="font-size:10px;padding:2px 8px;">Close All</button>' +
-              '</div>' +
-            '</div>' +
-            drawerSectionHtml +
-            '<div style="font-size:11px;font-weight:600;color:#334155;margin:8px 0 4px 0;">Individual Shutters:</div>' +
-            shutterItemsHtml +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+          '<span style="font-weight:700;font-size:11.5px;color:#166534;">🎛️ Interactive 3D Controls</span>' +
+          '<div style="display:flex;gap:4px;">' +
+          '<button class="btn small" id="inspShutterOpenAll" style="font-size:10px;padding:2px 8px;">Open All 🚪</button>' +
+          '<button class="btn small" id="inspShutterCloseAll" style="font-size:10px;padding:2px 8px;">Close All</button>' +
+          '</div>' +
+          '</div>' +
+          drawerSectionHtml +
+          '<div style="font-size:11px;font-weight:600;color:#334155;margin:8px 0 4px 0;">Individual Shutters:</div>' +
+          shutterItemsHtml +
           '</div>' +
 
           '<button class="btn primary full" id="inspOpen3DStudio" style="margin-top:8px">📐 Open &amp; Customize in 3D Studio</button>' +
@@ -4481,18 +4481,18 @@
           '<div class="insp-title">Room Properties</div>' +
           '<div class="insp-row"><label>Room Name</label><input type="text" id="inspRoomName" value="' + (rm.name || 'Room') + '"></div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px;">' +
-            ['Master Bed', 'Guest Bed', 'Living Room', 'Modular Kitchen', 'Dining', 'Wardrobe Room', 'Kids Bed', 'Pantry'].map(function (preset) {
-              return '<button class="minibtn insp-room-chip" data-name="' + preset + '" style="font-size:11px;padding:3px 7px;">' + preset + '</button>';
-            }).join('') +
+          ['Master Bed', 'Guest Bed', 'Living Room', 'Modular Kitchen', 'Dining', 'Wardrobe Room', 'Kids Bed', 'Pantry'].map(function (preset) {
+            return '<button class="minibtn insp-room-chip" data-name="' + preset + '" style="font-size:11px;padding:3px 7px;">' + preset + '</button>';
+          }).join('') +
           '</div>' +
           '<div class="insp-row"><label>Floor Finish</label><select id="inspRoomFloor">' +
-            '<option value="wood"' + ((rm.floorFinish === 'wood') ? ' selected' : '') + '>Wooden Parquet Flooring</option>' +
-            '<option value="marble"' + ((rm.floorFinish === 'marble') ? ' selected' : '') + '>Italian White Marble</option>' +
-            '<option value="tile"' + ((rm.floorFinish === 'tile' || !rm.floorFinish) ? ' selected' : '') + '>Vitrified Light Tiles</option>' +
-            '<option value="concrete"' + ((rm.floorFinish === 'concrete') ? ' selected' : '') + '>Polished Concrete</option>' +
-            '<option value="tile_1"' + ((rm.floorFinish === 'tile_1' || rm.floorFinish === 'designer_tile_1' || rm.floorFinish === 'floor_tile_1') ? ' selected' : '') + '>Floor Tile 1 (Statuario White Marble)</option>' +
-            '<option value="tile_2"' + ((rm.floorFinish === 'tile_2' || rm.floorFinish === 'designer_tile_2' || rm.floorFinish === 'floor_tile_2') ? ' selected' : '') + '>Floor Tile 2 (Grey Basalt Slate)</option>' +
-            '<option value="tile_3"' + ((rm.floorFinish === 'tile_3' || rm.floorFinish === 'designer_tile_3' || rm.floorFinish === 'floor_tile_3') ? ' selected' : '') + '>Floor Tile 3 (Teak Wood Plank Tile)</option>' +
+          '<option value="wood"' + ((rm.floorFinish === 'wood') ? ' selected' : '') + '>Wooden Parquet Flooring</option>' +
+          '<option value="marble"' + ((rm.floorFinish === 'marble') ? ' selected' : '') + '>Italian White Marble</option>' +
+          '<option value="tile"' + ((rm.floorFinish === 'tile' || !rm.floorFinish) ? ' selected' : '') + '>Vitrified Light Tiles</option>' +
+          '<option value="concrete"' + ((rm.floorFinish === 'concrete') ? ' selected' : '') + '>Polished Concrete</option>' +
+          '<option value="tile_1"' + ((rm.floorFinish === 'tile_1' || rm.floorFinish === 'designer_tile_1' || rm.floorFinish === 'floor_tile_1') ? ' selected' : '') + '>Floor Tile 1 (Statuario White Marble)</option>' +
+          '<option value="tile_2"' + ((rm.floorFinish === 'tile_2' || rm.floorFinish === 'designer_tile_2' || rm.floorFinish === 'floor_tile_2') ? ' selected' : '') + '>Floor Tile 2 (Grey Basalt Slate)</option>' +
+          '<option value="tile_3"' + ((rm.floorFinish === 'tile_3' || rm.floorFinish === 'designer_tile_3' || rm.floorFinish === 'floor_tile_3') ? ' selected' : '') + '>Floor Tile 3 (Teak Wood Plank Tile)</option>' +
           '</select></div>' +
           '<div class="insp-row"><label>Ceiling Ht (mm)</label><input type="number" id="inspRoomHeight" value="' + (rm.ceilingHeight || 2800) + '" step="100"></div>' +
           '<div class="insp-row"><label>Area (sq.ft)</label><input type="text" value="' + areaSqFt + ' sq ft (' + areaSqM + ' m²)" readonly style="background:var(--rule-2,#f3f4f6)"></div>' +
@@ -4668,374 +4668,374 @@
           }
         }
 
-      window.S.units = window.S.units || [];
+        window.S.units = window.S.units || [];
 
-      // Map existing units by _furnId
-      var existingMap = {};
-      window.S.units.forEach(function (u) {
-        if (u._furnId) existingMap[u._furnId] = u;
-      });
+        // Map existing units by _furnId
+        var existingMap = {};
+        window.S.units.forEach(function (u) {
+          if (u._furnId) existingMap[u._furnId] = u;
+        });
 
-      var newUnits = [];
-      for (var f = 0; f < furnList.length; f++) {
-        var fn = furnList[f];
-        // Exclude decor and appliance styling items from modular woodwork cutting list!
-        if (fn.isDecor || fn.excludeFromPricing || fn.category === 'decor' || fn.category === 'appliance_decor') {
-          continue;
-        }
-        var isKitchen = (fn.category && fn.category.indexOf('kitchen') !== -1);
-        var existing = existingMap[fn.id];
-
-        var isWall = (window.OrbixCore && window.OrbixCore.isWallUnit) ?
-          window.OrbixCore.isWallUnit(fn.category, fn.name, fn.code || fn.catalogItemId, fn.costCategory) :
-          (fn.category === 'kitchen_wall' || (fn.category && fn.category.indexOf('wall') !== -1) || (fn.name && fn.name.toLowerCase().indexOf('wall') !== -1));
-        var isBase = !isWall && (isKitchen || fn.category === 'crockery' || fn.category === 'tv_unit' || (fn.name && fn.name.indexOf('BASE') !== -1));
-        var isRolling = !!(
-          (fn.id && /wfm60[-_ ]*roll/i.test(fn.id)) ||
-          (fn.catalogItemId && /wfm60[-_ ]*roll/i.test(fn.catalogItemId)) ||
-          (fn.code && /wfm60[-_ ]*roll/i.test(fn.code)) ||
-          (fn.unitConfig && (fn.unitConfig.isRollingShutter || fn.unitConfig.shutterType === 'rolling_shutter')) ||
-          /rolling\s*shutter/i.test(fn.name || '')
-        );
-        var defUnitElev = isRolling ? 820 : (isWall ? 1500 : 0);
-        var unitElev = (fn.elevation !== undefined && fn.elevation !== null && fn.elevation !== '') ?
-          parseFloat(fn.elevation) : ((fn.pos && fn.pos.z !== undefined && fn.pos.z !== null && fn.pos.z !== 0) ? parseFloat(fn.pos.z) : defUnitElev);
-
-        if (existing) {
-          if (fn.name) existing.label = fn.name;
-          existing.elev = unitElev;
-          
-          // Bidirectional preservation: project unit fn is primary source of truth
-          if (fn.unitConfig && fn.unitConfig.shutterCol) {
-            existing.shutterCol = fn.unitConfig.shutterCol;
-          } else if (fn.materials && fn.materials.shutter && fn.materials.shutter.finish) {
-            existing.shutterCol = fn.materials.shutter.finish;
-          } else if (existing.shutterCol) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.shutterCol = existing.shutterCol;
-            fn.materials = fn.materials || {};
-            fn.materials.shutter = fn.materials.shutter || {};
-            fn.materials.shutter.finish = existing.shutterCol;
+        var newUnits = [];
+        for (var f = 0; f < furnList.length; f++) {
+          var fn = furnList[f];
+          // Exclude decor and appliance styling items from modular woodwork cutting list!
+          if (fn.isDecor || fn.excludeFromPricing || fn.category === 'decor' || fn.category === 'appliance_decor') {
+            continue;
           }
+          var isKitchen = (fn.category && fn.category.indexOf('kitchen') !== -1);
+          var existing = existingMap[fn.id];
 
-          // Preserve per-shutter colors array without blowing away individual shutter edits
-          var activeFinish = (fn.unitConfig && fn.unitConfig.shutterCol) || (existing && existing.shutterCol) || '#6e4e35';
-          var sCnt = (fn.unitConfig && fn.unitConfig.shutters) || 2;
-          fn.shutterColors = fn.shutterColors || [];
-          fn.shutterMaterials = fn.shutterMaterials || [];
-          for (var sc = 0; sc < sCnt; sc++) {
-            if (!fn.shutterColors[sc]) fn.shutterColors[sc] = toValidHexColor(activeFinish, '#6e4e35');
-            if (!fn.shutterMaterials[sc]) fn.shutterMaterials[sc] = activeFinish;
-          }
-
-          if (fn.unitConfig && fn.unitConfig.carcass) {
-            existing.carcass = fn.unitConfig.carcass;
-          } else if (fn.materials && fn.materials.carcass && fn.materials.carcass.finish) {
-            existing.carcass = fn.materials.carcass.finish;
-          } else if (existing.carcass) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.carcass = existing.carcass;
-            fn.materials = fn.materials || {};
-            fn.materials.carcass = fn.materials.carcass || {};
-            fn.materials.carcass.finish = existing.carcass;
-          }
-
-          if (fn.unitConfig && fn.unitConfig.dstyle) {
-            existing.dstyle = fn.unitConfig.dstyle;
-          } else if (existing.dstyle) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.dstyle = existing.dstyle;
-          }
-
-          if (existing.handle) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.handle = existing.handle;
-          } else if (fn.unitConfig && fn.unitConfig.handle) {
-            existing.handle = fn.unitConfig.handle;
-          }
-
-          if (existing.hfinish) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.hfinish = existing.hfinish;
-          } else if (fn.unitConfig && fn.unitConfig.hfinish) {
-            existing.hfinish = fn.unitConfig.hfinish;
-          }
-
-          if (existing.type) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.type = existing.type;
-          } else if (fn.unitConfig && fn.unitConfig.type) {
-            existing.type = fn.unitConfig.type;
-          }
-
-          if (existing.shutters !== undefined) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.shutters = existing.shutters;
-          } else if (fn.unitConfig && fn.unitConfig.shutters !== undefined) {
-            existing.shutters = fn.unitConfig.shutters;
-          }
-
-          if (existing.drawers !== undefined) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.drawers = existing.drawers;
-          } else if (fn.unitConfig && fn.unitConfig.drawers !== undefined) {
-            existing.drawers = fn.unitConfig.drawers;
-          }
-
-          if (existing.shelves !== undefined) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.shelves = existing.shelves;
-          } else if (fn.unitConfig && fn.unitConfig.shelves !== undefined) {
-            existing.shelves = fn.unitConfig.shelves;
-          }
-
-          if (existing.loft !== undefined) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.loft = existing.loft;
-          } else if (fn.unitConfig && fn.unitConfig.loft !== undefined) {
-            existing.loft = fn.unitConfig.loft;
-          }
-
-          if (existing.loftH !== undefined) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.loftH = existing.loftH;
-          } else if (fn.unitConfig && fn.unitConfig.loftH !== undefined) {
-            existing.loftH = fn.unitConfig.loftH;
-          }
-
-          if (existing.W) {
-            fn.dimensions = fn.dimensions || {};
-            fn.dimensions.W = existing.W;
-          } else if (fn.dimensions && fn.dimensions.W) {
-            existing.W = fn.dimensions.W;
-          }
-          if (existing.H) {
-            fn.dimensions = fn.dimensions || {};
-            fn.dimensions.H = existing.H;
-          } else if (fn.dimensions && fn.dimensions.H) {
-            existing.H = fn.dimensions.H;
-          }
-          if (existing.D) {
-            fn.dimensions = fn.dimensions || {};
-            fn.dimensions.D = existing.D;
-          } else if (fn.dimensions && fn.dimensions.D) {
-            existing.D = fn.dimensions.D;
-          }
-
-          if (existing.ctype === 'kitchen') existing.ctype = isWall ? 'kwall' : 'kbase';
-          if (existing.ctype === 'tv' || existing.ctype === 'crockery') existing.ctype = isWall ? 'kwall' : (isBase ? 'kbase' : 'wardrobe');
-          if (existing.ctype) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.ctype = existing.ctype;
-          } else if (fn.unitConfig && fn.unitConfig.ctype) {
-            if (fn.unitConfig.ctype === 'kitchen') fn.unitConfig.ctype = isWall ? 'kwall' : 'kbase';
-            if (fn.unitConfig.ctype === 'tv' || fn.unitConfig.ctype === 'crockery') fn.unitConfig.ctype = isWall ? 'kwall' : (isBase ? 'kbase' : 'wardrobe');
-            existing.ctype = fn.unitConfig.ctype;
-          }
-
-          if (existing.counter) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.counter = existing.counter;
-          } else if (fn.unitConfig && fn.unitConfig.counter) {
-            existing.counter = fn.unitConfig.counter;
-          }
-
-          if (existing.sections !== undefined) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.sections = existing.sections;
-          } else if (fn.unitConfig && fn.unitConfig.sections !== undefined) {
-            existing.sections = fn.unitConfig.sections;
-          }
-
-          if (existing.back !== undefined) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.back = existing.back;
-          } else if (fn.unitConfig && fn.unitConfig.back !== undefined) {
-            existing.back = fn.unitConfig.back;
-          }
-
-          if (existing.drawerH !== undefined) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.drawerH = existing.drawerH;
-          } else if (fn.unitConfig && fn.unitConfig.drawerH !== undefined) {
-            existing.drawerH = fn.unitConfig.drawerH;
-          }
-
-          if (existing.loftShutters !== undefined) {
-            fn.unitConfig = fn.unitConfig || {};
-            fn.unitConfig.loftShutters = existing.loftShutters;
-          } else if (fn.unitConfig && fn.unitConfig.loftShutters !== undefined) {
-            existing.loftShutters = fn.unitConfig.loftShutters;
-          }
-
-          var isExistingFbcm = !!(
-            (fn.unitConfig && (fn.unitConfig.geometryType === 'l_shaped_corner' || fn.unitConfig.unitType === 'fbcm' || fn.unitConfig.unitType === 'wbcm' || (fn.unitConfig.corner && fn.unitConfig.corner.enabled))) ||
-            fn.id === 'fbcm' || fn.catalogItemId === 'fbcm' ||
-            fn.id === 'f_fbcm_1' || fn.catalogItemId === 'f_fbcm_1' ||
-            (fn.id && /fbcm|wbcm/i.test(fn.id)) ||
-            (fn.catalogItemId && /fbcm|wbcm/i.test(fn.catalogItemId)) ||
-            (fn.code && /fbcm|wbcm/i.test(fn.code)) ||
-            (fn.name && /l[-_ ]*shaped.*corner|\bwbcm\b/i.test(fn.name))
+          var isWall = (window.OrbixCore && window.OrbixCore.isWallUnit) ?
+            window.OrbixCore.isWallUnit(fn.category, fn.name, fn.code || fn.catalogItemId, fn.costCategory) :
+            (fn.category === 'kitchen_wall' || (fn.category && fn.category.indexOf('wall') !== -1) || (fn.name && fn.name.toLowerCase().indexOf('wall') !== -1));
+          var isBase = !isWall && (isKitchen || fn.category === 'crockery' || fn.category === 'tv_unit' || (fn.name && fn.name.indexOf('BASE') !== -1));
+          var isRolling = !!(
+            (fn.id && /wfm60[-_ ]*roll/i.test(fn.id)) ||
+            (fn.catalogItemId && /wfm60[-_ ]*roll/i.test(fn.catalogItemId)) ||
+            (fn.code && /wfm60[-_ ]*roll/i.test(fn.code)) ||
+            (fn.unitConfig && (fn.unitConfig.isRollingShutter || fn.unitConfig.shutterType === 'rolling_shutter')) ||
+            /rolling\s*shutter/i.test(fn.name || '')
           );
-          var isExistingFcmLt = !isExistingFbcm && !!(
-            (fn.unitConfig && (fn.unitConfig.unitType === 'fcm-lt' || fn.unitConfig.unitType === 'wcm-lt' || (fn.unitConfig.openShutter && fn.unitConfig.openShutter.opening === 'left'))) ||
-            (fn.id && /fcm[-_ ]*lt/i.test(fn.id)) ||
-            (fn.catalogItemId && /fcm[-_ ]*lt/i.test(fn.catalogItemId)) ||
-            (fn.name && /(fcm[-_ ]*lt|wcm[-_ ]*lt\s*\(cookscape\))/i.test(fn.name)) ||
-            fn.id === 'fcm-lt' || fn.catalogItemId === 'fcm-lt' ||
-            fn.id === 'fm-lt-01' || fn.catalogItemId === 'fm-lt-01'
-          );
-          var isExistingFcm = !isExistingFbcm && !!(
-            (fn.unitConfig && fn.unitConfig.fixedPanel && fn.unitConfig.fixedPanel.enabled) ||
-            isExistingFcmLt ||
-            (fn.unitConfig && (fn.unitConfig.unitType === 'fcm-rt' || fn.unitConfig.unitType === 'fcm-lt' || fn.unitConfig.unitType === 'wcm-rt' || fn.unitConfig.unitType === 'wcm-lt')) ||
-            (fn.id && /fcm[-_ ]*(rt|lt)/i.test(fn.id)) ||
-            (fn.catalogItemId && /fcm[-_ ]*(rt|lt)/i.test(fn.catalogItemId)) ||
-            (fn.name && /(fcm[-_ ]*(rt|lt)|wcm[-_ ]*(rt|lt)\s*\(cookscape\))/i.test(fn.name)) ||
-            fn.id === 'fcm-rt' || fn.catalogItemId === 'fcm-rt' ||
-            fn.id === 'fm-rt-01' || fn.catalogItemId === 'fm-rt-01' ||
-            fn.id === 'fcm-lt' || fn.catalogItemId === 'fcm-lt' ||
-            fn.id === 'fm-lt-01' || fn.catalogItemId === 'fm-lt-01'
-          );
-          if (isExistingFbcm) {
-            existing.unitType = (fn.unitConfig && fn.unitConfig.unitType) || (isWall ? 'wbcm' : 'fbcm');
-            existing.geometryType = 'l_shaped_corner';
-            existing.shutters = 2;
-            existing.sections = 1;
-            existing.shelves = 2;
-            existing.handle = (fn.unitConfig && fn.unitConfig.handle) || 'standard';
-            existing.hfinish = (fn.unitConfig && fn.unitConfig.hfinish) || 'black';
-            existing.counter = (fn.unitConfig && fn.unitConfig.counter) || (isWall ? 'none' : 'black');
-          } else if (isExistingFcm) {
-            var exHalfW = Math.round(((fn.dimensions && fn.dimensions.W) || existing.W || 600) / 2);
-            existing.unitType = isExistingFcmLt ? 'fcm-lt' : 'fcm-rt';
-            existing.fixedPanel = (fn.unitConfig && fn.unitConfig.fixedPanel) || { enabled: true, width: exHalfW, type: 'fixed' };
-            existing.openShutter = (fn.unitConfig && fn.unitConfig.openShutter) || { enabled: true, width: (((fn.dimensions && fn.dimensions.W) || existing.W || 600) - exHalfW), type: 'shutter', count: 1, opening: isExistingFcmLt ? 'left' : 'right' };
-            existing.shutters = 1;
-            existing.sections = 2;
-            existing.shelves = 1;
-            existing.handle = (fn.unitConfig && fn.unitConfig.handle) || 'pull';
-            existing.hfinish = (fn.unitConfig && fn.unitConfig.hfinish) || 'black';
-            if (isWall) existing.counter = 'none';
-          }
-          if (fn.unitConfig) existing.unitConfig = Object.assign({}, fn.unitConfig);
-          if (fn.catalogItemId) existing.catalogItemId = fn.catalogItemId;
+          var defUnitElev = isRolling ? 820 : (isWall ? 1500 : 0);
+          var unitElev = (fn.elevation !== undefined && fn.elevation !== null && fn.elevation !== '') ?
+            parseFloat(fn.elevation) : ((fn.pos && fn.pos.z !== undefined && fn.pos.z !== null && fn.pos.z !== 0) ? parseFloat(fn.pos.z) : defUnitElev);
 
-          newUnits.push(existing);
-        } else {
-          var isFbcmNew = !!(
-            (fn.unitConfig && (fn.unitConfig.geometryType === 'l_shaped_corner' || fn.unitConfig.unitType === 'fbcm' || fn.unitConfig.unitType === 'wbcm' || (fn.unitConfig.corner && fn.unitConfig.corner.enabled))) ||
-            fn.id === 'fbcm' || fn.catalogItemId === 'fbcm' ||
-            fn.id === 'f_fbcm_1' || fn.catalogItemId === 'f_fbcm_1' ||
-            (fn.id && /fbcm|wbcm/i.test(fn.id)) ||
-            (fn.catalogItemId && /fbcm|wbcm/i.test(fn.catalogItemId)) ||
-            (fn.code && /fbcm|wbcm/i.test(fn.code)) ||
-            (fn.name && /l[-_ ]*shaped.*corner|\bwbcm\b/i.test(fn.name))
-          );
-          var isFcmLtNew = !isFbcmNew && !!(
-            (fn.unitConfig && (fn.unitConfig.unitType === 'fcm-lt' || fn.unitConfig.unitType === 'wcm-lt' || (fn.unitConfig.openShutter && fn.unitConfig.openShutter.opening === 'left'))) ||
-            (fn.id && /fcm[-_ ]*lt/i.test(fn.id)) ||
-            (fn.catalogItemId && /fcm[-_ ]*lt/i.test(fn.catalogItemId)) ||
-            (fn.name && /(fcm[-_ ]*lt|wcm[-_ ]*lt\s*\(cookscape\))/i.test(fn.name)) ||
-            fn.id === 'fcm-lt' || fn.catalogItemId === 'fcm-lt' ||
-            fn.id === 'fm-lt-01' || fn.catalogItemId === 'fm-lt-01'
-          );
-          var isFcmNew = !isFbcmNew && !!(
-            (fn.unitConfig && fn.unitConfig.fixedPanel && fn.unitConfig.fixedPanel.enabled) ||
-            isFcmLtNew ||
-            (fn.unitConfig && (fn.unitConfig.unitType === 'fcm-rt' || fn.unitConfig.unitType === 'fcm-lt' || fn.unitConfig.unitType === 'wcm-rt' || fn.unitConfig.unitType === 'wcm-lt')) ||
-            (fn.id && /fcm[-_ ]*(rt|lt)/i.test(fn.id)) ||
-            (fn.catalogItemId && /fcm[-_ ]*(rt|lt)/i.test(fn.catalogItemId)) ||
-            (fn.name && /(fcm[-_ ]*(rt|lt)|wcm[-_ ]*(rt|lt)\s*\(cookscape\))/i.test(fn.name)) ||
-            fn.id === 'fcm-rt' || fn.catalogItemId === 'fcm-rt' ||
-            fn.id === 'fm-rt-01' || fn.catalogItemId === 'fm-rt-01' ||
-            fn.id === 'fcm-lt' || fn.catalogItemId === 'fcm-lt' ||
-            fn.id === 'fm-lt-01' || fn.catalogItemId === 'fm-lt-01'
-          );
-          var isBaseFloor = (isBase || isKitchen || (fn.category && /base|floor/i.test(fn.category))) && !isWall;
-          if (isBaseFloor && fn.dimensions && (fn.dimensions.H === 750 || fn.dimensions.H === 720 || fn.dimensions.H === 850 || fn.dimensions.H === 860)) {
-            fn.dimensions.H = 700;
-          }
-          var defH = (fn.dimensions && fn.dimensions.H) || (isWall ? 600 : isKitchen ? 700 : (fn.category === 'tv_unit' ? 450 : 2100));
-          var defW = (fn.dimensions && fn.dimensions.W) || (isKitchen ? 600 : 1200);
-          var defD = (fn.dimensions && fn.dimensions.D) || (isWall ? 350 : isKitchen ? 550 : 450);
-          var sColNew = (fn.unitConfig && fn.unitConfig.shutterCol) || (fn.materials && fn.materials.shutter && fn.materials.shutter.finish) || 'MDF 7707';
-          var cColNew = (fn.unitConfig && fn.unitConfig.carcass) || (fn.materials && fn.materials.carcass && fn.materials.carcass.finish) || 'MDF 6601';
-          var u = {
-            label: fn.name,
-            ctype: isWall ? 'kwall' : (isBase ? 'kbase' : 'wardrobe'),
-            _furnId: fn.id,
-            unitType: (fn.unitConfig && fn.unitConfig.unitType) || fn.catalogItemId || (isFbcmNew ? (isWall ? 'wbcm' : 'fbcm') : (isFcmNew ? (isFcmLtNew ? 'fcm-lt' : 'fcm-rt') : undefined)),
-            geometryType: (fn.unitConfig && fn.unitConfig.geometryType) || (isFbcmNew ? 'l_shaped_corner' : undefined),
-            catalogItemId: fn.catalogItemId || fn.id,
-            fixedPanel: (fn.unitConfig && fn.unitConfig.fixedPanel) || (isFcmNew ? { enabled: true, width: Math.round(defW / 2), type: 'fixed' } : undefined),
-            openShutter: (fn.unitConfig && fn.unitConfig.openShutter) || (isFcmNew ? { enabled: true, width: defW - Math.round(defW / 2), type: 'shutter', count: 1, opening: isFcmLtNew ? 'left' : 'right' } : undefined),
-            unitConfig: fn.unitConfig ? Object.assign({}, fn.unitConfig) : undefined,
-            elev: unitElev,
-            W: (fn.dimensions && fn.dimensions.W) || defW,
-            H: (fn.dimensions && fn.dimensions.H) || defH,
-            D: (fn.dimensions && fn.dimensions.D) || defD,
-            T: 18,
-            type: (fn.unitConfig && (fn.unitConfig.type || fn.unitConfig.doorType)) || 'hinged',
-            shutters: (fn.unitConfig && fn.unitConfig.shutters !== undefined) ? fn.unitConfig.shutters : (isFbcmNew ? 2 : (isFcmNew ? 1 : (defW > 1200 ? 3 : defW > 600 ? 2 : 1))),
-            sections: (fn.unitConfig && fn.unitConfig.sections) || (isFbcmNew ? 1 : (isFcmNew ? 2 : (defW > 1200 ? 2 : 1))),
-            shelves: (fn.unitConfig && fn.unitConfig.shelves) || (isFbcmNew ? 2 : (isFcmNew ? 1 : (isKitchen ? 1 : 3))),
-            drawers: (fn.unitConfig && fn.unitConfig.drawers) || 0,
-            drawerH: 180,
-            loft: (fn.unitConfig && fn.unitConfig.loft) || false,
-            loftH: 600,
-            loftShutters: 2,
-            back: 18,
-            dstyle: (fn.unitConfig && fn.unitConfig.dstyle) || 'slab',
-            handle: (fn.unitConfig && fn.unitConfig.handle) || (isFcmNew ? 'pull' : 'gprof'),
-            hfinish: (fn.unitConfig && fn.unitConfig.hfinish) || 'black',
-            counter: (fn.unitConfig && fn.unitConfig.counter) || (isBase ? (fn.unitConfig && fn.unitConfig.counter ? fn.unitConfig.counter : 'black') : 'none'),
-            carcass: cColNew,
-            shutterCol: sColNew,
-            tvBack: 'none',
-            tvShow: false,
-            tvFloat: false
-          };
-          newUnits.push(u);
-        }
-      }
+          if (existing) {
+            if (fn.name) existing.label = fn.name;
+            existing.elev = unitElev;
 
-      window.S.units = newUnits;
+            // Bidirectional preservation: project unit fn is primary source of truth
+            if (fn.unitConfig && fn.unitConfig.shutterCol) {
+              existing.shutterCol = fn.unitConfig.shutterCol;
+            } else if (fn.materials && fn.materials.shutter && fn.materials.shutter.finish) {
+              existing.shutterCol = fn.materials.shutter.finish;
+            } else if (existing.shutterCol) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.shutterCol = existing.shutterCol;
+              fn.materials = fn.materials || {};
+              fn.materials.shutter = fn.materials.shutter || {};
+              fn.materials.shutter.finish = existing.shutterCol;
+            }
 
-      // Select specific unit, current active, or keep valid active
-      var targetIdx = -1;
-      if (selectFurnId) {
-        for (var i = 0; i < window.S.units.length; i++) {
-          if (window.S.units[i]._furnId === selectFurnId) {
-            targetIdx = i;
-            break;
+            // Preserve per-shutter colors array without blowing away individual shutter edits
+            var activeFinish = (fn.unitConfig && fn.unitConfig.shutterCol) || (existing && existing.shutterCol) || '#6e4e35';
+            var sCnt = (fn.unitConfig && fn.unitConfig.shutters) || 2;
+            fn.shutterColors = fn.shutterColors || [];
+            fn.shutterMaterials = fn.shutterMaterials || [];
+            for (var sc = 0; sc < sCnt; sc++) {
+              if (!fn.shutterColors[sc]) fn.shutterColors[sc] = toValidHexColor(activeFinish, '#6e4e35');
+              if (!fn.shutterMaterials[sc]) fn.shutterMaterials[sc] = activeFinish;
+            }
+
+            if (fn.unitConfig && fn.unitConfig.carcass) {
+              existing.carcass = fn.unitConfig.carcass;
+            } else if (fn.materials && fn.materials.carcass && fn.materials.carcass.finish) {
+              existing.carcass = fn.materials.carcass.finish;
+            } else if (existing.carcass) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.carcass = existing.carcass;
+              fn.materials = fn.materials || {};
+              fn.materials.carcass = fn.materials.carcass || {};
+              fn.materials.carcass.finish = existing.carcass;
+            }
+
+            if (fn.unitConfig && fn.unitConfig.dstyle) {
+              existing.dstyle = fn.unitConfig.dstyle;
+            } else if (existing.dstyle) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.dstyle = existing.dstyle;
+            }
+
+            if (existing.handle) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.handle = existing.handle;
+            } else if (fn.unitConfig && fn.unitConfig.handle) {
+              existing.handle = fn.unitConfig.handle;
+            }
+
+            if (existing.hfinish) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.hfinish = existing.hfinish;
+            } else if (fn.unitConfig && fn.unitConfig.hfinish) {
+              existing.hfinish = fn.unitConfig.hfinish;
+            }
+
+            if (existing.type) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.type = existing.type;
+            } else if (fn.unitConfig && fn.unitConfig.type) {
+              existing.type = fn.unitConfig.type;
+            }
+
+            if (existing.shutters !== undefined) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.shutters = existing.shutters;
+            } else if (fn.unitConfig && fn.unitConfig.shutters !== undefined) {
+              existing.shutters = fn.unitConfig.shutters;
+            }
+
+            if (existing.drawers !== undefined) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.drawers = existing.drawers;
+            } else if (fn.unitConfig && fn.unitConfig.drawers !== undefined) {
+              existing.drawers = fn.unitConfig.drawers;
+            }
+
+            if (existing.shelves !== undefined) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.shelves = existing.shelves;
+            } else if (fn.unitConfig && fn.unitConfig.shelves !== undefined) {
+              existing.shelves = fn.unitConfig.shelves;
+            }
+
+            if (existing.loft !== undefined) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.loft = existing.loft;
+            } else if (fn.unitConfig && fn.unitConfig.loft !== undefined) {
+              existing.loft = fn.unitConfig.loft;
+            }
+
+            if (existing.loftH !== undefined) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.loftH = existing.loftH;
+            } else if (fn.unitConfig && fn.unitConfig.loftH !== undefined) {
+              existing.loftH = fn.unitConfig.loftH;
+            }
+
+            if (existing.W) {
+              fn.dimensions = fn.dimensions || {};
+              fn.dimensions.W = existing.W;
+            } else if (fn.dimensions && fn.dimensions.W) {
+              existing.W = fn.dimensions.W;
+            }
+            if (existing.H) {
+              fn.dimensions = fn.dimensions || {};
+              fn.dimensions.H = existing.H;
+            } else if (fn.dimensions && fn.dimensions.H) {
+              existing.H = fn.dimensions.H;
+            }
+            if (existing.D) {
+              fn.dimensions = fn.dimensions || {};
+              fn.dimensions.D = existing.D;
+            } else if (fn.dimensions && fn.dimensions.D) {
+              existing.D = fn.dimensions.D;
+            }
+
+            if (existing.ctype === 'kitchen') existing.ctype = isWall ? 'kwall' : 'kbase';
+            if (existing.ctype === 'tv' || existing.ctype === 'crockery') existing.ctype = isWall ? 'kwall' : (isBase ? 'kbase' : 'wardrobe');
+            if (existing.ctype) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.ctype = existing.ctype;
+            } else if (fn.unitConfig && fn.unitConfig.ctype) {
+              if (fn.unitConfig.ctype === 'kitchen') fn.unitConfig.ctype = isWall ? 'kwall' : 'kbase';
+              if (fn.unitConfig.ctype === 'tv' || fn.unitConfig.ctype === 'crockery') fn.unitConfig.ctype = isWall ? 'kwall' : (isBase ? 'kbase' : 'wardrobe');
+              existing.ctype = fn.unitConfig.ctype;
+            }
+
+            if (existing.counter) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.counter = existing.counter;
+            } else if (fn.unitConfig && fn.unitConfig.counter) {
+              existing.counter = fn.unitConfig.counter;
+            }
+
+            if (existing.sections !== undefined) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.sections = existing.sections;
+            } else if (fn.unitConfig && fn.unitConfig.sections !== undefined) {
+              existing.sections = fn.unitConfig.sections;
+            }
+
+            if (existing.back !== undefined) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.back = existing.back;
+            } else if (fn.unitConfig && fn.unitConfig.back !== undefined) {
+              existing.back = fn.unitConfig.back;
+            }
+
+            if (existing.drawerH !== undefined) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.drawerH = existing.drawerH;
+            } else if (fn.unitConfig && fn.unitConfig.drawerH !== undefined) {
+              existing.drawerH = fn.unitConfig.drawerH;
+            }
+
+            if (existing.loftShutters !== undefined) {
+              fn.unitConfig = fn.unitConfig || {};
+              fn.unitConfig.loftShutters = existing.loftShutters;
+            } else if (fn.unitConfig && fn.unitConfig.loftShutters !== undefined) {
+              existing.loftShutters = fn.unitConfig.loftShutters;
+            }
+
+            var isExistingFbcm = !!(
+              (fn.unitConfig && (fn.unitConfig.geometryType === 'l_shaped_corner' || fn.unitConfig.unitType === 'fbcm' || fn.unitConfig.unitType === 'wbcm' || (fn.unitConfig.corner && fn.unitConfig.corner.enabled))) ||
+              fn.id === 'fbcm' || fn.catalogItemId === 'fbcm' ||
+              fn.id === 'f_fbcm_1' || fn.catalogItemId === 'f_fbcm_1' ||
+              (fn.id && /fbcm|wbcm/i.test(fn.id)) ||
+              (fn.catalogItemId && /fbcm|wbcm/i.test(fn.catalogItemId)) ||
+              (fn.code && /fbcm|wbcm/i.test(fn.code)) ||
+              (fn.name && /l[-_ ]*shaped.*corner|\bwbcm\b/i.test(fn.name))
+            );
+            var isExistingFcmLt = !isExistingFbcm && !!(
+              (fn.unitConfig && (fn.unitConfig.unitType === 'fcm-lt' || fn.unitConfig.unitType === 'wcm-lt' || (fn.unitConfig.openShutter && fn.unitConfig.openShutter.opening === 'left'))) ||
+              (fn.id && /fcm[-_ ]*lt/i.test(fn.id)) ||
+              (fn.catalogItemId && /fcm[-_ ]*lt/i.test(fn.catalogItemId)) ||
+              (fn.name && /(fcm[-_ ]*lt|wcm[-_ ]*lt\s*\(cookscape\))/i.test(fn.name)) ||
+              fn.id === 'fcm-lt' || fn.catalogItemId === 'fcm-lt' ||
+              fn.id === 'fm-lt-01' || fn.catalogItemId === 'fm-lt-01'
+            );
+            var isExistingFcm = !isExistingFbcm && !!(
+              (fn.unitConfig && fn.unitConfig.fixedPanel && fn.unitConfig.fixedPanel.enabled) ||
+              isExistingFcmLt ||
+              (fn.unitConfig && (fn.unitConfig.unitType === 'fcm-rt' || fn.unitConfig.unitType === 'fcm-lt' || fn.unitConfig.unitType === 'wcm-rt' || fn.unitConfig.unitType === 'wcm-lt')) ||
+              (fn.id && /fcm[-_ ]*(rt|lt)/i.test(fn.id)) ||
+              (fn.catalogItemId && /fcm[-_ ]*(rt|lt)/i.test(fn.catalogItemId)) ||
+              (fn.name && /(fcm[-_ ]*(rt|lt)|wcm[-_ ]*(rt|lt)\s*\(cookscape\))/i.test(fn.name)) ||
+              fn.id === 'fcm-rt' || fn.catalogItemId === 'fcm-rt' ||
+              fn.id === 'fm-rt-01' || fn.catalogItemId === 'fm-rt-01' ||
+              fn.id === 'fcm-lt' || fn.catalogItemId === 'fcm-lt' ||
+              fn.id === 'fm-lt-01' || fn.catalogItemId === 'fm-lt-01'
+            );
+            if (isExistingFbcm) {
+              existing.unitType = (fn.unitConfig && fn.unitConfig.unitType) || (isWall ? 'wbcm' : 'fbcm');
+              existing.geometryType = 'l_shaped_corner';
+              existing.shutters = 2;
+              existing.sections = 1;
+              existing.shelves = 2;
+              existing.handle = (fn.unitConfig && fn.unitConfig.handle) || 'standard';
+              existing.hfinish = (fn.unitConfig && fn.unitConfig.hfinish) || 'black';
+              existing.counter = (fn.unitConfig && fn.unitConfig.counter) || (isWall ? 'none' : 'black');
+            } else if (isExistingFcm) {
+              var exHalfW = Math.round(((fn.dimensions && fn.dimensions.W) || existing.W || 600) / 2);
+              existing.unitType = isExistingFcmLt ? 'fcm-lt' : 'fcm-rt';
+              existing.fixedPanel = (fn.unitConfig && fn.unitConfig.fixedPanel) || { enabled: true, width: exHalfW, type: 'fixed' };
+              existing.openShutter = (fn.unitConfig && fn.unitConfig.openShutter) || { enabled: true, width: (((fn.dimensions && fn.dimensions.W) || existing.W || 600) - exHalfW), type: 'shutter', count: 1, opening: isExistingFcmLt ? 'left' : 'right' };
+              existing.shutters = 1;
+              existing.sections = 2;
+              existing.shelves = 1;
+              existing.handle = (fn.unitConfig && fn.unitConfig.handle) || 'pull';
+              existing.hfinish = (fn.unitConfig && fn.unitConfig.hfinish) || 'black';
+              if (isWall) existing.counter = 'none';
+            }
+            if (fn.unitConfig) existing.unitConfig = Object.assign({}, fn.unitConfig);
+            if (fn.catalogItemId) existing.catalogItemId = fn.catalogItemId;
+
+            newUnits.push(existing);
+          } else {
+            var isFbcmNew = !!(
+              (fn.unitConfig && (fn.unitConfig.geometryType === 'l_shaped_corner' || fn.unitConfig.unitType === 'fbcm' || fn.unitConfig.unitType === 'wbcm' || (fn.unitConfig.corner && fn.unitConfig.corner.enabled))) ||
+              fn.id === 'fbcm' || fn.catalogItemId === 'fbcm' ||
+              fn.id === 'f_fbcm_1' || fn.catalogItemId === 'f_fbcm_1' ||
+              (fn.id && /fbcm|wbcm/i.test(fn.id)) ||
+              (fn.catalogItemId && /fbcm|wbcm/i.test(fn.catalogItemId)) ||
+              (fn.code && /fbcm|wbcm/i.test(fn.code)) ||
+              (fn.name && /l[-_ ]*shaped.*corner|\bwbcm\b/i.test(fn.name))
+            );
+            var isFcmLtNew = !isFbcmNew && !!(
+              (fn.unitConfig && (fn.unitConfig.unitType === 'fcm-lt' || fn.unitConfig.unitType === 'wcm-lt' || (fn.unitConfig.openShutter && fn.unitConfig.openShutter.opening === 'left'))) ||
+              (fn.id && /fcm[-_ ]*lt/i.test(fn.id)) ||
+              (fn.catalogItemId && /fcm[-_ ]*lt/i.test(fn.catalogItemId)) ||
+              (fn.name && /(fcm[-_ ]*lt|wcm[-_ ]*lt\s*\(cookscape\))/i.test(fn.name)) ||
+              fn.id === 'fcm-lt' || fn.catalogItemId === 'fcm-lt' ||
+              fn.id === 'fm-lt-01' || fn.catalogItemId === 'fm-lt-01'
+            );
+            var isFcmNew = !isFbcmNew && !!(
+              (fn.unitConfig && fn.unitConfig.fixedPanel && fn.unitConfig.fixedPanel.enabled) ||
+              isFcmLtNew ||
+              (fn.unitConfig && (fn.unitConfig.unitType === 'fcm-rt' || fn.unitConfig.unitType === 'fcm-lt' || fn.unitConfig.unitType === 'wcm-rt' || fn.unitConfig.unitType === 'wcm-lt')) ||
+              (fn.id && /fcm[-_ ]*(rt|lt)/i.test(fn.id)) ||
+              (fn.catalogItemId && /fcm[-_ ]*(rt|lt)/i.test(fn.catalogItemId)) ||
+              (fn.name && /(fcm[-_ ]*(rt|lt)|wcm[-_ ]*(rt|lt)\s*\(cookscape\))/i.test(fn.name)) ||
+              fn.id === 'fcm-rt' || fn.catalogItemId === 'fcm-rt' ||
+              fn.id === 'fm-rt-01' || fn.catalogItemId === 'fm-rt-01' ||
+              fn.id === 'fcm-lt' || fn.catalogItemId === 'fcm-lt' ||
+              fn.id === 'fm-lt-01' || fn.catalogItemId === 'fm-lt-01'
+            );
+            var isBaseFloor = (isBase || isKitchen || (fn.category && /base|floor/i.test(fn.category))) && !isWall;
+            if (isBaseFloor && fn.dimensions && (fn.dimensions.H === 750 || fn.dimensions.H === 720 || fn.dimensions.H === 850 || fn.dimensions.H === 860)) {
+              fn.dimensions.H = 700;
+            }
+            var defH = (fn.dimensions && fn.dimensions.H) || (isWall ? 600 : isKitchen ? 700 : (fn.category === 'tv_unit' ? 450 : 2100));
+            var defW = (fn.dimensions && fn.dimensions.W) || (isKitchen ? 600 : 1200);
+            var defD = (fn.dimensions && fn.dimensions.D) || (isWall ? 350 : isKitchen ? 550 : 450);
+            var sColNew = (fn.unitConfig && fn.unitConfig.shutterCol) || (fn.materials && fn.materials.shutter && fn.materials.shutter.finish) || 'MDF 7707';
+            var cColNew = (fn.unitConfig && fn.unitConfig.carcass) || (fn.materials && fn.materials.carcass && fn.materials.carcass.finish) || 'MDF 6601';
+            var u = {
+              label: fn.name,
+              ctype: isWall ? 'kwall' : (isBase ? 'kbase' : 'wardrobe'),
+              _furnId: fn.id,
+              unitType: (fn.unitConfig && fn.unitConfig.unitType) || fn.catalogItemId || (isFbcmNew ? (isWall ? 'wbcm' : 'fbcm') : (isFcmNew ? (isFcmLtNew ? 'fcm-lt' : 'fcm-rt') : undefined)),
+              geometryType: (fn.unitConfig && fn.unitConfig.geometryType) || (isFbcmNew ? 'l_shaped_corner' : undefined),
+              catalogItemId: fn.catalogItemId || fn.id,
+              fixedPanel: (fn.unitConfig && fn.unitConfig.fixedPanel) || (isFcmNew ? { enabled: true, width: Math.round(defW / 2), type: 'fixed' } : undefined),
+              openShutter: (fn.unitConfig && fn.unitConfig.openShutter) || (isFcmNew ? { enabled: true, width: defW - Math.round(defW / 2), type: 'shutter', count: 1, opening: isFcmLtNew ? 'left' : 'right' } : undefined),
+              unitConfig: fn.unitConfig ? Object.assign({}, fn.unitConfig) : undefined,
+              elev: unitElev,
+              W: (fn.dimensions && fn.dimensions.W) || defW,
+              H: (fn.dimensions && fn.dimensions.H) || defH,
+              D: (fn.dimensions && fn.dimensions.D) || defD,
+              T: 18,
+              type: (fn.unitConfig && (fn.unitConfig.type || fn.unitConfig.doorType)) || 'hinged',
+              shutters: (fn.unitConfig && fn.unitConfig.shutters !== undefined) ? fn.unitConfig.shutters : (isFbcmNew ? 2 : (isFcmNew ? 1 : (defW > 1200 ? 3 : defW > 600 ? 2 : 1))),
+              sections: (fn.unitConfig && fn.unitConfig.sections) || (isFbcmNew ? 1 : (isFcmNew ? 2 : (defW > 1200 ? 2 : 1))),
+              shelves: (fn.unitConfig && fn.unitConfig.shelves) || (isFbcmNew ? 2 : (isFcmNew ? 1 : (isKitchen ? 1 : 3))),
+              drawers: (fn.unitConfig && fn.unitConfig.drawers) || 0,
+              drawerH: 180,
+              loft: (fn.unitConfig && fn.unitConfig.loft) || false,
+              loftH: 600,
+              loftShutters: 2,
+              back: 18,
+              dstyle: (fn.unitConfig && fn.unitConfig.dstyle) || 'slab',
+              handle: (fn.unitConfig && fn.unitConfig.handle) || (isFcmNew ? 'pull' : 'gprof'),
+              hfinish: (fn.unitConfig && fn.unitConfig.hfinish) || 'black',
+              counter: (fn.unitConfig && fn.unitConfig.counter) || (isBase ? (fn.unitConfig && fn.unitConfig.counter ? fn.unitConfig.counter : 'black') : 'none'),
+              carcass: cColNew,
+              shutterCol: sColNew,
+              tvBack: 'none',
+              tvShow: false,
+              tvFloat: false
+            };
+            newUnits.push(u);
           }
         }
-      } else if (this.editor && this.editor.selected && this.editor.selected.length) {
-        var selId = this.editor.selected[0].id;
-        for (var j = 0; j < window.S.units.length; j++) {
-          if (window.S.units[j]._furnId === selId) {
-            targetIdx = j;
-            break;
+
+        window.S.units = newUnits;
+
+        // Select specific unit, current active, or keep valid active
+        var targetIdx = -1;
+        if (selectFurnId) {
+          for (var i = 0; i < window.S.units.length; i++) {
+            if (window.S.units[i]._furnId === selectFurnId) {
+              targetIdx = i;
+              break;
+            }
+          }
+        } else if (this.editor && this.editor.selected && this.editor.selected.length) {
+          var selId = this.editor.selected[0].id;
+          for (var j = 0; j < window.S.units.length; j++) {
+            if (window.S.units[j]._furnId === selId) {
+              targetIdx = j;
+              break;
+            }
           }
         }
+        if (targetIdx !== -1) {
+          window.S.active = targetIdx;
+        } else if (typeof window.S.active !== 'number' || window.S.active < 0 || window.S.active >= window.S.units.length) {
+          window.S.active = 0;
+        }
+        var isDesignActive = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
+        if (isDesignActive) {
+          if (typeof window.renderRail === 'function') window.renderRail();
+          if (typeof window.renderLegend === 'function') window.renderLegend();
+          if (typeof window.renderFoot === 'function') window.renderFoot();
+        }
+      } finally {
+        this._studioUnitsDirty = false;
+        this._isSyncingUnitsTo3D = false;
       }
-      if (targetIdx !== -1) {
-        window.S.active = targetIdx;
-      } else if (typeof window.S.active !== 'number' || window.S.active < 0 || window.S.active >= window.S.units.length) {
-        window.S.active = 0;
-      }
-      var isDesignActive = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
-      if (isDesignActive) {
-        if (typeof window.renderRail === 'function') window.renderRail();
-        if (typeof window.renderLegend === 'function') window.renderLegend();
-        if (typeof window.renderFoot === 'function') window.renderFoot();
-      }
-    } finally {
-      this._studioUnitsDirty = false;
-      this._isSyncingUnitsTo3D = false;
-    }
-  },
+    },
 
     selectFurnitureIn3DStudio: function (furnId) {
       if (furnId === undefined || furnId === null) return;
@@ -5434,7 +5434,7 @@
       var plan = (this.project && this.project.plan) || {};
       var rooms = plan.rooms || [];
       if (!rooms.length && typeof Core !== 'undefined' && typeof Core.detectRooms === 'function') {
-        try { Core.detectRooms(this.project); } catch (_) {}
+        try { Core.detectRooms(this.project); } catch (_) { }
         rooms = plan.rooms || [];
       }
 
@@ -5503,8 +5503,8 @@
         var rName = (rm.name || '').toLowerCase();
         var category = explicitCategory || (
           (rName.indexOf('kitchen') !== -1 || rName.indexOf('cook') !== -1 || rName.indexOf('pantry') !== -1) ? 'kitchen' :
-          (rName.indexOf('bed') !== -1 || rName.indexOf('master') !== -1 || rName.indexOf('guest') !== -1 || rName.indexOf('kids') !== -1) ? 'bedroom' :
-          'living'
+            (rName.indexOf('bed') !== -1 || rName.indexOf('master') !== -1 || rName.indexOf('guest') !== -1 || rName.indexOf('kids') !== -1) ? 'bedroom' :
+              'living'
         );
 
         var poly = rm.polygon || [];
@@ -6889,7 +6889,7 @@
             self._serverAIKeyConfigured = true;
             self.updateAIKeyStatusUI();
           }
-        }).catch(function () {});
+        }).catch(function () { });
       }
 
       var keyInput = document.getElementById('openAIApiKeyInput');
@@ -6938,7 +6938,7 @@
         try {
           localStorage.setItem('orbix_openai_key', k.trim());
           localStorage.setItem('orbix_openai_api_key', k.trim());
-        } catch (_) {}
+        } catch (_) { }
         this.updateAIKeyStatusUI(k.trim());
         var keyInput = document.getElementById('openAIApiKeyInput');
         if (keyInput) keyInput.value = k.trim();
@@ -6950,7 +6950,7 @@
       var saved = '';
       try {
         saved = localStorage.getItem('orbix_openai_key') || localStorage.getItem('orbix_openai_api_key') || '';
-      } catch (_) {}
+      } catch (_) { }
       return (saved && saved.trim()) ? saved.trim() : '';
     },
 
@@ -7016,7 +7016,7 @@
             self._serverAIKeyConfigured = true;
             self.updateAIKeyStatusUI();
           }
-        }).catch(function () {});
+        }).catch(function () { });
       }
 
       var keyInput = document.getElementById('openAIApiKeyInput');
@@ -7062,7 +7062,7 @@
           try {
             localStorage.removeItem('orbix_openai_key');
             localStorage.removeItem('orbix_openai_api_key');
-          } catch (_) {}
+          } catch (_) { }
           self.updateAIKeyStatusUI('');
           if (typeof window.toast === 'function') window.toast('OpenAI API Key cleared.');
         });
@@ -7075,14 +7075,14 @@
             try {
               localStorage.setItem('orbix_openai_key', k);
               localStorage.setItem('orbix_openai_api_key', k);
-            } catch (_) {}
+            } catch (_) { }
             self.updateAIKeyStatusUI(k);
             if (typeof window.toast === 'function') window.toast('✅ OpenAI API Key Saved Securely in Browser!');
           } else {
             try {
               localStorage.removeItem('orbix_openai_key');
               localStorage.removeItem('orbix_openai_api_key');
-            } catch (_) {}
+            } catch (_) { }
             self.updateAIKeyStatusUI('');
             if (typeof window.toast === 'function') window.toast('OpenAI API Key cleared.');
           }
@@ -7399,7 +7399,7 @@
             ? window.__cc.gl.getScene()
             : ((window.GL && typeof window.GL.getScene === 'function') ? window.GL.getScene() : null);
           if (window.GL && typeof window.GL.updateWallCutaway === 'function') {
-            try { window.GL.updateWallCutaway(true); } catch (_) {}
+            try { window.GL.updateWallCutaway(true); } catch (_) { }
           }
           if (!self.archRenderer && root.Orbix3D) {
             self.archRenderer = new root.Orbix3D(scene);
@@ -7497,7 +7497,7 @@
               ? window.OrbixProjects.apiFetch.bind(window.OrbixProjects)
               : fetch;
             await apiFn('/api/render/jobs/' + currentJobId + '/cancel', { method: 'POST' });
-          } catch (_) {}
+          } catch (_) { }
           if (statusCard) statusCard.style.display = 'none';
           if (startBtn) startBtn.disabled = false;
           hideFloatingBadge();
@@ -7768,26 +7768,26 @@
 
           card.innerHTML =
             '<div class="furn-card-top">' +
-              '<div class="furn-card-icon-title">' +
-                '<div class="furn-card-icon" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:6px;padding:3px;display:flex;align-items:center;justify-content:center;">' + cardIconHtml + '</div>' +
-                '<div class="furn-card-name-wrap">' +
-                  '<div class="furn-card-name">' + item.name + '</div>' +
-                  '<div class="furn-card-code">code: ' + (item.code || item.id) + '</div>' +
-                '</div>' +
-              '</div>' +
-              '<span class="furn-card-category-pill">' + (isSelected ? '✓ Active' : catLabel) + '</span>' +
+            '<div class="furn-card-icon-title">' +
+            '<div class="furn-card-icon" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:6px;padding:3px;display:flex;align-items:center;justify-content:center;">' + cardIconHtml + '</div>' +
+            '<div class="furn-card-name-wrap">' +
+            '<div class="furn-card-name">' + item.name + '</div>' +
+            '<div class="furn-card-code">code: ' + (item.code || item.id) + '</div>' +
+            '</div>' +
+            '</div>' +
+            '<span class="furn-card-category-pill">' + (isSelected ? '✓ Active' : catLabel) + '</span>' +
             '</div>' +
             '<div class="furn-card-mid">' +
-              '<div class="furn-card-dims-row">' +
-                '<span class="dim-chip"><b>W</b> ' + dims.W + '</span>' +
-                '<span class="dim-chip"><b>H</b> ' + dims.H + '</span>' +
-                '<span class="dim-chip"><b>D</b> ' + dims.D + ' mm</span>' +
-              '</div>' +
-              '<div class="furn-card-specs">' + specLine + '</div>' +
+            '<div class="furn-card-dims-row">' +
+            '<span class="dim-chip"><b>W</b> ' + dims.W + '</span>' +
+            '<span class="dim-chip"><b>H</b> ' + dims.H + '</span>' +
+            '<span class="dim-chip"><b>D</b> ' + dims.D + ' mm</span>' +
+            '</div>' +
+            '<div class="furn-card-specs">' + specLine + '</div>' +
             '</div>' +
             '<div class="furn-card-bottom">' +
-              '<div class="furn-card-price">' + (rateText || '—') + '</div>' +
-              '<button type="button" class="furn-card-select-btn">' + (isSelected ? '✓ Selected' : 'Select & Place ➔') + '</button>' +
+            '<div class="furn-card-price">' + (rateText || '—') + '</div>' +
+            '<button type="button" class="furn-card-select-btn">' + (isSelected ? '✓ Selected' : 'Select & Place ➔') + '</button>' +
             '</div>';
 
           card.addEventListener('click', function () {
@@ -8426,7 +8426,7 @@
       sidePanel.style.display = 'none';
       bottomTray.style.display = 'none';
       isFurnishMenuOpen = false;
-      try { switchCategory('base_unit', 'Base Unit'); } catch (_) {}
+      try { switchCategory('base_unit', 'Base Unit'); } catch (_) { }
     },
 
     exportCycles: function (opts) {
@@ -8902,14 +8902,14 @@
         var rSubtotalStr = rSummary && rSummary.roomSubtotal > 0 ? (' · ₹' + Math.round(rSummary.roomSubtotal).toLocaleString('en-IN')) : '';
 
         var rIcon = rObj.name.indexOf('Bed') !== -1 ? '🛏️ ' :
-                    rObj.name.indexOf('Kitchen') !== -1 ? '🍳 ' :
-                    rObj.name.indexOf('Living') !== -1 ? '🛋️ ' :
-                    rObj.name.indexOf('Dining') !== -1 ? '🍽️ ' :
-                    (rObj.name.indexOf('Pooja') !== -1 || rObj.name.indexOf('Prayer') !== -1) ? '🪔 ' :
-                    (rObj.name.indexOf('Toilet') !== -1 || rObj.name.indexOf('Bath') !== -1) ? '🚿 ' :
+          rObj.name.indexOf('Kitchen') !== -1 ? '🍳 ' :
+            rObj.name.indexOf('Living') !== -1 ? '🛋️ ' :
+              rObj.name.indexOf('Dining') !== -1 ? '🍽️ ' :
+                (rObj.name.indexOf('Pooja') !== -1 || rObj.name.indexOf('Prayer') !== -1) ? '🪔 ' :
+                  (rObj.name.indexOf('Toilet') !== -1 || rObj.name.indexOf('Bath') !== -1) ? '🚿 ' :
                     (rObj.name.indexOf('Dress') !== -1 || rObj.name.indexOf('Wardrobe') !== -1) ? '👔 ' :
-                    (rObj.name.indexOf('Store') !== -1 || rObj.name.indexOf('Pantry') !== -1) ? '📦 ' :
-                    (rObj.name.indexOf('Sitout') !== -1 || rObj.name.indexOf('Balcony') !== -1) ? '🌿 ' : '🚪 ';
+                      (rObj.name.indexOf('Store') !== -1 || rObj.name.indexOf('Pantry') !== -1) ? '📦 ' :
+                        (rObj.name.indexOf('Sitout') !== -1 || rObj.name.indexOf('Balcony') !== -1) ? '🌿 ' : '🚪 ';
 
         html += '<button class="room-filter-pill' + (isThisRoomActive ? ' is-active' : '') + '" data-room="' + rObj.id + '">' +
           rIcon + rObj.name + ' <span class="room-pill-badge">' + rUnitsCount + ' units' + rSubtotalStr + '</span>' +
@@ -9254,13 +9254,13 @@
         '<span style="font-size:11px;color:#94A3B8">.00</span>' +
         '</div></td></tr>' +
         (commCharges.selectedAddons && commCharges.selectedAddons.length ? ('<tr id="commRowAccessoriesList"><td colspan="4"></td><td colspan="7" style="background:#FAF6F0;padding:8px 14px;font-size:11.5px;color:#334155;border-left:3px solid #08231B;">' +
-          commCharges.selectedAddons.map(function(it){
+          commCharges.selectedAddons.map(function (it) {
             var q = it.qty !== undefined ? it.qty : 1;
             var r = (it.customRate !== undefined && it.customRate !== null && it.customRate !== '') ? Number(it.customRate) : Number(it.rate || 0);
             var a = it.amount !== undefined ? Number(it.amount) : Math.round(q * r);
             var uText = (it.unit === 'meter') ? (q + ' meters @ ₹' + r.toLocaleString('en-IN') + '/m') :
-                        ((it.unit === 'sqft') ? (q + ' sq.ft @ ₹' + r.toLocaleString('en-IN') + '/sqft') :
-                        ('Qty: ' + q + (r > 0 ? (' @ ₹' + r.toLocaleString('en-IN')) : '')));
+              ((it.unit === 'sqft') ? (q + ' sq.ft @ ₹' + r.toLocaleString('en-IN') + '/sqft') :
+                ('Qty: ' + q + (r > 0 ? (' @ ₹' + r.toLocaleString('en-IN')) : '')));
             return '<div style="margin:2px 0;">• <b>' + (it.name || 'Accessory') + '</b> (' + uText + ') &mdash; ₹' + a.toLocaleString('en-IN') + '</div>';
           }).join('') +
           '</td></tr>') : '') +
@@ -9281,13 +9281,13 @@
         '<span style="font-size:11px;color:#94A3B8">.00</span>' +
         '</div></td></tr>' +
         (commCharges.selectedAddonsSet2 && commCharges.selectedAddonsSet2.length ? ('<tr id="commRowAccessoriesSet2List"><td colspan="4"></td><td colspan="7" style="background:#F0FDFA;padding:8px 14px;font-size:11.5px;color:#134E4A;border-left:3px solid #0F766E;">' +
-          commCharges.selectedAddonsSet2.map(function(it){
+          commCharges.selectedAddonsSet2.map(function (it) {
             var q = it.qty !== undefined ? it.qty : 1;
             var r = (it.customRate !== undefined && it.customRate !== null && it.customRate !== '') ? Number(it.customRate) : Number(it.rate || 0);
             var a = it.amount !== undefined ? Number(it.amount) : Math.round(q * r);
             var uText = (it.unit === 'meter') ? (q + ' meters @ ₹' + r.toLocaleString('en-IN') + '/m') :
-                        ((it.unit === 'sqft') ? (q + ' sq.ft @ ₹' + r.toLocaleString('en-IN') + '/sqft') :
-                        ('Qty: ' + q + (r > 0 ? (' @ ₹' + r.toLocaleString('en-IN')) : '')));
+              ((it.unit === 'sqft') ? (q + ' sq.ft @ ₹' + r.toLocaleString('en-IN') + '/sqft') :
+                ('Qty: ' + q + (r > 0 ? (' @ ₹' + r.toLocaleString('en-IN')) : '')));
             return '<div style="margin:2px 0;">• <b>' + (it.name || 'Accessory') + '</b> (' + uText + ') &mdash; ₹' + a.toLocaleString('en-IN') + '</div>';
           }).join('') +
           '</td></tr>') : '') +
@@ -9308,7 +9308,7 @@
         '<span style="font-size:11px;color:#94A3B8">.00</span>' +
         '</div></td></tr>' +
         (commCharges.selectedCustomAddons && commCharges.selectedCustomAddons.length ? ('<tr id="commRowCustomAddonsList"><td colspan="4"></td><td colspan="7" style="background:#FAF6F0;padding:8px 14px;font-size:11.5px;color:#334155;border-left:3px solid #047857;">' +
-          commCharges.selectedCustomAddons.map(function(ap){
+          commCharges.selectedCustomAddons.map(function (ap) {
             var gBadge = ap.grade === 'premium' ? ' <span style="color:#B45309;font-weight:700;">[⭐ Premium]</span>' : ' <span style="color:#0369A1;font-weight:700;">[⚪ Regular]</span>';
             var r = (ap.rate !== undefined && ap.rate !== null && ap.rate !== '') ? Number(ap.rate) : 0;
             var dimText = (ap.length > 0 && ap.width > 0)
@@ -10144,7 +10144,7 @@
           var normCatName = (catalog[k].name || '').toLowerCase().replace(/[\s\-_]+/g, '');
           var normCatId = (catalog[k].id || '').toLowerCase().replace(/[\s\-_]+/g, '');
           if (normCatName === normTarget || normCatId === normTarget ||
-              normCatName.indexOf(normTarget) !== -1 || normTarget.indexOf(normCatName) !== -1) {
+            normCatName.indexOf(normTarget) !== -1 || normTarget.indexOf(normCatName) !== -1) {
             catalogItem = catalog[k];
             break;
           }
@@ -11344,7 +11344,7 @@
             var binLogo = atob(b64Logo);
             logoBytes = new Uint8Array(binLogo.length);
             for (var lb = 0; lb < binLogo.length; lb++) logoBytes[lb] = binLogo.charCodeAt(lb);
-          } catch (_) {}
+          } catch (_) { }
         }
         if (!logoBytes && typeof document !== 'undefined') {
           var logoEl = document.querySelector('img.tool-logo') || document.querySelector('img.auth-logo') || document.querySelector('img[src*="logo"]');
@@ -11354,7 +11354,7 @@
               var bstr = atob(spl);
               logoBytes = new Uint8Array(bstr.length);
               for (var li = 0; li < bstr.length; li++) logoBytes[li] = bstr.charCodeAt(li);
-            } catch (_) {}
+            } catch (_) { }
           }
         }
         if (!logoBytes && typeof fetch === 'function') {
@@ -11364,7 +11364,7 @@
               var buf = await res.arrayBuffer();
               logoBytes = new Uint8Array(buf);
             }
-          } catch (_) {}
+          } catch (_) { }
         }
 
         // 2. Helper to rasterize SVG into PNG bytes via Canvas
