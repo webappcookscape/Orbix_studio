@@ -6,8 +6,10 @@
   "scripts": {
     "start": "node server/server.js",
     "dev": "node --watch server/server.js",
+    "test": "node tests/test-boot.js && node tests/test-orbix-core.js && node tests/test-orbix-3d.js && node tests/test-3d-hard-refresh.js && node tests/test-incremental-delta-updates.js && node tests/test-material-caching.js && node tests/test-placement-performance.js && node tests/test-room-type-and-routing.js",
+    "build:single": "python build.py && python build.py cupboard-cad.html",
     "start:desktop": "electron electron-main.js",
-    "package:win": "electron-packager . \"OrbixStudio\" --platform=win32 --arch=x64 --out=dist-desktop --overwrite --ignore=\"dist-desktop\"",
+    "package:win": "electron-packager . \"OrbixStudio\" --platform=win32 --arch=x64 --out=dist-desktop --overwrite --ignore=\"(dist-desktop|tests|docs|renders|exports|scripts|Master-Template\\.pptx|cupboard-cad\\.html|dist-single\\.html)\"",
     "dist:win": "electron-builder --win --x64",
     "prisma:generate": "prisma generate",
     "postinstall": "prisma generate"
@@ -18,6 +20,18 @@
     "directories": {
       "output": "dist-desktop"
     },
+    "files": [
+      "**/*",
+      "!tests/**",
+      "!docs/**",
+      "!renders/**",
+      "!exports/**",
+      "!scripts/**",
+      "!Master-Template.pptx",
+      "!dist-single.html",
+      "!cupboard-cad.html",
+      "!dist-desktop*/**"
+    ],
     "win": {
       "target": [
         "nsis",

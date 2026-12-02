@@ -3,7 +3,7 @@
    Offline CAD engine, cache-first app shell & resilient background sync
    ═══════════════════════════════════════════════════════════════════════════════ */
 
-const CACHE_NAME = 'orbix-studio-v61';
+const CACHE_NAME = 'orbix-studio-v63';
 const STATIC_ASSETS = [
   './',
   './logo.jpeg',
@@ -106,11 +106,11 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 2. Local Static Assets & App Shell:
-  // - Versioned (?v=...) JS/CSS, /assets/*, and images: Cache-First for instant repeat loads!
-  // - HTML / SPA navigation & unversioned files: Network-First so new deploys appear immediately.
+  // - Heavy static textures, unit icons, A4 drawings, /assets/*, and media: Cache-First for instant repeat loads!
+  // - Mutable app logic (app.js, orbix-*.js, style.css, HTML): Network-First so new deploys appear immediately.
   if (url.origin === location.origin) {
     const isImmutableVersioned =
-      url.search.indexOf('v=') !== -1 ||
+      (url.search.indexOf('v=') !== -1 && /(textures|unit-icons|a4-drawings)/i.test(url.pathname)) ||
       url.pathname.indexOf('/assets/') === 0 ||
       /\.(png|jpg|jpeg|gif|svg|webp|ico|woff2?|glb|gltf)$/i.test(url.pathname);
 

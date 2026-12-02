@@ -8034,14 +8034,14 @@ body.role-employee #adminCreateEmpBox,
       var api = {
         load3DTextures: function () {
           var tasks = [];
-          if (!window.ORBIX_DADO_TEXTURES) tasks.push(loadScript('orbix-dado-textures.js?v=59'));
-          if (!window.ORBIX_FLOOR_TEXTURES) tasks.push(loadScript('orbix-floor-textures.js?v=59'));
-          if (!window.ORBIX_COUNTERTOP_TEXTURES) tasks.push(loadScript('orbix-countertop-textures.js?v=59'));
+          if (!window.ORBIX_DADO_TEXTURES) tasks.push(loadScript('orbix-dado-textures.js?v=63'));
+          if (!window.ORBIX_FLOOR_TEXTURES) tasks.push(loadScript('orbix-floor-textures.js?v=63'));
+          if (!window.ORBIX_COUNTERTOP_TEXTURES) tasks.push(loadScript('orbix-countertop-textures.js?v=63'));
           return tasks.length ? Promise.all(tasks) : Promise.resolve([]);
         },
         loadA4Drawings: function () {
           if (window.OrbixA4Drawings) return Promise.resolve(true);
-          return loadScript('orbix-a4-drawings.js?v=59');
+          return loadScript('orbix-a4-drawings.js?v=63');
         }
       };
       // Gently warm 3D texture packs in the background after initial page load and authentication complete
@@ -8051,11 +8051,11 @@ body.role-employee #adminCreateEmpBox,
             if (typeof window.requestIdleCallback === 'function') {
               window.requestIdleCallback(function () {
                 if (!window.ORBIX_DADO_TEXTURES) {
-                  loadScript('orbix-dado-textures.js?v=59').then(function () {
+                  loadScript('orbix-dado-textures.js?v=63').then(function () {
                     if (!window.ORBIX_FLOOR_TEXTURES) {
-                      loadScript('orbix-floor-textures.js?v=59').then(function () {
+                      loadScript('orbix-floor-textures.js?v=63').then(function () {
                         if (!window.ORBIX_COUNTERTOP_TEXTURES) {
-                          loadScript('orbix-countertop-textures.js?v=59');
+                          loadScript('orbix-countertop-textures.js?v=63');
                         }
                       });
                     }

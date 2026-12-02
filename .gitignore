@@ -27,3 +27,5 @@ __pycache__/
 *.pyc
 exports/
 exported-project.json
+scratch/
+*.tmp
