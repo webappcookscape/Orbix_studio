@@ -114,22 +114,22 @@ function fireCanvasEvent(type, screenX, screenY, extra) {
   }
 }
 
-// ─── TEST 1: Sunlight & Spotlight Default 0 (Manually all time 0) ─────────────
-console.log('[Test 1] Sunlight & Spotlight Default 0 Verification');
+// ─── TEST 1: Sunlight & Spotlight Default -1.5 (min="-2", clean negative dimming) ─
+console.log('[Test 1] Sunlight & Spotlight Default -1.5 Verification');
 const indexHtml = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 const orbix3dJs = fs.readFileSync(path.join(__dirname, '../orbix-3d.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(__dirname, '../app.js'), 'utf8');
 const orbixUiJs = fs.readFileSync(path.join(__dirname, '../orbix-ui.js'), 'utf8');
 
-assert(indexHtml.includes('id="sunlightSlider" min="0" max="3" step="0.1" value="0"'), 'Sunlight slider HTML must default to 0');
-assert(indexHtml.includes('id="spotlightSlider" min="0" max="3" step="0.1" value="0"'), 'Spotlight slider HTML must default to 0');
-assert(!orbix3dJs.includes('window.spotlightIntensity !== undefined) ? parseFloat(window.spotlightIntensity) : 1.0'), 'orbix-3d must fallback spotlightIntensity to 0, not 1.0');
-assert(orbix3dJs.includes('window.spotlightIntensity !== undefined) ? parseFloat(window.spotlightIntensity) : 0'), 'orbix-3d must fallback spotlightIntensity to 0');
-assert(appJs.includes('var sunIntensity = (window.sunlightIntensity !== undefined && isFinite(parseFloat(window.sunlightIntensity))) ? parseFloat(window.sunlightIntensity) : 0;'), 'setTimeOfDay must preserve manual/0 sunIntensity');
-assert(appJs.includes('var spotIntensity = (window.spotlightIntensity !== undefined && isFinite(parseFloat(window.spotlightIntensity))) ? parseFloat(window.spotlightIntensity) : 0;'), 'setTimeOfDay must preserve manual/0 spotIntensity');
-assert(orbixUiJs.includes('if (window.sunlightIntensity === undefined) window.sunlightIntensity = 0;'), 'orbix-ui must init sunlightIntensity to 0');
-assert(orbixUiJs.includes('if (window.spotlightIntensity === undefined) window.spotlightIntensity = 0;'), 'orbix-ui must init spotlightIntensity to 0');
-console.log('✓ Test 1 PASSED: Sunlight & Spotlight default to 0 across HTML, UI, 3D lights, and time-of-day presets.\n');
+assert(indexHtml.includes('id="sunlightSlider" min="-2" max="3" step="0.1" value="-1.5"'), 'Sunlight slider HTML must allow min=-2 and default to -1.5');
+assert(indexHtml.includes('id="spotlightSlider" min="-2" max="3" step="0.1" value="-1.5"'), 'Spotlight slider HTML must allow min=-2 and default to -1.5');
+assert(orbix3dJs.includes('? parseFloat(window.spotlightIntensity) : -1.5') && orbix3dJs.includes('Math.max(0, rawSpotVal)'), 'orbix-3d must default spotlightIntensity to -1.5 and clamp negative spot intensity >= 0');
+assert(appJs.includes('window.sunlightIntensity !== undefined) ? parseFloat(window.sunlightIntensity) : -1.5'), 'app.js must default sunlightIntensity to -1.5');
+assert(appJs.includes('window.spotlightIntensity !== undefined) ? parseFloat(window.spotlightIntensity) : -1.5'), 'app.js must default spotlightIntensity to -1.5');
+assert(appJs.includes('function applySceneLightingLevels(doRender)'), 'app.js must use applySceneLightingLevels for negative dimming');
+assert(orbixUiJs.includes('if (window.sunlightIntensity === undefined) window.sunlightIntensity = -1.5;'), 'orbix-ui must init sunlightIntensity to -1.5');
+assert(orbixUiJs.includes('if (window.spotlightIntensity === undefined) window.spotlightIntensity = -1.5;'), 'orbix-ui must init spotlightIntensity to -1.5');
+console.log('✓ Test 1 PASSED: Sunlight & Spotlight default to -1.5 across HTML, UI, 3D lights, and time-of-day presets.\n');
 
 // ─── TEST 2: Spacebar Wall Adjustment (Middle / Upper / Lower) ───────────────
 console.log('[Test 2] Spacebar Wall Alignment During 2D Wall Creation');

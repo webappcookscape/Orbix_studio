@@ -68,14 +68,19 @@
           <div style="position:relative;display:flex;align-items:center;">
             <input type="password" id="authPassword" class="form-input" placeholder="Enter password" required
               autocomplete="current-password" style="padding-right:42px;width:100%;">
-            <button type="button" class="pw-toggle-btn" data-pw-target="authPassword" aria-label="Show password" aria-pressed="false" title="Show password"
+            <button type="button" class="pw-toggle-btn" data-pw-target="authPassword" aria-label="Show password"
+              aria-pressed="false" title="Show password"
               style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;padding:4px;cursor:pointer;color:#64748B;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;">
-              <svg class="pw-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg class="pw-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                 <circle cx="12" cy="12" r="3"></circle>
               </svg>
-              <svg class="pw-eye-closed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
-                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+              <svg class="pw-eye-closed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+                <path
+                  d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24">
+                </path>
                 <line x1="1" y1="1" x2="23" y2="23"></line>
               </svg>
             </button>
@@ -98,7 +103,8 @@
             <span style="height:1px;background:#334155;flex:1;"></span>
           </div>
 
-          <button type="button" class="btn secondary big" id="authOfflineBtn" style="width:100%;margin-top:2px;display:flex;align-items:center;justify-content:center;gap:8px;background:#1E293B;border:1px solid #334155;color:#E2E8F0;font-weight:600;padding:11px;border-radius:8px;cursor:pointer;">
+          <button type="button" class="btn secondary big" id="authOfflineBtn"
+            style="width:100%;margin-top:2px;display:flex;align-items:center;justify-content:center;gap:8px;background:#1E293B;border:1px solid #334155;color:#E2E8F0;font-weight:600;padding:11px;border-radius:8px;cursor:pointer;">
             <span>💻</span> Continue in Offline / Local Mode
           </button>
         </div>
@@ -114,8 +120,12 @@
         <span class="tool-name">Orbix&nbsp;Studio</span>
       </div>
       <div class="views-scroll-wrap" id="viewsScrollWrap">
-        <button type="button" class="nav-scroll-arrow nav-scroll-left" id="navScrollLeftBtn" aria-label="Scroll menu left" title="Scroll menu left" hidden>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        <button type="button" class="nav-scroll-arrow nav-scroll-left" id="navScrollLeftBtn"
+          aria-label="Scroll menu left" title="Scroll menu left" hidden>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
         </button>
         <nav class="views" id="topbarViewsNav" aria-label="View">
           <button class="vtab is-on" data-view="home">Home</button>
@@ -126,8 +136,12 @@
           <button class="vtab" data-view="quote-history" id="vtab-quote-history">Quote History</button>
           <button class="vtab" data-view="logs" id="vtab-logs" hidden style="display:none;">Logs</button>
         </nav>
-        <button type="button" class="nav-scroll-arrow nav-scroll-right" id="navScrollRightBtn" aria-label="Scroll menu right" title="Scroll menu right" hidden>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        <button type="button" class="nav-scroll-arrow nav-scroll-right" id="navScrollRightBtn"
+          aria-label="Scroll menu right" title="Scroll menu right" hidden>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
         </button>
       </div>
       <div class="topacts">
@@ -144,15 +158,20 @@
           <span class="save-dot"></span>
           <span class="save-text">Auto-save 15s</span>
         </div>
-        <div id="liveSyncPresencePill" class="live-sync-pill" hidden style="display:none !important;" title="Real-time multi-device collaboration active">
+        <div id="liveSyncPresencePill" class="live-sync-pill" hidden style="display:none !important;"
+          title="Real-time multi-device collaboration active">
           <span class="live-pulse-dot"></span>
           <span id="liveSyncPresenceText" class="live-sync-text">Live Sync</span>
         </div>
         <div class="topbar-auth-group">
-          <button type="button" class="user-avatar-btn" id="userAvatarBtn" aria-haspopup="menu" aria-expanded="false" title="Account &amp; Logout">
+          <button type="button" class="user-avatar-btn" id="userAvatarBtn" aria-haspopup="menu" aria-expanded="false"
+            title="Account &amp; Logout">
             <span class="u-avatar">CA</span>
             <span class="u-role-pill badge-admin">Admin</span>
-            <svg class="u-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            <svg class="u-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
           </button>
         </div>
       </div>
@@ -173,12 +192,21 @@
       </div>
       <div class="uqm-actions">
         <button type="button" class="uqm-item" id="uqOpenProfileBtn" role="menuitem">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
           <span id="uqProfileLabel">Profile &amp; Team Settings</span>
         </button>
         <div class="uqm-sep"></div>
         <button type="button" class="uqm-item uqm-logout" id="userLogoutBtn" role="menuitem">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
           <span>Logout</span>
         </button>
       </div>
@@ -224,15 +252,19 @@
                     <circle cx="11" cy="11" r="8" />
                     <line x1="21" y1="21" x2="16.65" y2="16.65" />
                   </svg>
-                  <input type="text" id="projectSearchInput" placeholder="Search by title, client, phone, CP code, BH or user..."
-                    autocomplete="off">
-                  <button type="button" class="psearch-clear-btn" id="projectSearchClearBtn" title="Clear search" aria-label="Clear search" hidden>&times;</button>
+                  <input type="text" id="projectSearchInput"
+                    placeholder="Search by title, client, phone, CP code, BH or user..." autocomplete="off">
+                  <button type="button" class="psearch-clear-btn" id="projectSearchClearBtn" title="Clear search"
+                    aria-label="Clear search" hidden>&times;</button>
                 </div>
 
                 <div class="pfilters">
-                  <button type="button" class="pfilter-btn is-active" data-filter="all">All Projects <span class="pfilter-cnt" data-filter-count="all">0</span></button>
-                  <button type="button" class="pfilter-btn" data-filter="mine">My Projects <span class="pfilter-cnt" data-filter-count="mine">0</span></button>
-                  <button type="button" class="pfilter-btn" data-filter="shared">Shared with Me <span class="pfilter-cnt" data-filter-count="shared">0</span></button>
+                  <button type="button" class="pfilter-btn is-active" data-filter="all">All Projects <span
+                      class="pfilter-cnt" data-filter-count="all">0</span></button>
+                  <button type="button" class="pfilter-btn" data-filter="mine">My Projects <span class="pfilter-cnt"
+                      data-filter-count="mine">0</span></button>
+                  <button type="button" class="pfilter-btn" data-filter="shared">Shared with Me <span
+                      class="pfilter-cnt" data-filter-count="shared">0</span></button>
                 </div>
               </div>
 
@@ -241,19 +273,23 @@
                   <span class="pfilter-bar-lbl">Filter by:</span>
                   <!-- Filter by BH -->
                   <div class="pdropdown-wrap" id="bhFilterWrap">
-                    <button type="button" class="pdropdown-btn" id="bhFilterBtn" aria-haspopup="listbox" aria-expanded="false">
-                      <svg class="pdd-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <button type="button" class="pdropdown-btn" id="bhFilterBtn" aria-haspopup="listbox"
+                      aria-expanded="false">
+                      <svg class="pdd-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
                       </svg>
                       <span class="pdd-label" id="bhFilterLabel">Filter by BH</span>
                       <span class="pdd-clear" id="bhFilterClear" title="Clear BH filter" hidden>&times;</span>
-                      <svg class="pdd-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <svg class="pdd-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="6 9 12 15 18 9"></polyline>
                       </svg>
                     </button>
                     <div class="pdropdown-menu" id="bhFilterMenu" role="listbox" hidden>
                       <div class="pdropdown-search-wrap">
-                        <input type="text" class="pdropdown-search" id="bhFilterSearch" placeholder="Search BH name..." autocomplete="off">
+                        <input type="text" class="pdropdown-search" id="bhFilterSearch" placeholder="Search BH name..."
+                          autocomplete="off">
                       </div>
                       <div class="pdropdown-list" id="bhFilterList"></div>
                     </div>
@@ -261,26 +297,31 @@
 
                   <!-- Filter by User (Creator) -->
                   <div class="pdropdown-wrap" id="userFilterWrap">
-                    <button type="button" class="pdropdown-btn" id="userFilterBtn" aria-haspopup="listbox" aria-expanded="false">
-                      <svg class="pdd-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <button type="button" class="pdropdown-btn" id="userFilterBtn" aria-haspopup="listbox"
+                      aria-expanded="false">
+                      <svg class="pdd-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                         <circle cx="12" cy="7" r="4"></circle>
                       </svg>
                       <span class="pdd-label" id="userFilterLabel">Filter by User</span>
                       <span class="pdd-clear" id="userFilterClear" title="Clear user filter" hidden>&times;</span>
-                      <svg class="pdd-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <svg class="pdd-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="6 9 12 15 18 9"></polyline>
                       </svg>
                     </button>
                     <div class="pdropdown-menu" id="userFilterMenu" role="listbox" hidden>
                       <div class="pdropdown-search-wrap">
-                        <input type="text" class="pdropdown-search" id="userFilterSearch" placeholder="Search created by..." autocomplete="off">
+                        <input type="text" class="pdropdown-search" id="userFilterSearch"
+                          placeholder="Search created by..." autocomplete="off">
                       </div>
                       <div class="pdropdown-list" id="userFilterList"></div>
                     </div>
                   </div>
 
-                  <button type="button" class="pfilter-reset-btn" id="clearProjectFiltersBtn" hidden>Clear Filters</button>
+                  <button type="button" class="pfilter-reset-btn" id="clearProjectFiltersBtn" hidden>Clear
+                    Filters</button>
                 </div>
 
                 <div class="ptoolbar-meta" id="projectsRangeSummary"></div>
@@ -308,11 +349,16 @@
                   <h2 class="section-title">Quote History</h2>
                   <span class="pcount-badge" id="qhTotalBadge">0 quotes</span>
                 </div>
-                <p class="qh-hero-sub">Track every quotation link with creator details, Business Head assignment, generation milestones, and live client opens.</p>
+                <p class="qh-hero-sub">Track every quotation link with creator details, Business Head assignment,
+                  generation milestones, and live client opens.</p>
               </div>
               <div class="psection-acts" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 <button type="button" class="btn qh-btn-outline" id="qhExportCsvBtn">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
                   <span>Export CSV</span>
                 </button>
                 <button type="button" class="btn primary" id="qhRefreshBtn">&circlearrowright; Refresh</button>
@@ -325,7 +371,12 @@
                 <div class="qh-kpi-top">
                   <span class="qh-kpi-lbl">Total Quotes</span>
                   <span class="qh-kpi-ico qh-ico-slate">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                      <polyline points="14 2 14 8 20 8"></polyline>
+                      <line x1="16" y1="13" x2="8" y2="13"></line>
+                      <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
                   </span>
                 </div>
                 <strong class="qh-kpi-val" id="qhKpiTotal">0</strong>
@@ -335,7 +386,10 @@
                 <div class="qh-kpi-top">
                   <span class="qh-kpi-lbl">Active Client Links</span>
                   <span class="qh-kpi-ico qh-ico-blue">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                    </svg>
                   </span>
                 </div>
                 <strong class="qh-kpi-val qh-kpi-blue" id="qhKpiActive">0</strong>
@@ -345,7 +399,10 @@
                 <div class="qh-kpi-top">
                   <span class="qh-kpi-lbl">Opened by Clients</span>
                   <span class="qh-kpi-ico qh-ico-green">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                      <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
                   </span>
                 </div>
                 <strong class="qh-kpi-val qh-kpi-green" id="qhKpiOpened">0</strong>
@@ -358,7 +415,9 @@
                 <div class="qh-kpi-top">
                   <span class="qh-kpi-lbl">Total Client Opens</span>
                   <span class="qh-kpi-ico qh-ico-red">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                    </svg>
                   </span>
                 </div>
                 <strong class="qh-kpi-val qh-kpi-red" id="qhKpiViews">0</strong>
@@ -374,16 +433,23 @@
                     <circle cx="11" cy="11" r="8" />
                     <line x1="21" y1="21" x2="16.65" y2="16.65" />
                   </svg>
-                  <input type="text" id="qhSearchInput" placeholder="Search by client, quote code, user, BH, phone or location..." autocomplete="off">
-                  <button type="button" class="psearch-clear-btn" id="qhSearchClearBtn" title="Clear search" aria-label="Clear search" hidden>&times;</button>
+                  <input type="text" id="qhSearchInput"
+                    placeholder="Search by client, quote code, user, BH, phone or location..." autocomplete="off">
+                  <button type="button" class="psearch-clear-btn" id="qhSearchClearBtn" title="Clear search"
+                    aria-label="Clear search" hidden>&times;</button>
                 </div>
 
                 <div class="pfilters">
-                  <button type="button" class="pfilter-btn qh-status-btn is-active" data-qh-status="all">All <span class="pfilter-cnt" data-qh-count="all">0</span></button>
-                  <button type="button" class="pfilter-btn qh-status-btn" data-qh-status="opened">Opened <span class="pfilter-cnt" data-qh-count="opened">0</span></button>
-                  <button type="button" class="pfilter-btn qh-status-btn" data-qh-status="unopened">Not Opened <span class="pfilter-cnt" data-qh-count="unopened">0</span></button>
-                  <button type="button" class="pfilter-btn qh-status-btn" data-qh-status="pending">Pending <span class="pfilter-cnt" data-qh-count="pending">0</span></button>
-                  <button type="button" class="pfilter-btn qh-status-btn" data-qh-status="active">Active <span class="pfilter-cnt" data-qh-count="active">0</span></button>
+                  <button type="button" class="pfilter-btn qh-status-btn is-active" data-qh-status="all">All <span
+                      class="pfilter-cnt" data-qh-count="all">0</span></button>
+                  <button type="button" class="pfilter-btn qh-status-btn" data-qh-status="opened">Opened <span
+                      class="pfilter-cnt" data-qh-count="opened">0</span></button>
+                  <button type="button" class="pfilter-btn qh-status-btn" data-qh-status="unopened">Not Opened <span
+                      class="pfilter-cnt" data-qh-count="unopened">0</span></button>
+                  <button type="button" class="pfilter-btn qh-status-btn" data-qh-status="pending">Pending <span
+                      class="pfilter-cnt" data-qh-count="pending">0</span></button>
+                  <button type="button" class="pfilter-btn qh-status-btn" data-qh-status="active">Active <span
+                      class="pfilter-cnt" data-qh-count="active">0</span></button>
                 </div>
               </div>
 
@@ -392,15 +458,23 @@
                   <span class="pfilter-bar-lbl">Filter by:</span>
                   <!-- Filter by BH -->
                   <div class="pdropdown-wrap">
-                    <button type="button" class="pdropdown-btn" id="qhBhFilterBtn" aria-haspopup="listbox" aria-expanded="false">
-                      <svg class="pdd-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                    <button type="button" class="pdropdown-btn" id="qhBhFilterBtn" aria-haspopup="listbox"
+                      aria-expanded="false">
+                      <svg class="pdd-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                      </svg>
                       <span class="pdd-label" id="qhBhFilterLabel">Filter by BH</span>
                       <span class="pdd-clear" id="qhBhFilterClear" title="Clear BH filter" hidden>&times;</span>
-                      <svg class="pdd-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                      <svg class="pdd-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                      </svg>
                     </button>
                     <div class="pdropdown-menu" id="qhBhFilterMenu" role="listbox" hidden>
                       <div class="pdropdown-search-wrap">
-                        <input type="text" class="pdropdown-search" id="qhBhFilterSearch" placeholder="Search BH name..." autocomplete="off">
+                        <input type="text" class="pdropdown-search" id="qhBhFilterSearch"
+                          placeholder="Search BH name..." autocomplete="off">
                       </div>
                       <div class="pdropdown-list" id="qhBhFilterList"></div>
                     </div>
@@ -408,15 +482,24 @@
 
                   <!-- Filter by User -->
                   <div class="pdropdown-wrap">
-                    <button type="button" class="pdropdown-btn" id="qhUserFilterBtn" aria-haspopup="listbox" aria-expanded="false">
-                      <svg class="pdd-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    <button type="button" class="pdropdown-btn" id="qhUserFilterBtn" aria-haspopup="listbox"
+                      aria-expanded="false">
+                      <svg class="pdd-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                      </svg>
                       <span class="pdd-label" id="qhUserFilterLabel">Filter by User</span>
                       <span class="pdd-clear" id="qhUserFilterClear" title="Clear user filter" hidden>&times;</span>
-                      <svg class="pdd-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                      <svg class="pdd-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                      </svg>
                     </button>
                     <div class="pdropdown-menu" id="qhUserFilterMenu" role="listbox" hidden>
                       <div class="pdropdown-search-wrap">
-                        <input type="text" class="pdropdown-search" id="qhUserFilterSearch" placeholder="Search user name..." autocomplete="off">
+                        <input type="text" class="pdropdown-search" id="qhUserFilterSearch"
+                          placeholder="Search user name..." autocomplete="off">
                       </div>
                       <div class="pdropdown-list" id="qhUserFilterList"></div>
                     </div>
@@ -466,11 +549,16 @@
                   <h2 class="section-title">Application Logs</h2>
                   <span class="pcount-badge" id="logsTotalBadge">0 logs</span>
                 </div>
-                <p class="qh-hero-sub">Complete date-wise record of logins, project changes, quotations, exports, and client portal events. View or delete logs only.</p>
+                <p class="qh-hero-sub">Complete date-wise record of logins, project changes, quotations, exports, and
+                  client portal events. View or delete logs only.</p>
               </div>
               <div class="psection-acts" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 <button type="button" class="btn qh-btn-outline" id="logsExportCsvBtn">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
                   <span>Export CSV</span>
                 </button>
                 <button type="button" class="btn primary" id="logsRefreshBtn">&circlearrowright; Refresh</button>
@@ -483,7 +571,12 @@
                 <div class="qh-kpi-top">
                   <span class="qh-kpi-lbl">Total Recorded Logs</span>
                   <span class="qh-kpi-ico qh-ico-slate">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                      <polyline points="14 2 14 8 20 8"></polyline>
+                      <line x1="16" y1="13" x2="8" y2="13"></line>
+                      <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
                   </span>
                 </div>
                 <strong class="qh-kpi-val" id="logsKpiTotal">0</strong>
@@ -493,7 +586,12 @@
                 <div class="qh-kpi-top">
                   <span class="qh-kpi-lbl">Today's Activity</span>
                   <span class="qh-kpi-ico qh-ico-blue">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                      <line x1="16" y1="2" x2="16" y2="6"></line>
+                      <line x1="8" y1="2" x2="8" y2="6"></line>
+                      <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
                   </span>
                 </div>
                 <strong class="qh-kpi-val qh-kpi-blue" id="logsKpiToday">0</strong>
@@ -503,7 +601,9 @@
                 <div class="qh-kpi-top">
                   <span class="qh-kpi-lbl">Auth &amp; Client Portal</span>
                   <span class="qh-kpi-ico qh-ico-green">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    </svg>
                   </span>
                 </div>
                 <strong class="qh-kpi-val qh-kpi-green" id="logsKpiAuth">0</strong>
@@ -513,7 +613,11 @@
                 <div class="qh-kpi-top">
                   <span class="qh-kpi-lbl">Deletions &amp; Errors</span>
                   <span class="qh-kpi-ico qh-ico-red">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="12" y1="8" x2="12" y2="12"></line>
+                      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
                   </span>
                 </div>
                 <strong class="qh-kpi-val qh-kpi-red" id="logsKpiAlerts">0</strong>
@@ -529,15 +633,19 @@
                     <circle cx="11" cy="11" r="8" />
                     <line x1="21" y1="21" x2="16.65" y2="16.65" />
                   </svg>
-                  <input type="text" id="logsSearchInput" placeholder="Search by user, email, action, endpoint, IP, or status..." autocomplete="off">
-                  <button type="button" class="psearch-clear-btn" id="logsSearchClearBtn" title="Clear search" aria-label="Clear search" hidden>&times;</button>
+                  <input type="text" id="logsSearchInput"
+                    placeholder="Search by user, email, action, endpoint, IP, or status..." autocomplete="off">
+                  <button type="button" class="psearch-clear-btn" id="logsSearchClearBtn" title="Clear search"
+                    aria-label="Clear search" hidden>&times;</button>
                 </div>
 
                 <div class="logs-date-controls">
                   <div class="pfilters">
-                    <button type="button" class="pfilter-btn logs-preset-btn is-active" data-logs-preset="all">All Dates</button>
+                    <button type="button" class="pfilter-btn logs-preset-btn is-active" data-logs-preset="all">All
+                      Dates</button>
                     <button type="button" class="pfilter-btn logs-preset-btn" data-logs-preset="today">Today</button>
-                    <button type="button" class="pfilter-btn logs-preset-btn" data-logs-preset="yesterday">Yesterday</button>
+                    <button type="button" class="pfilter-btn logs-preset-btn"
+                      data-logs-preset="yesterday">Yesterday</button>
                     <button type="button" class="pfilter-btn logs-preset-btn" data-logs-preset="7d">Last 7 Days</button>
                   </div>
                   <label class="logs-date-picker-wrap" title="Filter by specific date">
@@ -562,7 +670,13 @@
                     <span>Select Page</span>
                   </label>
                   <button type="button" class="logs-del-selected-btn" id="logsDeleteSelectedBtn" disabled>
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.2">
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                      <path d="M10 11v6"></path>
+                      <path d="M14 11v6"></path>
+                    </svg>
                     <span>Delete Selected</span>
                   </button>
                   <div class="ptoolbar-meta" id="logsRangeSummary"></div>
@@ -642,8 +756,11 @@
               <button type="button" class="stage-nav-btn" id="float3dZoomIn" title="Zoom In (+)">➕</button>
               <button type="button" class="stage-nav-btn" id="float3dZoomOut" title="Zoom Out (-)">➖</button>
               <button type="button" class="stage-nav-btn" id="float3dReset" title="Re-Centre (Home)">🎯</button>
-              <button type="button" class="stage-nav-btn" id="float3dPan" title="Pan View (Right-Click Drag or Left-Click in Pan mode)">✋</button>
-              <button type="button" class="stage-nav-btn" id="float3dHardRefresh" title="Hard Refresh 3D: Rebuild 3D scene from latest 2D Plan (Alt+R)" style="background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;font-weight:bold;">🔄</button>
+              <button type="button" class="stage-nav-btn" id="float3dPan"
+                title="Pan View (Right-Click Drag or Left-Click in Pan mode)">✋</button>
+              <button type="button" class="stage-nav-btn" id="float3dHardRefresh"
+                title="Hard Refresh 3D: Rebuild 3D scene from latest 2D Plan (Alt+R)"
+                style="background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;font-weight:bold;">🔄</button>
             </div>
           </div>
 
@@ -706,8 +823,11 @@
               <!-- 4K Ultra Render Export & Cloud Raytracing -->
               <div class="cp-pill-group">
                 <button type="button" class="cp-render-btn" id="cpExport4KBtn">📸 4K Canvas Snapshot</button>
-                <button type="button" class="cp-render-btn" id="cpCloudRenderBtn" style="background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;font-weight:600;box-shadow:0 2px 8px rgba(2,132,199,0.3);" title="One-click background raytracing on VPS server">⚡ Render in Cloud</button>
-                <button type="button" class="cp-render-btn" id="cpExportCyclesBtn" title="Export complete scene as .cycles.json for Blender Cycles Raytracing">🌀 Export Cycles</button>
+                <button type="button" class="cp-render-btn" id="cpCloudRenderBtn"
+                  style="background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;font-weight:600;box-shadow:0 2px 8px rgba(2,132,199,0.3);"
+                  title="One-click background raytracing on VPS server">⚡ Render in Cloud</button>
+                <button type="button" class="cp-render-btn" id="cpExportCyclesBtn"
+                  title="Export complete scene as .cycles.json for Blender Cycles Raytracing">🌀 Export Cycles</button>
               </div>
             </div>
           </div>
@@ -791,18 +911,18 @@
 
                 <div class="lighting-controls-group"
                   style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.92);padding:2px 8px;border-radius:6px;border:1px solid #cbd5e1;font-size:11.5px;font-weight:600;color:#1e293b;">
-                  <span title="Sunlight Brightness" style="display:inline-flex;align-items:center;gap:3px;">
+                  <span title="Sunlight Brightness (-2.0 to 3.0)" style="display:inline-flex;align-items:center;gap:3px;">
                     <span>☀️ Sun</span>
-                    <input type="range" id="sunlightSlider" min="0" max="3" step="0.1" value="0"
+                    <input type="range" id="sunlightSlider" min="-2" max="3" step="0.1" value="-1.5"
                       style="width:60px;cursor:pointer;vertical-align:middle;">
-                    <span id="sunlightValLabel" style="font-size:10.5px;color:#475569;min-width:20px;">0.0</span>
+                    <span id="sunlightValLabel" style="font-size:10.5px;color:#475569;min-width:26px;">-1.5</span>
                   </span>
                   <span style="color:#cbd5e1;">|</span>
-                  <span title="Spotlight Brightness" style="display:inline-flex;align-items:center;gap:3px;">
+                  <span title="Spotlight Brightness (-2.0 to 3.0)" style="display:inline-flex;align-items:center;gap:3px;">
                     <span>💡 Spot</span>
-                    <input type="range" id="spotlightSlider" min="0" max="3" step="0.1" value="0"
+                    <input type="range" id="spotlightSlider" min="-2" max="3" step="0.1" value="-1.5"
                       style="width:60px;cursor:pointer;vertical-align:middle;">
-                    <span id="spotlightValLabel" style="font-size:10.5px;color:#475569;min-width:20px;">0.0</span>
+                    <span id="spotlightValLabel" style="font-size:10.5px;color:#475569;min-width:26px;">-1.5</span>
                   </span>
                 </div>
 
@@ -1038,8 +1158,10 @@
           <div class="a4-ribbon">
             <div class="a4-ribbon-left">
               <span class="a4-title-tag">🏭 Orbix Production Studio</span>
-              <span id="a4UnitCountBadge" class="a4-stat-badge" title="Active Modular Furniture Units in Project">Units: 0</span>
-              <span id="a4PageCountBadge" class="a4-stat-badge a4-stat-pages" title="Total Production Sheets">Pages: 0</span>
+              <span id="a4UnitCountBadge" class="a4-stat-badge" title="Active Modular Furniture Units in Project">Units:
+                0</span>
+              <span id="a4PageCountBadge" class="a4-stat-badge a4-stat-pages" title="Total Production Sheets">Pages:
+                0</span>
               <div class="a4-nav-group">
                 <button type="button" class="btn small" id="a4PrevBtn" title="Previous Page">◀ Prev</button>
                 <select id="a4PageSelect" class="a4-page-select" title="Select Drawing Page"></select>
@@ -1047,12 +1169,22 @@
               </div>
             </div>
             <div class="a4-ribbon-right">
-              <button type="button" class="btn small" id="a4PaperSizeBtn" title="Switch Sheet Size (A4 Landscape / A3 Landscape)">📐 A4 Landscape</button>
-              <button type="button" class="btn small" id="a4AuditBtn" style="background:#0f766e;color:#fff;border-color:#0d9488;" title="Run Manufacturing Technical Audit & Check Readiness Score">🩺 Technical Audit <span id="a4AuditScoreBadge" style="background:#14b8a6;color:#ffffff;padding:1px 6px;border-radius:10px;font-size:10px;margin-left:4px;font-weight:700;">100%</span></button>
-              <button type="button" class="btn small" id="a4MetaBtn" title="Edit Client, Site, & Production Details">⚙ Edit Title Block</button>
-              <button type="button" class="btn small" id="a4DxfBtn" title="Download AutoCAD DXF for Active Sheet">📐 Download DXF</button>
-              <button type="button" class="btn small" id="a4DxfAllBtn" title="Download All Production Drawing Sheets in One Combined AutoCAD Model Space DXF">📐 All Sheets DXF</button>
-              <button type="button" class="btn small primary" id="a4PdfBtn" title="Download Complete Multi-Page PDF (A4 Landscape)">📥 Download PDF</button>
+              <button type="button" class="btn small" id="a4PaperSizeBtn"
+                title="Switch Sheet Size (A4 Landscape / A3 Landscape)">📐 A4 Landscape</button>
+              <button type="button" class="btn small" id="a4AuditBtn"
+                style="background:#0f766e;color:#fff;border-color:#0d9488;"
+                title="Run Manufacturing Technical Audit & Check Readiness Score">🩺 Technical Audit <span
+                  id="a4AuditScoreBadge"
+                  style="background:#14b8a6;color:#ffffff;padding:1px 6px;border-radius:10px;font-size:10px;margin-left:4px;font-weight:700;">100%</span></button>
+              <button type="button" class="btn small" id="a4MetaBtn" title="Edit Client, Site, & Production Details">⚙
+                Edit Title Block</button>
+              <button type="button" class="btn small" id="a4DxfBtn" title="Download AutoCAD DXF for Active Sheet">📐
+                Download DXF</button>
+              <button type="button" class="btn small" id="a4DxfAllBtn"
+                title="Download All Production Drawing Sheets in One Combined AutoCAD Model Space DXF">📐 All Sheets
+                DXF</button>
+              <button type="button" class="btn small primary" id="a4PdfBtn"
+                title="Download Complete Multi-Page PDF (A4 Landscape)">📥 Download PDF</button>
               <button type="button" class="btn small" id="a4PrintBtn" title="Print Production Book">🖨 Print</button>
             </div>
           </div>
@@ -1139,8 +1271,10 @@
               <div style="display:flex;align-items:center;gap:10px;">
                 <span style="font-size:22px;">🏭</span>
                 <div>
-                  <h3 style="margin:0;font-size:16px;font-weight:700;color:#0f172a;">Manufacturing Technical Audit & Readiness Report</h3>
-                  <p style="margin:2px 0 0 0;font-size:11.5px;color:#64748b;">Factory validation checks for dimensions, panels, materials, clearances & hardware</p>
+                  <h3 style="margin:0;font-size:16px;font-weight:700;color:#0f172a;">Manufacturing Technical Audit &
+                    Readiness Report</h3>
+                  <p style="margin:2px 0 0 0;font-size:11.5px;color:#64748b;">Factory validation checks for dimensions,
+                    panels, materials, clearances & hardware</p>
                 </div>
               </div>
               <button type="button" class="a4-modal-close-btn" id="a4AuditCloseBtn">&times;</button>
@@ -1151,7 +1285,8 @@
               <div class="a4-audit-score-circle" id="a4AuditScoreCircle">100%</div>
               <div class="a4-audit-score-info">
                 <div class="a4-audit-score-title" id="a4AuditScoreTitle">READY FOR FACTORY PRODUCTION</div>
-                <div class="a4-audit-score-sub" id="a4AuditScoreSub">All dimensions, materials, and hardware specifications have passed technical validation.</div>
+                <div class="a4-audit-score-sub" id="a4AuditScoreSub">All dimensions, materials, and hardware
+                  specifications have passed technical validation.</div>
               </div>
             </div>
 
@@ -1177,7 +1312,9 @@
 
             <!-- Audit Verification Checks List -->
             <div class="a4-audit-findings-wrap">
-              <div style="font-size:12px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:8px;letter-spacing:0.3px;">Engineering Check Results</div>
+              <div
+                style="font-size:12px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:8px;letter-spacing:0.3px;">
+                Engineering Check Results</div>
               <div class="a4-audit-findings-list" id="a4AuditFindingsList"></div>
             </div>
 
@@ -1298,16 +1435,19 @@
                   BOQ</span>
               </button>
               <!-- AI Decor Auto-placement Button -->
-              </div>
+            </div>
 
             <div class="plan-toolgroup" style="margin-left:auto;gap:10px;align-items:center;">
               <button class="plan-tool-btn" id="planPlaceNextBtn"
-                title="Place Next: Keep same cabinet active after placement for continuous runs along a wall">⚡ Place Next</button>
+                title="Place Next: Keep same cabinet active after placement for continuous runs along a wall">⚡ Place
+                Next</button>
               <button class="plan-tool-btn" id="planSnapToggleBtn"
                 style="font-weight:700;color:#0369a1;border-color:#0284c7;background:#f0f9ff;"
                 title="Four Snap Modes: Auto ➔ Wall Only ➔ Adjacent Unit ➔ Free">🧲 Snap: Auto</button>
               <span id="wallOffsetWrapper" style="display:none;align-items:center;gap:4px;">
-                <input type="number" id="planWallOffsetInput" placeholder="Edge Offset mm" style="width:85px;padding:3px 6px;font-size:11px;border:1px solid #0284c7;border-radius:4px;" title="Offset cabinet edge in millimeters from wall start (e.g. 50 or -50)">
+                <input type="number" id="planWallOffsetInput" placeholder="Edge Offset mm"
+                  style="width:85px;padding:3px 6px;font-size:11px;border:1px solid #0284c7;border-radius:4px;"
+                  title="Offset cabinet edge in millimeters from wall start (e.g. 50 or -50)">
               </span>
               <button class="plan-tool-btn" id="planUnitToggleBtn"
                 style="font-weight:700;color:#1B4F72;border-color:#1B4F72;background:#F0F7FF;"
@@ -1357,8 +1497,12 @@
               <button class="plan-tool-btn" id="planZoomIn" title="Zoom In (+)">➕ In</button>
               <button class="plan-tool-btn" id="planZoomOut" title="Zoom Out (-)">➖ Out</button>
               <button class="plan-tool-btn" id="planZoomFit" title="Fit to Screen (Home)">🔍 Fit</button>
-              <button class="plan-tool-btn" id="planPanToolBtn" data-tool="pan" title="Pan Canvas (Hold Space or Drag with Right Mouse Button)">✋ Pan</button>
-              <button class="plan-tool-btn" id="planDownload2DPlanBtn" title="Download Detailed Architectural 2D Plan with Dimensions (PNG/Print)" style="background:#0284c7;color:#fff;font-weight:600;border:none;border-radius:4px;padding:4px 10px;display:inline-flex;align-items:center;gap:4px;">📐 Download 2D Plan</button>
+              <button class="plan-tool-btn" id="planPanToolBtn" data-tool="pan"
+                title="Pan Canvas (Hold Space or Drag with Right Mouse Button)">✋ Pan</button>
+              <button class="plan-tool-btn" id="planDownload2DPlanBtn"
+                title="Download Detailed Architectural 2D Plan with Dimensions (PNG/Print)"
+                style="background:#0284c7;color:#fff;font-weight:600;border:none;border-radius:4px;padding:4px 10px;display:inline-flex;align-items:center;gap:4px;">📐
+                Download 2D Plan</button>
             </div>
           </div>
         </div>
@@ -1399,7 +1543,8 @@
               <button type="button" class="plan-nav-btn" id="floatPlanZoomIn" title="Zoom In (+)">➕</button>
               <button type="button" class="plan-nav-btn" id="floatPlanZoomOut" title="Zoom Out (-)">➖</button>
               <button type="button" class="plan-nav-btn" id="floatPlanZoomFit" title="Fit to Screen (Home)">⛶</button>
-              <button type="button" class="plan-nav-btn" id="floatPlanPan" title="Pan Canvas (Space+Drag or Right-Click Drag)">✋</button>
+              <button type="button" class="plan-nav-btn" id="floatPlanPan"
+                title="Pan Canvas (Space+Drag or Right-Click Drag)">✋</button>
             </div>
           </div>
 
@@ -1770,13 +1915,15 @@
 
         <!-- Admin Only: Team Profiles Switcher -->
         <div id="adminTeamProfilesSection" style="display:none;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:20px;">
+          <div
+            style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:20px;">
             <h4 class="modal-section-title" style="margin:0;">Team Profiles</h4>
             <span id="userListCountBadge" style="font-size:11.5px;font-weight:600;color:#64748B;"></span>
           </div>
           <p class="modal-section-desc" style="margin-bottom:10px;">Active studio team accounts:</p>
           <div style="display:grid;grid-template-columns:1.5fr 0.85fr 1fr;gap:8px;margin-bottom:10px;">
-            <input type="search" id="userListSearch" class="form-input" placeholder="🔍 Search name, username, email, phone..." style="padding:7px 10px;font-size:12.5px;">
+            <input type="search" id="userListSearch" class="form-input"
+              placeholder="🔍 Search name, username, email, phone..." style="padding:7px 10px;font-size:12.5px;">
             <select id="userListRoleFilter" class="form-input" style="padding:7px 8px;font-size:12.5px;">
               <option value="all">All Roles</option>
               <option value="admin">Admin</option>
@@ -1887,14 +2034,19 @@
             <div style="position:relative;display:flex;align-items:center;">
               <input type="password" id="loginPassword" class="form-input" placeholder="Enter password" required
                 autocomplete="current-password" style="padding-right:42px;width:100%;">
-              <button type="button" class="pw-toggle-btn" data-pw-target="loginPassword" aria-label="Show password" aria-pressed="false" title="Show password"
+              <button type="button" class="pw-toggle-btn" data-pw-target="loginPassword" aria-label="Show password"
+                aria-pressed="false" title="Show password"
                 style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;padding:4px;cursor:pointer;color:#64748B;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;">
-                <svg class="pw-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg class="pw-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                   <circle cx="12" cy="12" r="3"></circle>
                 </svg>
-                <svg class="pw-eye-closed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
-                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                <svg class="pw-eye-closed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+                  <path
+                    d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24">
+                  </path>
                   <line x1="1" y1="1" x2="23" y2="23"></line>
                 </svg>
               </button>
@@ -2135,28 +2287,41 @@
   </div>
 
   <!-- ══════ MODAL: ADD NEW FLOOR / MULTI-LEVEL STOREY ══════ -->
-  <div class="orbix-modal" id="modalAddFloor" style="display:none;position:fixed;inset:0;z-index:99999;align-items:center;justify-content:center;background:rgba(15,23,42,0.6);backdrop-filter:blur(4px);">
-    <div class="modal-dialog" style="max-width:440px;width:92vw;background:#ffffff;border-radius:12px;box-shadow:0 20px 40px rgba(0,0,0,0.24);overflow:hidden;border:1px solid #e2e8f0;">
-      <div class="modal-head" style="background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;">
-        <h3 style="margin:0;font-size:15px;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:6px;">🏢 Add New Floor</h3>
-        <button type="button" id="closeAddFloorModalBtn" style="border:none;background:transparent;cursor:pointer;font-size:18px;color:#64748b;line-height:1;">&times;</button>
+  <div class="orbix-modal" id="modalAddFloor"
+    style="display:none;position:fixed;inset:0;z-index:99999;align-items:center;justify-content:center;background:rgba(15,23,42,0.6);backdrop-filter:blur(4px);">
+    <div class="modal-dialog"
+      style="max-width:440px;width:92vw;background:#ffffff;border-radius:12px;box-shadow:0 20px 40px rgba(0,0,0,0.24);overflow:hidden;border:1px solid #e2e8f0;">
+      <div class="modal-head"
+        style="background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;">
+        <h3 style="margin:0;font-size:15px;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:6px;">🏢
+          Add New Floor</h3>
+        <button type="button" id="closeAddFloorModalBtn"
+          style="border:none;background:transparent;cursor:pointer;font-size:18px;color:#64748b;line-height:1;">&times;</button>
       </div>
       <div class="modal-body" style="padding:18px;">
         <div style="margin-bottom:14px;">
-          <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">Floor Name</label>
-          <input type="text" id="addFloorNameInput" value="First Floor" placeholder="e.g. First Floor, Second Floor, Terrace"
+          <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">Floor
+            Name</label>
+          <input type="text" id="addFloorNameInput" value="First Floor"
+            placeholder="e.g. First Floor, Second Floor, Terrace"
             style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;font-weight:600;color:#0f172a;">
         </div>
         <div style="margin-bottom:16px;">
-          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#334155;cursor:pointer;">
-            <input type="checkbox" id="addFloorCopyWallsCheck" checked style="width:16px;height:16px;accent-color:#059669;cursor:pointer;">
+          <label
+            style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#334155;cursor:pointer;">
+            <input type="checkbox" id="addFloorCopyWallsCheck" checked
+              style="width:16px;height:16px;accent-color:#059669;cursor:pointer;">
             <span>Copy outer walls from ground floor</span>
           </label>
-          <p style="margin:4px 0 0 24px;font-size:11px;color:#64748b;">Duplicates perimeter walls with fresh IDs so the building outline is immediately ready for editing.</p>
+          <p style="margin:4px 0 0 24px;font-size:11px;color:#64748b;">Duplicates perimeter walls with fresh IDs so the
+            building outline is immediately ready for editing.</p>
         </div>
         <div style="display:flex;gap:10px;justify-content:flex-end;">
-          <button type="button" id="cancelAddFloorBtn" style="padding:8px 14px;border:1px solid #cbd5e1;background:#f8fafc;border-radius:6px;font-size:12px;font-weight:600;color:#475569;cursor:pointer;">Cancel</button>
-          <button type="button" id="confirmAddFloorBtn" style="padding:8px 18px;border:none;background:#059669;border-radius:6px;font-size:12px;font-weight:700;color:#ffffff;cursor:pointer;box-shadow:0 2px 6px rgba(5,150,105,0.35);">+ Create Floor</button>
+          <button type="button" id="cancelAddFloorBtn"
+            style="padding:8px 14px;border:1px solid #cbd5e1;background:#f8fafc;border-radius:6px;font-size:12px;font-weight:600;color:#475569;cursor:pointer;">Cancel</button>
+          <button type="button" id="confirmAddFloorBtn"
+            style="padding:8px 18px;border:none;background:#059669;border-radius:6px;font-size:12px;font-weight:700;color:#ffffff;cursor:pointer;box-shadow:0 2px 6px rgba(5,150,105,0.35);">+
+            Create Floor</button>
         </div>
       </div>
     </div>
@@ -2527,32 +2692,41 @@
   </div>
 
   <!-- ══════ CLOUD RAYTRACING (BLENDER CYCLES) MODAL ══════ -->
-  <div id="cloudRenderModal" class="modal-backdrop" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.65);backdrop-filter:blur(4px);z-index:9999;align-items:center;justify-content:center;padding:16px;">
-    <div class="modal-card" style="background:#fff;border-radius:12px;box-shadow:0 20px 40px rgba(0,0,0,0.25);width:100%;max-width:560px;overflow:hidden;border:1px solid #e2e8f0;display:flex;flex-direction:column;max-height:92vh;">
+  <div id="cloudRenderModal" class="modal-backdrop"
+    style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.65);backdrop-filter:blur(4px);z-index:9999;align-items:center;justify-content:center;padding:16px;">
+    <div class="modal-card"
+      style="background:#fff;border-radius:12px;box-shadow:0 20px 40px rgba(0,0,0,0.25);width:100%;max-width:560px;overflow:hidden;border:1px solid #e2e8f0;display:flex;flex-direction:column;max-height:92vh;">
       <!-- Header -->
-      <div style="background:linear-gradient(135deg,#0f172a,#1e293b);padding:16px 20px;display:flex;justify-content:space-between;align-items:center;color:#fff;">
+      <div
+        style="background:linear-gradient(135deg,#0f172a,#1e293b);padding:16px 20px;display:flex;justify-content:space-between;align-items:center;color:#fff;">
         <div style="display:flex;align-items:center;gap:10px;">
           <span style="font-size:22px;">⚡</span>
           <div>
             <div style="font-size:15px;font-weight:700;letter-spacing:-0.2px;">Orbix Cloud Raytracing</div>
-            <div style="font-size:11px;color:#94a3b8;">Blender Cycles CPU Engine on Server • No Local Install Needed</div>
+            <div style="font-size:11px;color:#94a3b8;">Blender Cycles CPU Engine on Server • No Local Install Needed
+            </div>
           </div>
         </div>
-        <button type="button" id="closeCloudRenderModalBtn" style="background:none;border:none;color:#94a3b8;font-size:22px;line-height:1;cursor:pointer;padding:0 4px;">&times;</button>
+        <button type="button" id="closeCloudRenderModalBtn"
+          style="background:none;border:none;color:#94a3b8;font-size:22px;line-height:1;cursor:pointer;padding:0 4px;">&times;</button>
       </div>
 
       <!-- Body -->
       <div style="padding:18px 20px;overflow-y:auto;flex:1;">
         <!-- Preset Choice -->
-        <label style="font-size:11.5px;font-weight:700;color:#334155;text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:8px;">Render Preset</label>
+        <label
+          style="font-size:11.5px;font-weight:700;color:#334155;text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:8px;">Render
+          Preset</label>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">
-          <label id="crPresetPreviewCard" style="border:2px solid #0284c7;background:#f0f9ff;border-radius:8px;padding:12px;cursor:pointer;display:block;transition:all 0.15s ease;">
+          <label id="crPresetPreviewCard"
+            style="border:2px solid #0284c7;background:#f0f9ff;border-radius:8px;padding:12px;cursor:pointer;display:block;transition:all 0.15s ease;">
             <input type="radio" name="crPresetRadio" value="preview" checked style="margin-right:6px;">
             <span style="font-size:13px;font-weight:700;color:#0369a1;">Fast Preview</span>
             <div style="font-size:11px;color:#0284c7;margin-top:3px;">1080p (1920×1080) • 28 Samples</div>
             <div style="font-size:10.5px;color:#64748b;margin-top:2px;">~30 – 60s on VPS CPU</div>
           </label>
-          <label id="crPresetUltraCard" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:12px;cursor:pointer;display:block;transition:all 0.15s ease;">
+          <label id="crPresetUltraCard"
+            style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:12px;cursor:pointer;display:block;transition:all 0.15s ease;">
             <input type="radio" name="crPresetRadio" value="ultra" style="margin-right:6px;">
             <span style="font-size:13px;font-weight:700;color:#0f172a;">Ultra Presentation</span>
             <div style="font-size:11px;color:#475569;margin-top:3px;">4K (3840×2160) • 64 Samples</div>
@@ -2561,8 +2735,10 @@
         </div>
 
         <!-- Lighting Tuning -->
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin-bottom:16px;">
-          <div style="font-size:11.5px;font-weight:700;color:#334155;margin-bottom:8px;">Physically-Based Lighting Controls</div>
+        <div
+          style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin-bottom:16px;">
+          <div style="font-size:11.5px;font-weight:700;color:#334155;margin-bottom:8px;">Physically-Based Lighting
+            Controls</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px;">
             <div>
               <div style="display:flex;justify-content:space-between;font-size:11px;color:#475569;margin-bottom:3px;">
@@ -2589,20 +2765,26 @@
         </div>
 
         <!-- Live Job Status Card (Shown when queued or rendering) -->
-        <div id="crStatusCard" style="display:none;background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:14px;margin-bottom:16px;">
+        <div id="crStatusCard"
+          style="display:none;background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:14px;margin-bottom:16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <div style="display:flex;align-items:center;gap:8px;">
               <span id="crStatusSpinner" style="display:inline-block;">⏳</span>
               <span id="crStatusStage" style="font-size:13px;font-weight:700;color:#0369a1;">Queued in server...</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
-              <button type="button" id="crResetQueueBtn" style="font-size:11px;color:#b45309;background:#fef3c7;border:1px solid #fde68a;padding:3px 8px;border-radius:4px;cursor:pointer;font-weight:600;" title="Instantly clear queued jobs and reset Blender worker">⚡ Clear Queue</button>
-              <button type="button" id="crCancelJobBtn" style="font-size:11px;color:#ef4444;background:none;border:none;cursor:pointer;text-decoration:underline;">Cancel</button>
+              <button type="button" id="crResetQueueBtn"
+                style="font-size:11px;color:#b45309;background:#fef3c7;border:1px solid #fde68a;padding:3px 8px;border-radius:4px;cursor:pointer;font-weight:600;"
+                title="Instantly clear queued jobs and reset Blender worker">⚡ Clear Queue</button>
+              <button type="button" id="crCancelJobBtn"
+                style="font-size:11px;color:#ef4444;background:none;border:none;cursor:pointer;text-decoration:underline;">Cancel</button>
             </div>
           </div>
           <!-- Progress Bar -->
           <div style="background:#e0f2fe;border-radius:4px;height:8px;overflow:hidden;margin-bottom:6px;">
-            <div id="crProgressBar" style="width:5%;height:100%;background:linear-gradient(90deg,#0284c7,#38bdf8);transition:width 0.3s ease;"></div>
+            <div id="crProgressBar"
+              style="width:5%;height:100%;background:linear-gradient(90deg,#0284c7,#38bdf8);transition:width 0.3s ease;">
+            </div>
           </div>
           <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#0284c7;">
             <span id="crProgressSamples">Initializing scene geometry</span>
@@ -2611,30 +2793,41 @@
         </div>
 
         <!-- Output Result Card (Shown when completed) -->
-        <div id="crResultCard" style="display:none;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:14px;margin-bottom:16px;">
+        <div id="crResultCard"
+          style="display:none;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:14px;margin-bottom:16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <span style="font-size:13px;font-weight:700;color:#15803d;">✨ Raytracing Render Ready!</span>
-            <span id="crDurationBadge" style="font-size:10.5px;color:#16a34a;background:#dcfce7;padding:2px 6px;border-radius:4px;">1m 45s</span>
+            <span id="crDurationBadge"
+              style="font-size:10.5px;color:#16a34a;background:#dcfce7;padding:2px 6px;border-radius:4px;">1m 45s</span>
           </div>
-          <div style="position:relative;border-radius:6px;overflow:hidden;border:1px solid #cbd5e1;background:#000;margin-bottom:10px;">
-            <img id="crResultImg" style="width:100%;max-height:220px;object-fit:cover;display:block;cursor:pointer;" alt="Blender Cycles Render" title="Click to view full size">
+          <div
+            style="position:relative;border-radius:6px;overflow:hidden;border:1px solid #cbd5e1;background:#000;margin-bottom:10px;">
+            <img id="crResultImg" style="width:100%;max-height:220px;object-fit:cover;display:block;cursor:pointer;"
+              alt="Blender Cycles Render" title="Click to view full size">
           </div>
           <div style="display:flex;gap:8px;justify-content:flex-end;">
-            <button type="button" class="btn" id="crViewFullBtn" style="font-size:12px;padding:6px 12px;">🔍 View Fullscreen</button>
-            <button type="button" class="btn" id="crDownloadPngBtn" style="font-size:12px;padding:6px 14px;background:#15803d;color:#fff;border-color:#15803d;font-weight:700;">💾 Download PNG</button>
+            <button type="button" class="btn" id="crViewFullBtn" style="font-size:12px;padding:6px 12px;">🔍 View
+              Fullscreen</button>
+            <button type="button" class="btn" id="crDownloadPngBtn"
+              style="font-size:12px;padding:6px 14px;background:#15803d;color:#fff;border-color:#15803d;font-weight:700;">💾
+              Download PNG</button>
           </div>
         </div>
       </div>
 
       <!-- Footer Buttons -->
-      <div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;">
+      <div
+        style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;">
         <div style="display:flex;align-items:center;gap:12px;">
           <div style="font-size:11px;color:#64748b;">Background render • Safe to close window</div>
-          <button type="button" id="crResetWorkerBtn" style="font-size:10.5px;color:#94a3b8;background:none;border:none;cursor:pointer;text-decoration:underline;" title="Reset Blender worker process if queue is ever stuck">Reset Worker</button>
+          <button type="button" id="crResetWorkerBtn"
+            style="font-size:10.5px;color:#94a3b8;background:none;border:none;cursor:pointer;text-decoration:underline;"
+            title="Reset Blender worker process if queue is ever stuck">Reset Worker</button>
         </div>
         <div style="display:flex;gap:8px;">
           <button type="button" class="btn" id="crCloseBtn" style="padding:8px 16px;">Close</button>
-          <button type="button" class="btn primary" id="crStartBtn" style="background:linear-gradient(135deg,#0284c7,#0369a1);border:none;color:#fff;font-weight:700;padding:8px 20px;border-radius:6px;box-shadow:0 3px 10px rgba(2,132,199,0.3);display:inline-flex;align-items:center;gap:6px;">
+          <button type="button" class="btn primary" id="crStartBtn"
+            style="background:linear-gradient(135deg,#0284c7,#0369a1);border:none;color:#fff;font-weight:700;padding:8px 20px;border-radius:6px;box-shadow:0 3px 10px rgba(2,132,199,0.3);display:inline-flex;align-items:center;gap:6px;">
             <span>⚡ Start Render in Cloud</span>
           </button>
         </div>
@@ -2643,7 +2836,8 @@
   </div>
 
   <!-- Persistent Floating Status Badge (Shown when rendering in background and modal is closed) -->
-  <button type="button" id="crFloatingBadge" style="display:none;position:fixed;bottom:24px;right:24px;z-index:9000;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;border:none;border-radius:30px;padding:9px 18px;font-size:12px;font-weight:700;box-shadow:0 4px 16px rgba(2,132,199,0.4);cursor:pointer;align-items:center;gap:8px;">
+  <button type="button" id="crFloatingBadge"
+    style="display:none;position:fixed;bottom:24px;right:24px;z-index:9000;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;border:none;border-radius:30px;padding:9px 18px;font-size:12px;font-weight:700;box-shadow:0 4px 16px rgba(2,132,199,0.4);cursor:pointer;align-items:center;gap:8px;">
     <span id="crFloatingIcon">⏳</span>
     <span id="crFloatingText">Cloud Render: Queued</span>
   </button>

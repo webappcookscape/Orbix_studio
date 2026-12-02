@@ -1202,14 +1202,14 @@
         });
       }
 
-      // Sunlight & Spotlight intensity sliders (default manually to 0 unless user drags them)
-      if (window.sunlightIntensity === undefined) window.sunlightIntensity = 0;
-      if (window.spotlightIntensity === undefined) window.spotlightIntensity = 0;
+      // Sunlight & Spotlight intensity sliders (default manually to -1.5 unless user drags them)
+      if (window.sunlightIntensity === undefined) window.sunlightIntensity = -1.5;
+      if (window.spotlightIntensity === undefined) window.spotlightIntensity = -1.5;
       var sunSlider = document.getElementById('sunlightSlider');
       var sunLabel = document.getElementById('sunlightValLabel');
       if (sunSlider) {
         sunSlider.value = String(window.sunlightIntensity);
-        if (sunLabel) sunLabel.textContent = parseFloat(sunSlider.value || 0).toFixed(1);
+        if (sunLabel) sunLabel.textContent = parseFloat(sunSlider.value !== '' ? sunSlider.value : -1.5).toFixed(1);
         sunSlider.addEventListener('input', function () {
           var v = parseFloat(sunSlider.value);
           if (sunLabel) sunLabel.textContent = v.toFixed(1);
@@ -1223,7 +1223,7 @@
       var spotLabel = document.getElementById('spotlightValLabel');
       if (spotSlider) {
         spotSlider.value = String(window.spotlightIntensity);
-        if (spotLabel) spotLabel.textContent = parseFloat(spotSlider.value || 0).toFixed(1);
+        if (spotLabel) spotLabel.textContent = parseFloat(spotSlider.value !== '' ? spotSlider.value : -1.5).toFixed(1);
         spotSlider.addEventListener('input', function () {
           var v = parseFloat(spotSlider.value);
           if (spotLabel) spotLabel.textContent = v.toFixed(1);

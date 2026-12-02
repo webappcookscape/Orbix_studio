@@ -1973,19 +1973,21 @@
       /* fromScene defaults to near/far 0.1–100: the light room is 9 m across, so pass real planes or it bakes black */
       scene.environment = pmrem.fromScene(makeRoomScene(), 0.04, 10, 30000).texture;
       if (EMBED) camera.far = 80000;
-      window.sunlightIntensity = (window.sunlightIntensity !== undefined) ? window.sunlightIntensity : 0;
-      window.spotlightIntensity = (window.spotlightIntensity !== undefined) ? window.spotlightIntensity : 0;
-      keyL = new THREE.DirectionalLight(0xfffbf2, window.sunlightIntensity);
+      window.sunlightIntensity = (window.sunlightIntensity !== undefined) ? parseFloat(window.sunlightIntensity) : -1.5;
+      window.spotlightIntensity = (window.spotlightIntensity !== undefined) ? parseFloat(window.spotlightIntensity) : -1.5;
+      var posInitSun = Math.max(0, window.sunlightIntensity || 0);
+      keyL = new THREE.DirectionalLight(0xfffbf2, posInitSun);
       keyL.position.set(-3800, 7200, 5600); keyL.castShadow = true;
       keyL.shadow.mapSize.set(1024, 1024);
       var sc = keyL.shadow.camera; sc.left = -9500; sc.right = 9500; sc.top = 9500; sc.bottom = -9500; sc.near = 200; sc.far = 30000;
       keyL.shadow.bias = -0.0001; keyL.shadow.normalBias = 1.2; keyL.shadow.radius = 2.4;
       scene.add(keyL); scene.add(keyL.target);
       /* fill: lifts interiors and shaded faces */
-      var fill = new THREE.DirectionalLight(0xedf4fc, window.sunlightIntensity * 0.38); fill.position.set(2800, 2100, 5000); scene.add(fill);
-      var rim = new THREE.DirectionalLight(0xf8fafc, window.sunlightIntensity * 0.25); rim.position.set(2400, 1800, -2800); scene.add(rim);
-      var bounceL = new THREE.DirectionalLight(0xfbf6ee, window.sunlightIntensity * 0.25); bounceL.position.set(0, -1800, 1200); scene.add(bounceL);
+      var fill = new THREE.DirectionalLight(0xedf4fc, posInitSun * 0.38); fill.position.set(2800, 2100, 5000); scene.add(fill);
+      var rim = new THREE.DirectionalLight(0xf8fafc, posInitSun * 0.25); rim.position.set(2400, 1800, -2800); scene.add(rim);
+      var bounceL = new THREE.DirectionalLight(0xfbf6ee, posInitSun * 0.25); bounceL.position.set(0, -1800, 1200); scene.add(bounceL);
       scene.add(new THREE.HemisphereLight(0x82C3EC, 0x4E8A42, 0.55)); // Sky blue overhead + natural lawn grass ground bounce
+      applySceneLightingLevels(false);
       var hasArchHome = (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan && window.OrbixUI.project.plan.walls && window.OrbixUI.project.plan.walls.length > 0);
       floor = new THREE.Mesh(new THREE.PlaneGeometry(120000, 120000), hasArchHome ? makeGrassGroundMat() : makeFloorMat());
       floor.rotation.x = -Math.PI / 2; floor.position.y = -105; floor.receiveShadow = true; scene.add(floor);
@@ -3127,7 +3129,7 @@
       if (!sel.value) sel.value = 'single_auto';
     }
 
-    var lastCutState = { yaw: -9999, pitch: -9999, zoom: -9999, tx: -9999, tz: -9999, mode: '' };
+    var lastCutState = { yaw: -9999, pitch: -9999, zoom: -9999, tx: -9999, tz: -9999, cx: -9999, cy: -9999, cz: -9999, mode: '', homeUuid: '' };
     function updateWallCutaway(force) {
       var homeObj = scene ? scene.getObjectByName('OrbixHome3D') : null;
       if (!homeObj) return;
@@ -3135,12 +3137,12 @@
       var mode = window.OrbixWallMode || 'single_auto';
       if (mode === 'cutaway') mode = 'single_auto';
 
+      var camPosNow = (camera && camera.position) ? camera.position : { x: 0, y: 0, z: 0 };
       if (!force &&
-          Math.abs(cam.yaw - lastCutState.yaw) < 0.8 &&
-          Math.abs(cam.pitch - lastCutState.pitch) < 0.8 &&
-          Math.abs(cam.zoom - lastCutState.zoom) < 0.04 &&
-          Math.abs(target.x - lastCutState.tx) < 25 &&
-          Math.abs(target.z - lastCutState.tz) < 25 &&
+          lastCutState.homeUuid === homeObj.uuid &&
+          Math.hypot(camPosNow.x - lastCutState.cx, camPosNow.y - lastCutState.cy, camPosNow.z - lastCutState.cz) < 25 &&
+          Math.abs(target.x - lastCutState.tx) < 20 &&
+          Math.abs(target.z - lastCutState.tz) < 20 &&
           mode === lastCutState.mode) {
         return;
       }
@@ -3149,7 +3151,11 @@
       lastCutState.zoom = cam.zoom;
       lastCutState.tx = target.x;
       lastCutState.tz = target.z;
+      lastCutState.cx = camPosNow.x;
+      lastCutState.cy = camPosNow.y;
+      lastCutState.cz = camPosNow.z;
       lastCutState.mode = mode;
+      lastCutState.homeUuid = homeObj.uuid;
 
       var homeItems = getHomeWallsAndFurniture(homeObj);
       var wallMeshes = homeItems.walls;
@@ -3188,62 +3194,74 @@
         var perpX = -viewDy / viewDist;
         var perpY = viewDx / viewDist;
 
+        var rayOffsets = [0, 300, -300, 650, -650, 1100, -1100];
         var candidates = [];
 
-        wallMeshes.forEach(function (wMesh, idx) {
+        wallMeshes.forEach(function (wMesh) {
           var uData = wMesh.userData || {};
+          var isDiv = !!(uData.isDivider || (uData.wall && uData.wall.isDivider));
+          if (isDiv) {
+            wMesh.visible = true;
+            if (uData.wallId) wallVisibility[uData.wallId] = true;
+            return;
+          }
           var wStart = uData.start;
           var wEnd = uData.end;
           if (!wStart || !wEnd) return;
           var wMid = uData.mid || { x: (wStart.x + wEnd.x) / 2, y: (wStart.y + wEnd.y) / 2 };
+          var wallH = parseFloat((uData.wall && uData.wall.height) || uData.height || 2800);
+          var floorElev = (wMesh.parent && wMesh.parent.userData && wMesh.parent.userData.floorElevation) ? parseFloat(wMesh.parent.userData.floorElevation) : 0;
+          var wallTopY = floorElev + wallH;
 
-          // Test primary line-of-sight ray intersection from camera to target
-          var hit = testRayWallIntersection(camPt, targPt, wStart, wEnd);
+          var bestHit = null;
+          var bestRayBonus = 0;
+          var centerHit = false;
 
-          // Corridor check (+/- 250mm perpendicular to view ray) to catch walls blocking peripheral sight
-          if (!hit) {
-            var offset = 250;
-            var camL = { x: camPt.x + perpX * offset, y: camPt.y + perpY * offset };
-            var targL = { x: targPt.x + perpX * offset, y: targPt.y + perpY * offset };
-            hit = testRayWallIntersection(camL, targL, wStart, wEnd);
-            if (!hit) {
-              var camR = { x: camPt.x - perpX * offset, y: camPt.y - perpY * offset };
-              var targR = { x: targPt.x - perpX * offset, y: targPt.y - perpY * offset };
-              hit = testRayWallIntersection(camR, targR, wStart, wEnd);
+          for (var ri = 0; ri < rayOffsets.length; ri++) {
+            var off = rayOffsets[ri];
+            var cP = { x: camPt.x + perpX * off, y: camPt.y + perpY * off };
+            var tP = { x: targPt.x + perpX * off, y: targPt.y + perpY * off };
+            var rh = testRayWallIntersection(cP, tP, wStart, wEnd);
+            if (!rh || rh.t > 0.96) continue;
+            // Skip walls the camera is looking steeply down over from high above
+            var rayYAtWall = camera.position.y + rh.t * (target.y - camera.position.y);
+            if (rayYAtWall > wallTopY + 900) continue;
+
+            var bonus = (off === 0) ? 400000 : (Math.abs(off) <= 350 ? 220000 : 80000);
+            if (off === 0) centerHit = true;
+            if (!bestHit || bonus > bestRayBonus) {
+              bestHit = rh;
+              bestRayBonus = bonus;
             }
           }
 
-          var distToCam = hit ? Math.hypot(hit.pt.x - camPt.x, hit.pt.y - camPt.y) : Math.hypot(wMid.x - camPt.x, wMid.y - camPt.y);
-
-          // In millimeter space, room coordinates and camera distances are ~1,000 to 25,000 mm.
-          // Walls that intersect line of sight between camera and target get positive scores,
-          // with closer obstructing walls receiving higher scores:
-          var score = 0;
-          if (hit) {
-            score = 1000000 - distToCam;
-          }
+          var distToCam = bestHit ? Math.hypot(bestHit.pt.x - camPt.x, bestHit.pt.y - camPt.y) : Math.hypot(wMid.x - camPt.x, wMid.y - camPt.y);
+          var score = bestHit ? (1000000 + bestRayBonus - distToCam) : 0;
 
           candidates.push({
             mesh: wMesh,
             wallId: uData.wallId,
+            start: wStart,
+            end: wEnd,
             score: score,
-            hit: !!hit,
+            hit: !!bestHit,
+            centerHit: centerHit,
             distToCam: distToCam
           });
         });
 
         if (mode === 'all_obstructing') {
-          // Hide ALL walls that obstruct line of sight
+          // Hide ALL walls that obstruct camera view into room
           wallMeshes.forEach(function (wMesh) {
             var cand = candidates.find(function (c) { return c.mesh === wMesh; });
-            var isCut = !!(cand && cand.hit && cand.score > 0);
+            if (!cand) return;
+            var isCut = !!(cand.hit && cand.score > 0);
             wMesh.visible = !isCut;
             if (wMesh.userData && wMesh.userData.wallId) wallVisibility[wMesh.userData.wallId] = !isCut;
           });
         } else {
-          // Default: single_auto
-          // Determine the single face wall with hysteresis to eliminate jumping between walls.
-          var singleCutWall = null;
+          // Default: single_auto (primary front wall + collinear split segments on that same wall line)
+          var singleCutCand = null;
           if (candidates.length > 0) {
             candidates.sort(function (a, b) { return b.score - a.score; });
             var topCand = candidates[0];
@@ -3252,24 +3270,47 @@
               if (!window._activeCutWallId) {
                 window._activeCutWallId = topCand.wallId;
               } else {
-                // Hysteresis: keep active cut wall unless another wall is at least 600mm closer
+                // Tight tie-breaker hysteresis only when active wall still intersects center ray cleanly
                 var activeCand = candidates.find(function (c) { return c.wallId === window._activeCutWallId; });
-                if (activeCand && activeCand.hit && (topCand.score - activeCand.score) < 600 && activeCand.score > 0) {
+                if (activeCand && activeCand.hit && activeCand.centerHit && (topCand.score - activeCand.score) < 40 && activeCand.score > 0) {
                   topCand = activeCand;
                 } else {
                   window._activeCutWallId = topCand.wallId;
                 }
               }
-              singleCutWall = topCand.mesh;
+              singleCutCand = topCand;
             } else {
-              // Camera is inside room or unobstructed: keep all walls visible
               window._activeCutWallId = null;
-              singleCutWall = null;
+              singleCutCand = null;
             }
           }
 
+          var cutDirX = 0, cutDirY = 0;
+          if (singleCutCand && singleCutCand.start && singleCutCand.end) {
+            var cdx = singleCutCand.end.x - singleCutCand.start.x;
+            var cdy = singleCutCand.end.y - singleCutCand.start.y;
+            var clen = Math.hypot(cdx, cdy) || 1;
+            cutDirX = cdx / clen;
+            cutDirY = cdy / clen;
+          }
+
           wallMeshes.forEach(function (wMesh) {
-            var isCut = (singleCutWall && wMesh === singleCutWall);
+            var cand = candidates.find(function (c) { return c.mesh === wMesh; });
+            if (!cand) return;
+            var isCut = !!(singleCutCand && cand.mesh === singleCutCand.mesh);
+            // Also cut collinear wall segments along the exact same obstructing wall line (e.g. split walls / RCC joints)
+            if (!isCut && singleCutCand && cand.hit && cand.start && cand.end) {
+              var odx = cand.end.x - cand.start.x;
+              var ody = cand.end.y - cand.start.y;
+              var olen = Math.hypot(odx, ody) || 1;
+              var udx = odx / olen, udy = ody / olen;
+              var cross = Math.abs(cutDirX * udy - cutDirY * udx);
+              if (cross < 0.08) {
+                var midO = { x: (cand.start.x + cand.end.x) / 2, y: (cand.start.y + cand.end.y) / 2 };
+                var perpDist = Math.abs((midO.x - singleCutCand.start.x) * (-cutDirY) + (midO.y - singleCutCand.start.y) * cutDirX);
+                if (perpDist < 80) isCut = true;
+              }
+            }
             wMesh.visible = !isCut;
             if (wMesh.userData && wMesh.userData.wallId) wallVisibility[wMesh.userData.wallId] = !isCut;
           });
@@ -3349,9 +3390,7 @@
           }
         }
 
-        if (bestWallId) {
-          ud.wallId = bestWallId;
-        }
+        ud.wallId = bestWallId || null;
         return bestWallId;
       }
 
@@ -4121,38 +4160,61 @@
         out[r] = out[r] || {};
         m.material.forEach(function (mat, i) { var k = faces[i] + ":" + (mat.userData.kind || "?"); out[r][k] = (out[r][k] || 0) + 1; });
       });
+      out = out || {};
       return out;
+    }
+    function applySceneLightingLevels(doRender) {
+      var sunVal = (window.sunlightIntensity !== undefined && isFinite(parseFloat(window.sunlightIntensity))) ? parseFloat(window.sunlightIntensity) : -1.5;
+      var spotVal = (window.spotlightIntensity !== undefined && isFinite(parseFloat(window.spotlightIntensity))) ? parseFloat(window.spotlightIntensity) : -1.5;
+      var posSun = Math.max(0, sunVal);
+      var posSpot = Math.max(0, spotVal);
+      var activeSpot = (posSpot > 0);
+      var tod = (window.current3DTimeOfDay || 'day').toLowerCase();
+
+      if (keyL) keyL.intensity = posSun;
+
+      if (scene) {
+        var sunDimFactor = (sunVal < 0) ? Math.max(0.18, 1 + sunVal * 0.4) : 1;
+        scene.traverse(function (o) {
+          if (o.isDirectionalLight && o !== keyL) {
+            if (tod === 'night') o.intensity = posSun * 0.12;
+            else if (tod === 'evening') o.intensity = posSun * 0.45;
+            else o.intensity = posSun * 0.38;
+          } else if (o.isHemisphereLight) {
+            o.intensity = (sunVal < 0) ? (0.55 * sunDimFactor) : Math.min(0.85, 0.55 + posSun * 0.1);
+          } else if (o.isSpotLight || (o.isLight && o.userData && (o.userData.isSpotlight || o.userData.isDownlight || (o.name && o.name.indexOf('Spotlight') !== -1) || (o.parent && o.parent.name && o.parent.name.indexOf('RoomLighting') !== -1)))) {
+            o.visible = activeSpot;
+            o.intensity = posSpot * 0.9;
+          } else if (o.isPointLight && (o.name === 'roomFillLight' || (o.parent && o.parent.name && o.parent.name.indexOf('RoomLighting') !== -1))) {
+            o.visible = activeSpot;
+            o.intensity = posSpot * 0.45;
+          }
+        });
+      }
+
+      if (renderer) {
+        var baseExp = (window.orbixRenderMode === 'design') ? 1.0 : ((NEO || FX) ? 1.06 : 1.08);
+        if (sunVal < 0 || spotVal < 0) {
+          var negSum = (sunVal < 0 ? -sunVal : 0) + (spotVal < 0 ? -spotVal : 0);
+          var negFactor = Math.min(1, negSum / 4.0);
+          renderer.toneMappingExposure = baseExp * Math.max(0.32, 1 - negFactor * 0.62);
+        } else {
+          renderer.toneMappingExposure = baseExp;
+        }
+      }
+      if (doRender) render();
     }
     return { init: init, show: show, frame: frame, apply: apply, invalidateShadows: invalidateShadows, updateWallCutaway: updateWallCutaway, debug: debug, toggleAll: toggleAll, settle: settle, pick: pick, pickFurniture: pickFurniture, pickWall: pickWall, pickPanel: pickPanel, clearSelect: function () { clearSelect(); render(); }, fxInit: fxInit, fxToggle: fxToggle, setDoors: function (t) { for (var id in doors) { var d = doors[id]; d.t = Math.max(0, Math.min(1, t)) * (d.target || 1); if (!d.target) { d.req = 1; resolve(); d.t = Math.max(0, Math.min(1, t)) * d.target; } applyDoor(d); } invalidateShadows(); render(); }, setExplode: function (t) { if (!xItems) explodeSetup(); xT = t; xSet(t); invalidateShadows(); }, handlesSet: handlesSet, plateSet: plateSet, handleAt: handleAt, floorPoint: floorPoint, thumb: thumb, snapshot: snapshot, explode: explode, assemble: assemble, get exploded() { return xT > 0.5; }, get fx() { return !!composer; }, lights: function () { var n = []; if (scene) scene.traverse(function (o) { if (o.isLight) n.push(o.type + ":" + o.intensity); }); return n; }, get ok() { return ok; }, getScene: function () { return scene; }, getCamera: function () { return camera; }, getTarget: function () { return target; }, setTarget: function (x, y, z) { if (target) target.set(x, y, z); }, gizmoSet: gizmoSet, gizmoMove: gizmoMove, gizmoPick: gizmoPick, setUnitOverlapVisual: setUnitOverlapVisual, getGizmoTarget: function () { return gizmoGroup ? gizmoGroup.userData.targetObj : null; }, getGizmoFurnId: function () { return gizmoGroup ? gizmoGroup.userData.furnId : null; }, setSunlightIntensity: function (val) {
       val = parseFloat(val);
       if (!isFinite(val)) return;
       window.sunlightIntensity = val;
-      if (keyL) keyL.intensity = val;
-      if (scene) {
-        scene.traverse(function (o) {
-          if (o.isDirectionalLight && o !== keyL) o.intensity = val * 0.38;
-          if (o.isHemisphereLight) o.intensity = Math.max(0.1, val * 0.42);
-        });
-      }
-      render();
+      applySceneLightingLevels(true);
     },
     setSpotlightIntensity: function (val) {
       val = parseFloat(val);
       if (!isFinite(val)) return;
       window.spotlightIntensity = val;
-      var activeOn = (val > 0);
-      if (scene) {
-        scene.traverse(function (o) {
-          if (o.isSpotLight || (o.isLight && (o.userData.isSpotlight || o.userData.isDownlight || (o.name && o.name.indexOf('Spotlight') !== -1) || (o.parent && o.parent.name && o.parent.name.indexOf('RoomLighting') !== -1)))) {
-            o.visible = activeOn;
-            o.intensity = val * 0.9;
-          } else if (o.isPointLight && (o.name === 'roomFillLight' || (o.parent && o.parent.name && o.parent.name.indexOf('RoomLighting') !== -1))) {
-            o.visible = activeOn;
-            o.intensity = val * 0.45;
-          }
-        });
-      }
-      render();
+      applySceneLightingLevels(true);
     },
     setTimeOfDay: function (mode) {
       mode = (mode || 'day').toLowerCase();
@@ -4162,8 +4224,8 @@
       var bgCol = 0x82C3EC; // Day sky
       var sunCol = 0xFFFBF2; // Warm 5400K sunlight
       var sunPos = new THREE.Vector3(-3800, 7200, 5600);
-      var sunIntensity = (window.sunlightIntensity !== undefined && isFinite(parseFloat(window.sunlightIntensity))) ? parseFloat(window.sunlightIntensity) : 0;
-      var spotIntensity = (window.spotlightIntensity !== undefined && isFinite(parseFloat(window.spotlightIntensity))) ? parseFloat(window.spotlightIntensity) : 0;
+      var sunIntensity = (window.sunlightIntensity !== undefined && isFinite(parseFloat(window.sunlightIntensity))) ? parseFloat(window.sunlightIntensity) : -1.5;
+      var spotIntensity = (window.spotlightIntensity !== undefined && isFinite(parseFloat(window.spotlightIntensity))) ? parseFloat(window.spotlightIntensity) : -1.5;
       var hemiSky = 0x82C3EC;
       var hemiGround = 0x4E8A42;
 
@@ -4186,39 +4248,21 @@
       if (keyL) {
         keyL.color.setHex(sunCol);
         keyL.position.copy(sunPos);
-        keyL.intensity = sunIntensity;
-        window.sunlightIntensity = sunIntensity;
       }
+      window.sunlightIntensity = sunIntensity;
+      window.spotlightIntensity = spotIntensity;
 
       scene.traverse(function (o) {
         if (o.isHemisphereLight) {
           o.color.setHex(hemiSky);
           o.groundColor.setHex(hemiGround);
-        }
-        if (o.isDirectionalLight && o !== keyL) {
-          if (mode === 'night') {
-            o.intensity = sunIntensity * 0.12;
-          } else if (mode === 'evening') {
-            o.color.setHex(0xFFD4A3);
-            o.intensity = sunIntensity * 0.45;
-          } else {
-            o.color.setHex(0xEDF4FC);
-            o.intensity = sunIntensity * 0.38;
-          }
+        } else if (o.isDirectionalLight && o !== keyL) {
+          if (mode === 'evening') o.color.setHex(0xFFD4A3);
+          else if (mode === 'day') o.color.setHex(0xEDF4FC);
         }
       });
 
-      window.spotlightIntensity = spotIntensity;
-      var spotVisibleOn = (spotIntensity > 0);
-      scene.traverse(function (o) {
-        if (o.isSpotLight || (o.isLight && (o.userData.isSpotlight || o.userData.isDownlight || (o.name && o.name.indexOf('Spotlight') !== -1) || (o.parent && o.parent.name && o.parent.name.indexOf('RoomLighting') !== -1)))) {
-          o.visible = spotVisibleOn;
-          o.intensity = spotIntensity * 0.9;
-        } else if (o.isPointLight && (o.name === 'roomFillLight' || (o.parent && o.parent.name && o.parent.name.indexOf('RoomLighting') !== -1))) {
-          o.visible = spotVisibleOn;
-          o.intensity = spotIntensity * 0.45;
-        }
-      });
+      applySceneLightingLevels(false);
 
       var sunSlider = document.getElementById('sunlightSlider');
       var sunLabel = document.getElementById('sunlightValLabel');
@@ -4941,12 +4985,199 @@
     });
 
     var gizmoDrag = null;
-    // Capture phase: Handle 3D Gizmo arrows and room resize handles
+
+    function getActive3DRoomPoly(plan, furnId, startPos) {
+      var rooms = (plan && plan.rooms) || [];
+      if (!rooms.length) return null;
+      var furn = (plan.furniture || []).find(function (it) { return it.id === furnId; });
+      if (furn && furn.roomId) {
+        var matchedRoom = rooms.find(function (rm) { return rm && rm.id === furn.roomId && rm.polygon && rm.polygon.length >= 3; });
+        if (matchedRoom) return matchedRoom.polygon;
+      }
+      var refPt = startPos || (furn && furn.pos);
+      if (refPt && window.OrbixCore && window.OrbixCore.Vec2 && window.OrbixCore.Vec2.pointInPolygon) {
+        for (var r = 0; r < rooms.length; r++) {
+          if (rooms[r].polygon && rooms[r].polygon.length >= 3 && window.OrbixCore.Vec2.pointInPolygon(refPt, rooms[r].polygon)) {
+            return rooms[r].polygon;
+          }
+        }
+      }
+      return rooms[0] && rooms[0].polygon && rooms[0].polygon.length >= 3 ? rooms[0].polygon : null;
+    }
+
+    function clampPointInsideRoom3D(pt, poly, rotY2D, dims, plan) {
+      if (!poly || poly.length < 3) return { x: pt.x, y: pt.y };
+      var n = poly.length;
+      var area2 = 0;
+      for (var i = 0; i < n; i++) {
+        var a = poly[i], b = poly[(i + 1) % n];
+        area2 += (a.x * b.y - b.x * a.y);
+      }
+      var invSign = (area2 >= 0) ? 1 : -1;
+      var ux = Math.cos(rotY2D || 0), uy = Math.sin(rotY2D || 0);
+      var vx = -Math.sin(rotY2D || 0), vy = Math.cos(rotY2D || 0);
+      var halfW = ((dims && dims.W) || 600) * 0.5;
+      var halfD = ((dims && dims.D) || 600) * 0.5;
+      var walls = (plan && plan.walls) || [];
+
+      var out = { x: pt.x, y: pt.y };
+      for (var pass = 0; pass < 2; pass++) {
+        for (var ei = 0; ei < n; ei++) {
+          var pA = poly[ei], pB = poly[(ei + 1) % n];
+          var edx = pB.x - pA.x, edy = pB.y - pA.y;
+          var eLen = Math.hypot(edx, edy);
+          if (eLen < 1) continue;
+          var ex = edx / eLen, ey = edy / eLen;
+          var inX = -ey * invSign;
+          var inY = ex * invSign;
+
+          var wallThick = 150;
+          var midEX = (pA.x + pB.x) * 0.5, midEY = (pA.y + pB.y) * 0.5;
+          for (var wi = 0; wi < walls.length; wi++) {
+            var w = walls[wi];
+            if (!w || !w.start || !w.end) continue;
+            var wMidX = (w.start.x + w.end.x) * 0.5, wMidY = (w.start.y + w.end.y) * 0.5;
+            if (Math.hypot(wMidX - midEX, wMidY - midEY) < eLen * 0.6 + 150) {
+              var wdx = w.end.x - w.start.x, wdy = w.end.y - w.start.y;
+              var wl = Math.hypot(wdx, wdy) || 1;
+              if (Math.abs((wdx / wl) * ex + (wdy / wl) * ey) > 0.92) {
+                var perpD = Math.abs((wMidX - pA.x) * inX + (wMidY - pA.y) * inY);
+                if (perpD < 120) { wallThick = w.thickness || 150; break; }
+              }
+            }
+          }
+
+          var projAlong = (out.x - pA.x) * ex + (out.y - pA.y) * ey;
+          if (projAlong < -halfW || projAlong > eLen + halfW) continue;
+
+          var unitExt = Math.abs(ux * inX + uy * inY) * halfW + Math.abs(vx * inX + vy * inY) * halfD;
+          var minClr = (wallThick * 0.5) + unitExt;
+          var signedD = (out.x - pA.x) * inX + (out.y - pA.y) * inY;
+          if (signedD < minClr) {
+            out.x += inX * (minClr - signedD);
+            out.y += inY * (minClr - signedD);
+          }
+        }
+      }
+      return out;
+    }
+
+    function constrainAndSnap3DUnit(furnId, candX, candZ, candRotY2D, dims, opts) {
+      opts = opts || {};
+      var plan = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function')
+        ? window.OrbixUI.getPlan()
+        : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
+      var ed = window.OrbixUI && window.OrbixUI.editor;
+      var furn = (plan && plan.furniture) ? plan.furniture.find(function (it) { return it.id === furnId; }) : null;
+      var activeDims = dims || (furn && furn.dimensions) || { W: 900, H: 850, D: 600 };
+      var roomPoly = getActive3DRoomPoly(plan, furnId, opts.startPos || (furn && furn.pos));
+
+      var pos2D = clampPointInsideRoom3D({ x: candX, y: candZ }, roomPoly, candRotY2D, activeDims, plan);
+      var finalRotY2D = candRotY2D;
+      var snappedType = null;
+
+      if (opts.allowSnap !== false && ed && typeof ed.snapFurniture === 'function' && furn) {
+        var prevFree = ed.forceFreePlacement;
+        var prevMode = ed.furnitureSnapMode;
+        var prevShift = ed.isShiftDown;
+        ed.forceFreePlacement = !!opts.shiftKey;
+        ed.isShiftDown = !!opts.shiftKey;
+        if (!opts.shiftKey && prevMode === 'free') ed.furnitureSnapMode = 'auto';
+        try {
+          var snapRes = ed.snapFurniture(furn, pos2D, candRotY2D);
+          if (snapRes && snapRes.pos) {
+            var nextRot = (snapRes.rotY !== undefined) ? snapRes.rotY : finalRotY2D;
+            var insideOk = true;
+            if (roomPoly && window.OrbixCore && window.OrbixCore.Vec2 && window.OrbixCore.Vec2.pointInPolygon) {
+              insideOk = window.OrbixCore.Vec2.pointInPolygon(snapRes.pos, roomPoly);
+            }
+            pos2D = clampPointInsideRoom3D(insideOk ? snapRes.pos : pos2D, roomPoly, insideOk ? nextRot : finalRotY2D, activeDims, plan);
+            if (insideOk) {
+              finalRotY2D = nextRot;
+              snappedType = snapRes.type || null;
+            }
+          }
+        } finally {
+          ed.forceFreePlacement = prevFree;
+          ed.furnitureSnapMode = prevMode;
+          ed.isShiftDown = prevShift;
+        }
+      }
+
+      return {
+        x: Math.round(pos2D.x),
+        z: Math.round(pos2D.y),
+        rotY2D: finalRotY2D,
+        snapped: !!(snappedType && snappedType !== 'free_placement'),
+        snappedType: snappedType
+      };
+    }
+
+    function commitMoved3DFurniture(obj, furnId, wasSnapped, histLabel, isYOnly) {
+      if (!obj || !furnId) return;
+      var plan = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function')
+        ? window.OrbixUI.getPlan()
+        : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
+      var finalX = wasSnapped ? Math.round(obj.position.x) : (Math.round(obj.position.x / 25) * 25);
+      var finalZ = wasSnapped ? Math.round(obj.position.z) : (Math.round(obj.position.z / 25) * 25);
+      var finalY = Math.max(0, Math.min(3000, Math.round((obj.position.y || 0) / 50) * 50));
+      obj.position.x = finalX;
+      obj.position.z = finalZ;
+      obj.position.y = finalY;
+      GL.gizmoSet(obj, furnId);
+      GL.settle();
+
+      if (plan) {
+        var list = plan.furniture || [];
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].id === furnId) {
+            list[i].pos.x = finalX;
+            list[i].pos.y = finalZ;
+            list[i].pos.z = finalY;
+            list[i].elevation = finalY;
+            list[i].rotY = -(obj.rotation.y || 0);
+            if (obj.userData && obj.userData.furniture) {
+              obj.userData.furniture.pos = { x: finalX, y: finalZ, z: finalY };
+              obj.userData.furniture.elevation = finalY;
+              obj.userData.furniture.rotY = list[i].rotY;
+            }
+            var rms = plan.rooms || [];
+            for (var r = 0; r < rms.length; r++) {
+              if (window.OrbixCore && window.OrbixCore.Vec2 && window.OrbixCore.Vec2.pointInPolygon(list[i].pos, rms[r].polygon)) {
+                list[i].roomId = rms[r].id;
+                break;
+              }
+            }
+            break;
+          }
+        }
+        if (GL.ok && GL.updateWallCutaway) GL.updateWallCutaway(true);
+        if (window.OrbixUI && window.OrbixUI.saveToLocalStorage) window.OrbixUI.saveToLocalStorage();
+        if (window.OrbixProjects && window.OrbixProjects.saveActiveProject) window.OrbixProjects.saveActiveProject();
+        if (window.OrbixUI && window.OrbixUI.editor) {
+          window.OrbixUI.editor.pushHistory(histLabel || 'Move Furniture (3D)');
+          window.OrbixUI.editor.selected = [{ type: 'furniture', id: furnId }];
+          window.OrbixUI.editor.render();
+        }
+        if (window.OrbixUI && window.OrbixUI.renderBOQ) window.OrbixUI.renderBOQ();
+        if (window.OrbixUI && window.OrbixUI.renderInspector) window.OrbixUI.renderInspector([{ type: 'furniture', id: furnId }]);
+        if (isYOnly && typeof toast === 'function') {
+          toast("Unit elevation set to " + finalY + " mm AFFL");
+        }
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.__orbixConstrain3DUnit = constrainAndSnap3DUnit;
+    }
+
+    // Capture phase: Handle 3D Gizmo arrows, Move Unit mode, and room resize handles
     stage.addEventListener("pointerdown", function (e) {
       downAt = { x: e.clientX, y: e.clientY, t: Date.now() };
+      if (e.button !== 0 || !GL.ok) return;
 
       // 1. Check room resize handle
-      if (ROOM.id && GL.ok) {
+      if (ROOM.id) {
         var h = GL.handleAt(e.clientX, e.clientY);
         if (h) {
           hDrag = h;
@@ -4954,17 +5185,74 @@
           e.preventDefault();
           stage.setPointerCapture(e.pointerId);
           stage.classList.add("grab");
+          return;
+        }
+      }
+
+      // 2. Check 3D Gizmo arrows on currently selected furniture unit
+      if (GL.gizmoPick) {
+        var gHit = GL.gizmoPick(e.clientX, e.clientY);
+        var gObj = GL.getGizmoTarget ? GL.getGizmoTarget() : null;
+        var gId = GL.getGizmoFurnId ? GL.getGizmoFurnId() : null;
+        if (gHit && gObj && gId) {
+          var startFlG = GL.floorPoint ? GL.floorPoint(e.clientX, e.clientY) : { x: gObj.position.x, z: gObj.position.z };
+          gizmoDrag = {
+            obj: gObj,
+            id: gId,
+            axis: gHit.axis,
+            dir: gHit.dir || 1,
+            dims: (gObj.userData && gObj.userData.furniture && gObj.userData.furniture.dimensions) || { W: 900, H: 850, D: 600 },
+            startX: e.clientX,
+            startY: e.clientY,
+            startFloor: startFlG || { x: gObj.position.x, z: gObj.position.z },
+            startPos: { x: gObj.position.x, y: gObj.position.y || 0, z: gObj.position.z },
+            startPosY: gObj.position.y || 0,
+            startRotY: gObj.rotation ? gObj.rotation.y : 0,
+            moved: false,
+            snappedToWall: false
+          };
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          stage.setPointerCapture(e.pointerId);
+          stage.classList.add("grab");
+          return;
+        }
+      }
+
+      // 3. In "Move Unit" mode (studioCamMode === 'interact'), left-click-drag directly on a unit moves it inside the room with wall snatch
+      if (studioCamMode === 'interact' && GL.pickFurniture) {
+        var fHit = GL.pickFurniture(e.clientX, e.clientY);
+        if (fHit && fHit.object && fHit.id) {
+          var fObj = fHit.object;
+          var startFlF = GL.floorPoint ? GL.floorPoint(e.clientX, e.clientY) : { x: fObj.position.x, z: fObj.position.z };
+          GL.gizmoSet(fObj, fHit.id);
+          furnDrag = {
+            obj: fObj,
+            id: fHit.id,
+            dims: (fObj.userData && fObj.userData.furniture && fObj.userData.furniture.dimensions) || { W: 900, H: 850, D: 600 },
+            startX: e.clientX,
+            startY: e.clientY,
+            startFloor: startFlF || { x: fObj.position.x, z: fObj.position.z },
+            startPos: { x: fObj.position.x, y: fObj.position.z },
+            startRotY: fObj.rotation ? fObj.rotation.y : 0,
+            moved: false,
+            snappedToWall: false
+          };
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          stage.setPointerCapture(e.pointerId);
+          stage.classList.add("grab");
+          return;
         }
       }
     }, true);
 
     stage.addEventListener("pointermove", function (e) {
-      // 3D Gizmo Arrow Drag: move unit strictly along selected axis
+      // 3D Gizmo Arrow Drag: move unit strictly along selected axis (clamped inside room + flush on Z wall contact)
       if (gizmoDrag) {
         e.stopImmediatePropagation();
         e.preventDefault();
         if (gizmoDrag.axis === 'y') {
-          // Vertical Y-axis drag (adjust mounting height / elevation AFFL)
           var screenDy = gizmoDrag.startY - e.clientY;
           if (Math.abs(screenDy) > 3) {
             gizmoDrag.moved = true;
@@ -4982,31 +5270,37 @@
               stage.style.cursor = "grabbing";
             }
             var theta = (gizmoDrag.obj.rotation ? gizmoDrag.obj.rotation.y : 0);
+            var candX = gizmoDrag.obj.position.x, candZ = gizmoDrag.obj.position.z;
             if (gizmoDrag.axis === 'x') {
-              // Movement along local X (length / wall direction)
               var deltaLocalX = dx * Math.cos(theta) - dz * Math.sin(theta);
-              gizmoDrag.obj.position.x = gizmoDrag.startPos.x + deltaLocalX * Math.cos(theta);
-              gizmoDrag.obj.position.z = gizmoDrag.startPos.z - deltaLocalX * Math.sin(theta);
+              candX = gizmoDrag.startPos.x + deltaLocalX * Math.cos(theta);
+              candZ = gizmoDrag.startPos.z - deltaLocalX * Math.sin(theta);
             } else if (gizmoDrag.axis === 'z') {
-              // Movement along local Z (depth / perpendicular to wall)
               var deltaLocalZ = dx * Math.sin(theta) + dz * Math.cos(theta);
-              gizmoDrag.obj.position.x = gizmoDrag.startPos.x + deltaLocalZ * Math.sin(theta);
-              gizmoDrag.obj.position.z = gizmoDrag.startPos.z + deltaLocalZ * Math.cos(theta);
+              candX = gizmoDrag.startPos.x + deltaLocalZ * Math.sin(theta);
+              candZ = gizmoDrag.startPos.z + deltaLocalZ * Math.cos(theta);
             } else if (gizmoDrag.axis === 'rot') {
-              // Rotation around vertical axis with 15° snap (or 90° if Shift held)
               var cx = gizmoDrag.startPos.x, cz = gizmoDrag.startPos.z;
               var rawAngle = Math.atan2(curF.x - cx, curF.z - cz);
               var snapStep = e.shiftKey ? (Math.PI / 2) : (Math.PI / 12);
               var angle = Math.round(rawAngle / snapStep) * snapStep;
               gizmoDrag.obj.rotation.y = angle;
             } else {
-              gizmoDrag.obj.position.x = gizmoDrag.startPos.x + dx;
-              gizmoDrag.obj.position.z = gizmoDrag.startPos.z + dz;
+              candX = gizmoDrag.startPos.x + dx;
+              candZ = gizmoDrag.startPos.z + dz;
+            }
+            if (gizmoDrag.axis !== 'rot') {
+              var resG = constrainAndSnap3DUnit(gizmoDrag.id, candX, candZ, -(gizmoDrag.obj.rotation.y || 0), gizmoDrag.dims, {
+                allowSnap: false,
+                startPos: { x: gizmoDrag.startPos.x, y: gizmoDrag.startPos.z }
+              });
+              gizmoDrag.obj.position.x = resG.x;
+              gizmoDrag.obj.position.z = resG.z;
             }
           }
         }
 
-        // Live collision/overlap check against walls, corner intersections, and adjacent units
+        // Live collision/overlap check against adjacent units
         var planM = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function') ? window.OrbixUI.getPlan() : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
         if (window.OrbixCore && window.OrbixCore.checkPlacementOverlap && planM) {
           var testFurn = {
@@ -5020,9 +5314,50 @@
           setUnitOverlapVisual(gizmoDrag.obj, chk.hasOverlap);
         }
 
-        // Smoothly translate existing gizmo handles without tearing down and recreating meshes
         GL.gizmoMove(gizmoDrag.obj);
-        // Defer expensive contact shadow & ground plane recalculation to drop (pointerup)
+        return;
+      }
+
+      // 3D Direct Furniture Drag ("Move Unit" mode): confined strictly within room walls + magnetic wall snatch & auto-align
+      if (furnDrag) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        var curF2 = GL.floorPoint(e.clientX, e.clientY);
+        if (curF2) {
+          var fdx = curF2.x - furnDrag.startFloor.x;
+          var fdz = curF2.z - furnDrag.startFloor.z;
+          if (!furnDrag.moved && Math.hypot(e.clientX - furnDrag.startX, e.clientY - furnDrag.startY) > 4) {
+            furnDrag.moved = true;
+            stage.style.cursor = "grabbing";
+          }
+          if (furnDrag.moved) {
+            var candFX = furnDrag.startPos.x + fdx;
+            var candFZ = furnDrag.startPos.y + fdz;
+            var resF = constrainAndSnap3DUnit(furnDrag.id, candFX, candFZ, -furnDrag.startRotY, furnDrag.dims, {
+              allowSnap: !e.shiftKey,
+              shiftKey: e.shiftKey,
+              startPos: furnDrag.startPos
+            });
+            furnDrag.obj.position.x = resF.x;
+            furnDrag.obj.position.z = resF.z;
+            furnDrag.obj.rotation.y = -resF.rotY2D;
+            furnDrag.snappedToWall = resF.snapped;
+
+            var planM2 = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function') ? window.OrbixUI.getPlan() : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
+            if (window.OrbixCore && window.OrbixCore.checkPlacementOverlap && planM2) {
+              var testF2 = {
+                id: furnDrag.id,
+                pos: { x: resF.x, y: resF.z },
+                elevation: furnDrag.obj.position.y || 0,
+                rotY: resF.rotY2D,
+                dimensions: furnDrag.dims
+              };
+              var chkF2 = window.OrbixCore.checkPlacementOverlap(testF2, planM2, furnDrag.id);
+              setUnitOverlapVisual(furnDrag.obj, chkF2.hasOverlap);
+            }
+            GL.gizmoMove(furnDrag.obj);
+          }
+        }
         return;
       }
 
@@ -5040,8 +5375,6 @@
           }
         }
       }
-
-      furnDrag = null;
 
       // Room boundary handle drag
       if (hDrag) {
@@ -5098,52 +5431,10 @@
             }
           }
         } else if (gd.moved) {
-          // If slight overlap was flagged during drag, clear visual highlight and retain dropped position
           if (gd.obj.userData.isOverlapped) {
             setUnitOverlapVisual(gd.obj, false);
-            if (typeof toast === 'function') toast("Note: Unit placed near adjacent element");
           }
-
-          var finalX = Math.round(gd.obj.position.x / 50) * 50;
-          var finalZ = Math.round(gd.obj.position.z / 50) * 50;
-          var finalY = Math.max(0, Math.min(3000, Math.round(gd.obj.position.y / 50) * 50));
-          gd.obj.position.x = finalX;
-          gd.obj.position.z = finalZ;
-          gd.obj.position.y = finalY;
-          GL.gizmoSet(gd.obj, gd.id);
-          GL.settle();
-
-          if (plan) {
-            var list = plan.furniture || [];
-            for (var i = 0; i < list.length; i++) {
-              if (list[i].id === gd.id) {
-                list[i].pos.x = finalX;
-                list[i].pos.y = finalZ;
-                list[i].pos.z = finalY;
-                list[i].elevation = finalY;
-                list[i].rotY = -(gd.obj.rotation.y || 0);
-                var rms = plan.rooms || [];
-                for (var r = 0; r < rms.length; r++) {
-                  if (window.OrbixCore && window.OrbixCore.Vec2 && window.OrbixCore.Vec2.pointInPolygon(list[i].pos, rms[r].polygon)) {
-                    list[i].roomId = rms[r].id;
-                    break;
-                  }
-                }
-                break;
-              }
-            }
-            if (window.OrbixUI && window.OrbixUI.saveToLocalStorage) window.OrbixUI.saveToLocalStorage();
-            if (window.OrbixProjects && window.OrbixProjects.saveActiveProject) window.OrbixProjects.saveActiveProject();
-            if (window.OrbixUI && window.OrbixUI.editor) {
-              window.OrbixUI.editor.pushHistory('Move Furniture (3D Gizmo)');
-              window.OrbixUI.editor.render();
-            }
-            if (window.OrbixUI && window.OrbixUI.renderBOQ) window.OrbixUI.renderBOQ();
-            if (window.OrbixUI && window.OrbixUI.renderInspector) window.OrbixUI.renderInspector([{ type: 'furniture', id: gd.id }]);
-            if (gd.axis === 'y' && typeof toast === 'function') {
-              toast("Unit elevation set to " + finalY + " mm AFFL");
-            }
-          }
+          commitMoved3DFurniture(gd.obj, gd.id, true, 'Move Furniture (3D Gizmo)', gd.axis === 'y');
         }
         return;
       }
@@ -5157,47 +5448,14 @@
         try { stage.releasePointerCapture(e.pointerId); } catch (err) { }
 
         if (fd.moved) {
-          // Snap to 50mm grid
-          var finalX2 = Math.round(fd.obj.position.x / 50) * 50;
-          var finalZ2 = Math.round(fd.obj.position.z / 50) * 50;
-          fd.obj.position.x = finalX2;
-          fd.obj.position.z = finalZ2;
-          GL.settle();
-
-          // Sync with project data
-          var plan2 = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function') ? window.OrbixUI.getPlan() : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
-          if (plan2) {
-            var list2 = plan2.furniture || [];
-            for (var i2 = 0; i2 < list2.length; i2++) {
-              if (list2[i2].id === fd.id) {
-                list2[i2].pos.x = finalX2;
-                list2[i2].pos.y = finalZ2;
-                var rms2 = plan2.rooms || [];
-                for (var r2 = 0; r2 < rms2.length; r2++) {
-                  if (window.OrbixCore && window.OrbixCore.Vec2 && window.OrbixCore.Vec2.pointInPolygon(list2[i2].pos, rms2[r2].polygon)) {
-                    list2[i2].roomId = rms2[r2].id;
-                    break;
-                  }
-                }
-                break;
-              }
-            }
-            if (window.OrbixUI && window.OrbixUI.saveToLocalStorage) window.OrbixUI.saveToLocalStorage();
-            if (window.OrbixProjects && window.OrbixProjects.saveActiveProject) window.OrbixProjects.saveActiveProject();
-            if (window.OrbixUI && window.OrbixUI.editor) {
-              window.OrbixUI.editor.pushHistory('Move Furniture (3D)');
-              window.OrbixUI.editor.selected = [{ type: 'furniture', id: fd.id }];
-              window.OrbixUI.editor.render();
-            }
-            if (window.OrbixUI && window.OrbixUI.renderBOQ) window.OrbixUI.renderBOQ();
-            if (window.OrbixUI && window.OrbixUI.renderInspector) window.OrbixUI.renderInspector([{ type: 'furniture', id: fd.id }]);
-            if (window.OrbixUI && typeof window.OrbixUI.selectFurnitureIn3DStudio === 'function') {
-              window.OrbixUI.selectFurnitureIn3DStudio(fd.id);
-            }
-            if (window.OrbixUI && window.OrbixUI.render3DHome) window.OrbixUI.render3DHome(true);
+          if (fd.obj.userData && fd.obj.userData.isOverlapped) {
+            setUnitOverlapVisual(fd.obj, false);
+          }
+          commitMoved3DFurniture(fd.obj, fd.id, fd.snappedToWall, 'Move Furniture (3D)', false);
+          if (fd.snappedToWall && typeof toast === 'function') {
+            toast('🧲 Unit attached flush to room wall');
           }
         } else {
-          // Just clicked: select the furniture unit and show customize inspector
           if (window.OrbixUI && window.OrbixUI.editor) {
             window.OrbixUI.editor.selected = [{ type: 'furniture', id: fd.id }];
             if (window.OrbixUI.editor.render) window.OrbixUI.editor.render();
@@ -5397,6 +5655,9 @@
       if (btnCamPan) btnCamPan.classList.toggle('is-on', mode === 'pan');
       if (btnCamInt) btnCamInt.classList.toggle('is-on', mode === 'interact');
       stage.style.cursor = mode === 'pan' ? 'move' : '';
+      if (mode === 'interact' && typeof toast === 'function') {
+        toast('📦 Move Unit: Drag any unit inside its room to snatch & attach to walls (Hold Shift to move freely)');
+      }
     }
 
     if (btnCamRot) btnCamRot.addEventListener('click', function () { setStudioCamMode('rotate'); });
