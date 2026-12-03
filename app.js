@@ -4967,11 +4967,11 @@
 
     stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
-    // Hover feedback: show 'pointer' cursor over 3D furniture units when in interact mode (throttled to ~16 FPS to eliminate mouse drag lag)
+    // Hover feedback: show 'pointer' cursor over 3D furniture units when in rotate/interact mode (throttled to ~16 FPS to eliminate mouse drag lag)
     var lastHoverCheck = 0;
     stage.addEventListener("pointermove", function (e) {
       if (furnDrag || hDrag || Object.keys(pts).length > 0) return;
-      if (studioCamMode === 'interact' && GL.ok && GL.pickFurniture) {
+      if (studioCamMode !== 'pan' && GL.ok && GL.pickFurniture) {
         var now = performance.now();
         if (now - lastHoverCheck < 60) return;
         lastHoverCheck = now;
@@ -5219,8 +5219,8 @@
         }
       }
 
-      // 3. In "Move Unit" mode (studioCamMode === 'interact'), left-click-drag directly on a unit moves it inside the room with wall snatch
-      if (studioCamMode === 'interact' && GL.pickFurniture) {
+      // 3. Direct unit drag: left-click-drag directly on a unit moves it inside the room with wall snatch (empty space still orbits)
+      if (studioCamMode !== 'pan' && GL.pickFurniture) {
         var fHit = GL.pickFurniture(e.clientX, e.clientY);
         if (fHit && fHit.object && fHit.id) {
           var fObj = fHit.object;
@@ -7202,12 +7202,27 @@
     return 0;
   }
 
-  $("#frontBtn").addEventListener("click", function () {
+  function applyFrontCamera() {
     var rot = getActiveUnitRotation();
     cam.yaw = -(rot * 180 / Math.PI);
     cam.pitch = -2;
     camApply();
-  });
+  }
+  function applyIsoCamera() {
+    var rot = getActiveUnitRotation();
+    cam.yaw = -(rot * 180 / Math.PI) - 28;
+    cam.pitch = -12;
+    camApply();
+  }
+  function applySideCamera() {
+    var rot = getActiveUnitRotation();
+    cam.yaw = -(rot * 180 / Math.PI) - 90;
+    cam.pitch = -2;
+    camApply();
+  }
+
+  var frontBtnEl = $("#frontBtn");
+  if (frontBtnEl) frontBtnEl.addEventListener("click", applyFrontCamera);
 
   (function () {
     var b = $("#viewFocusUnitBtn"); if (!b) return;
@@ -7304,18 +7319,10 @@
       });
     }
   })();
-  $("#isoBtn").addEventListener("click", function () {
-    var rot = getActiveUnitRotation();
-    cam.yaw = -(rot * 180 / Math.PI) - 28;
-    cam.pitch = -12;
-    camApply();
-  });
-  $("#sideBtn").addEventListener("click", function () {
-    var rot = getActiveUnitRotation();
-    cam.yaw = -(rot * 180 / Math.PI) - 90;
-    cam.pitch = -2;
-    camApply();
-  });
+  var isoBtnEl = $("#isoBtn");
+  if (isoBtnEl) isoBtnEl.addEventListener("click", applyIsoCamera);
+  var sideBtnEl = $("#sideBtn");
+  if (sideBtnEl) sideBtnEl.addEventListener("click", applySideCamera);
 
   // Floating 3D Camera & Presentation HUD Wiring
   (function () {
@@ -7335,19 +7342,19 @@
     if (hudFront) {
       hudFront.addEventListener("click", function () {
         setActiveHudCam(hudFront);
-        var b = $("#frontBtn"); if (b) b.click();
+        applyFrontCamera();
       });
     }
     if (hudIso) {
       hudIso.addEventListener("click", function () {
         setActiveHudCam(hudIso);
-        var b = $("#isoBtn"); if (b) b.click();
+        applyIsoCamera();
       });
     }
     if (hudSide) {
       hudSide.addEventListener("click", function () {
         setActiveHudCam(hudSide);
-        var b = $("#sideBtn"); if (b) b.click();
+        applySideCamera();
       });
     }
     if (hudOpen) {

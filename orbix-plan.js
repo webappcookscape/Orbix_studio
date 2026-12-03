@@ -1820,31 +1820,6 @@
       var mouseScreen = { x: e.clientX - rect.left, y: e.clientY - rect.top };
       var worldPt = self.screenToWorld(mouseScreen);
 
-      // Check if double-clicked a wall to split into separate walls at joint!
-      var nearWall = self.findNearestWall(worldPt, 220);
-      if (nearWall && nearWall.dist <= Math.max(120, (nearWall.wall.thickness || 150) / 2 + 50)) {
-        var w = nearWall.wall;
-        var splitPt = nearWall.proj.pt;
-        var distS = Vec2.dist(w.start, splitPt);
-        var distE = Vec2.dist(w.end, splitPt);
-        if (distS > 100 && distE > 100) {
-          if (Core.splitWall) {
-            var res = Core.splitWall(self.project, w.id, splitPt);
-            if (res && res.wall1 && res.wall2) {
-              if (Core.detectRooms) Core.detectRooms(self.project);
-              self.selected = [{ type: 'wall', id: res.wall2.id }];
-              self.onSelectionChange(self.selected);
-              self.pushHistory('Split Wall at Joint');
-              self.render();
-              if (typeof window !== 'undefined' && typeof window.toast === 'function') {
-                window.toast('🧱 Wall split into separate walls at joint (' + Math.round(distS) + 'mm)');
-              }
-              return;
-            }
-          }
-        }
-      }
-
       var rooms = (self.project && self.project.plan && self.project.plan.rooms) || [];
       var hitRooms = [];
       for (var r = 0; r < rooms.length; r++) {
@@ -4796,50 +4771,30 @@
         });
       }
 
-      // If candidate overlaps any occupied interval, push it flush to the nearest edge
-      // Ledges, civil panels, and wall panelings mount freely without being pushed away
+      // Gentle magnetic side-by-side snap when within 35mm of an adjacent unit/opening edge,
+      // without forcibly pushing or clamping the unit away from where the user wants to place it.
       if (!isCivilOrPanel && !isFreeMode) {
-        var origCandT = candT;
         var didShift = false;
         var shiftedAgainst = null;
-        for (var iter = 0; iter < 4; iter++) {
-          var collided = false;
-          for (var oii = 0; oii < occupiedIntervals.length; oii++) {
-            var occ = occupiedIntervals[oii];
-            var myStart = candT - halfActiveW;
-            var myEnd = candT + halfActiveW;
-            // Check direct physical overlap with 1mm tolerance
-            if (myStart < occ.end - 1 && myEnd > occ.start + 1) {
-              collided = true;
+        for (var oii = 0; oii < occupiedIntervals.length; oii++) {
+          var occ = occupiedIntervals[oii];
+          var myStart = candT - halfActiveW;
+          var myEnd = candT + halfActiveW;
+          if (!(myStart < occ.end - 1 && myEnd > occ.start + 1)) {
+            var dFlushRight = Math.abs(candT - (occ.end + halfActiveW));
+            var dFlushLeft = Math.abs(candT - (occ.start - halfActiveW));
+            if (dFlushRight < 35 && dFlushRight < dFlushLeft) {
+              candT = occ.end + halfActiveW;
               didShift = true;
               shiftedAgainst = occ;
-              if (candT >= occ.center) {
-                // Push to positive side of existing unit (flush against it)
-                candT = occ.end + halfActiveW;
-              } else {
-                // Push to negative side of existing unit (flush against it)
-                candT = occ.start - halfActiveW;
-              }
-            } else {
-              // Gentle magnetic side-by-side snap when within 35mm contact zone
-              var dFlushRight = Math.abs(candT - (occ.end + halfActiveW));
-              var dFlushLeft = Math.abs(candT - (occ.start - halfActiveW));
-              if (dFlushRight < 35 && dFlushRight < dFlushLeft) {
-                candT = occ.end + halfActiveW;
-                didShift = true;
-                shiftedAgainst = occ;
-              } else if (dFlushLeft < 35) {
-                candT = occ.start - halfActiveW;
-                didShift = true;
-                shiftedAgainst = occ;
-              }
+              break;
+            } else if (dFlushLeft < 35) {
+              candT = occ.start - halfActiveW;
+              didShift = true;
+              shiftedAgainst = occ;
+              break;
             }
           }
-          // Clamp within physical wall bounds
-          if (bwLen >= fW) {
-            candT = Math.max(halfActiveW, Math.min(bwLen - halfActiveW, candT));
-          }
-          if (!collided) break;
         }
       }
 
