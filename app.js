@@ -7711,6 +7711,32 @@
 
   /* nested DXF — panels + drill holes, CNC ready */
   function nestDXF() {
+    if (window.OrbixBOQEngine && window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan &&
+        Array.isArray(window.OrbixUI.project.plan.furniture) && window.OrbixUI.project.plan.furniture.length > 0) {
+      var boqEng = window.OrbixBOQEngine;
+      var pData = {
+        furniture: window.OrbixUI.project.plan.furniture,
+        walls: window.OrbixUI.project.plan.walls || [],
+        rooms: window.OrbixUI.project.plan.rooms || []
+      };
+      var ext = boqEng.extractAllPanels(pData);
+      var opt = boqEng.optimizeCutlist(ext.panels);
+      var dOpt = new Draw(), swOpt = boqEng.config.sheetW, shOpt = boqEng.config.sheetH, gapOpt = 260, oyOpt = 0;
+      Object.keys(opt).forEach(function (bk) {
+        var grp = opt[bk];
+        (grp.sheets || []).forEach(function (sh) {
+          dOpt.rect(0, oyOpt, swOpt, shOpt, "SHEET");
+          dOpt.text(0, oyOpt + shOpt + 70, bk + " - SHEET #" + sh.sheetNo + " (" + grp.yieldPercent + "%)", 60, "DIM", "start");
+          (sh.placements || []).forEach(function (pl) {
+            dOpt.rect(pl.x, oyOpt + pl.y, pl.w, pl.h, "PANEL");
+            dOpt.text(pl.x + pl.w / 2, oyOpt + pl.y + pl.h / 2, pl.unitCode + " " + pl.w + "x" + pl.h, 36, "DIM");
+          });
+          oyOpt -= (shOpt + gapOpt);
+        });
+      });
+      return drawDXF(dOpt);
+    }
+
     var n = nest(), d = new Draw(), SW = RATES.sheetW, SH = RATES.sheetH, gap = 260, oy = 0;
     n.groups.forEach(function (gr) {
       gr.sheets.forEach(function (sh) {

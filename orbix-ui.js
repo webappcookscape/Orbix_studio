@@ -8852,12 +8852,15 @@
       var html = '<div class="boq-sheet">' +
         '<div class="boq-actions no-print">' +
         '<button class="btn" id="boqXlsxBtn" style="background:#107C41;color:#fff;border-color:#107C41;font-weight:600">📊 Download Excel (.xlsx)</button>' +
+        '<button class="btn" id="boqFactoryCutlistBtn" style="background:#1e3a8a;color:#fff;border-color:#1e3a8a;font-weight:600">🏭 Factory Cutlist &amp; Rates</button>' +
+        '<button class="btn" id="boqFactoryCsvBtn" style="background:#0f766e;color:#fff;border-color:#0f766e;font-weight:600">📥 Factory BOQ (.csv)</button>' +
         '<button class="btn" id="boqShareQuoteBtn" style="background:linear-gradient(135deg,#D90429,#9F021E);color:#fff;border-color:#9F021E;font-weight:700">🔐 Share Client Quote</button>' +
         '<button class="btn" id="boqQuoteHistoryBtn" style="background:#08231B;color:#fff;border-color:#08231B;font-weight:600">📋 Quote History</button>' +
         '<button class="btn" id="boqEditDetailsBtn" style="font-weight:600;border-color:#2563EB;color:#2563EB">✏️ Edit Client Details</button>' +
         '<button class="btn" id="boqLockVersionBtn">Issue Quotation Snapshot</button>' +
         '<button class="btn" id="boqToggleRateCardBtn">Configure Company Rates</button>' +
-        '</div>';
+        '</div>' +
+        '<div id="boqFactoryCutlistPanel" class="no-print" style="display:none;margin:12px 0;padding:14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;"></div>';
 
       // ── FLOOR PRICING SCOPE & FILTER BAR ──
       var allFloors = quote.allFloorsSummary || [];
@@ -9531,20 +9534,6 @@
 
       // Commercial Charges live input bindings
       var commInputs = boqEl.querySelectorAll('.comm-input');
-      commInputs.forEach(function (inp) {
-        inp.addEventListener('input', function () {
-          var key = inp.getAttribute('data-key');
-          if (!key) return;
-          var val = parseFloat(inp.value);
-          if (isNaN(val)) val = 0;
-
-          self.project.commercialCharges = self.project.commercialCharges || {};
-          self.project.commercialCharges[key] = val;
-          refreshCommercialDom();
-          self.saveToLocalStorage();
-        });
-      });
-
       // Enable / Disable toggles for Accessories, Appliances, Freight & GST
       var commToggles = boqEl.querySelectorAll('.comm-toggle');
       commToggles.forEach(function (chk) {
@@ -9629,6 +9618,129 @@
       if (xlsxBtn) {
         xlsxBtn.addEventListener('click', function () {
           self.exportXLSX();
+        });
+      }
+
+      function ensureBOQEngine(cb) {
+        if (window.OrbixBOQEngine && window.OrbixA4Drawings) { cb(); return; }
+        if (window.OrbixAssetLoader && typeof window.OrbixAssetLoader.loadA4Drawings === 'function') {
+          window.OrbixAssetLoader.loadA4Drawings().then(function () { cb(); });
+        }
+      }
+
+      function getBOQProjectData() {
+        var pl = (self.project && self.project.plan) ? self.project.plan : {};
+        return {
+          project: self.project,
+          walls: pl.walls || [],
+          openings: pl.openings || [],
+          rooms: pl.rooms || [],
+          furniture: pl.furniture || []
+        };
+      }
+
+      function renderFactoryCutlistPanel() {
+        var panel = document.getElementById('boqFactoryCutlistPanel');
+        var eng = window.OrbixBOQEngine;
+        if (!panel || !eng) return;
+
+        var boq = eng.generateBOQ(getBOQProjectData());
+        var cfg = eng.config;
+        var r = cfg.rates;
+        var sum = boq.summary;
+
+        var yieldHtml = Object.keys(boq.nesting).map(function (bk) {
+          var g = boq.nesting[bk];
+          return '<span style="background:#e0f2fe;color:#0369a1;padding:4px 10px;border-radius:14px;font-size:12px;font-weight:700;">' +
+            bk + ': ' + g.sheetCount + ' sheets (' + g.yieldPercent + '% yield)' +
+            '</span>';
+        }).join(' ');
+
+        var sheetsHtml = '';
+        Object.keys(boq.nesting).forEach(function (bk) {
+          var g = boq.nesting[bk];
+          (g.sheets || []).slice(0, 6).forEach(function (sh) {
+            sheetsHtml += '<div style="margin-bottom:12px;">' +
+              '<div style="font-size:12px;font-weight:700;color:#1e3a8a;margin-bottom:4px;">' + bk + ' — Sheet #' + sh.sheetNo + ' (' + sh.placements.length + ' parts, ' + g.yieldPercent + '% yield)</div>' +
+              eng.renderSheetSVG(sh) +
+              '</div>';
+          });
+        });
+
+        var rowsHtml = boq.lineItems.map(function (li) {
+          return '<tr>' +
+            '<td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;font-weight:700;">' + li.code + '</td>' +
+            '<td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;">' + li.desc + '</td>' +
+            '<td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">' + li.qty + ' ' + li.unit + '</td>' +
+            '<td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">₹ ' + Math.round(li.rate).toLocaleString('en-IN') + '</td>' +
+            '<td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">₹ ' + Math.round(li.amount).toLocaleString('en-IN') + '</td>' +
+            '</tr>';
+        }).join('');
+
+        panel.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
+          '<div style="font-size:15px;font-weight:800;color:#0f172a;">🏭 Factory 2D Sheet Cutlist &amp; Rate Tuning</div>' +
+          '<div style="display:flex;gap:6px;">' +
+          '<button type="button" class="btn small" id="facExportNestDxfBtn" style="background:#1e3a8a;color:#fff;border-color:#1e3a8a;">📐 Nested CNC (.dxf)</button>' +
+          '<button type="button" class="btn small" id="facExportCsvBtn" style="background:#0f766e;color:#fff;border-color:#0f766e;">📥 Factory CSV</button>' +
+          '</div></div>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px;background:#fff;padding:10px;border:1px solid #e2e8f0;border-radius:6px;">' +
+          '<label style="font-size:11px;font-weight:600;color:#475569;">18mm BWP Rate (₹)<input type="number" id="facRateBwp" value="' + r.board_18mm_bwp + '" style="width:100%;margin-top:3px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"></label>' +
+          '<label style="font-size:11px;font-weight:600;color:#475569;">18mm HDHMR Rate (₹)<input type="number" id="facRateHdhmr" value="' + r.board_18mm_hdhmr + '" style="width:100%;margin-top:3px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"></label>' +
+          '<label style="font-size:11px;font-weight:600;color:#475569;">8mm Backer Rate (₹)<input type="number" id="facRateBacker" value="' + r.board_8mm_bwp + '" style="width:100%;margin-top:3px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"></label>' +
+          '<label style="font-size:11px;font-weight:600;color:#475569;">Saw Kerf (mm)<input type="number" id="facSawKerf" value="' + cfg.sawKerf + '" min="0" max="12" style="width:100%;margin-top:3px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"></label>' +
+          '<label style="font-size:11px;font-weight:600;color:#475569;">Lam. Wastage (%)<input type="number" id="facLamWastage" value="' + Math.round((cfg.laminateWastage - 1) * 100) + '" min="0" max="40" style="width:100%;margin-top:3px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"></label>' +
+          '<label style="font-size:11px;font-weight:600;color:#475569;">GST (%)<input type="number" id="facGstPct" value="' + cfg.gstPercent + '" min="0" max="28" style="width:100%;margin-top:3px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"></label>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' + yieldHtml + '</div>' +
+          '<div style="overflow-x:auto;margin-bottom:14px;">' +
+          '<table style="width:100%;border-collapse:collapse;font-size:12px;background:#fff;border:1px solid #e2e8f0;">' +
+          '<thead><tr style="background:#0f172a;color:#fff;"><th style="padding:6px 8px;text-align:left;">Code</th><th style="padding:6px 8px;text-align:left;">Description</th><th style="padding:6px 8px;text-align:right;">Qty</th><th style="padding:6px 8px;text-align:right;">Rate</th><th style="padding:6px 8px;text-align:right;">Amount</th></tr></thead>' +
+          '<tbody>' + rowsHtml + '</tbody>' +
+          '<tfoot><tr style="background:#f0fdf4;font-weight:800;"><td colspan="4" style="padding:8px;text-align:right;">Sub-Total: ₹ ' + sum.subTotal.toLocaleString('en-IN') + ' | GST (' + sum.gstPercent + '%): ₹ ' + sum.gstAmount.toLocaleString('en-IN') + '</td><td style="padding:8px;text-align:right;">₹ ' + sum.grandTotal.toLocaleString('en-IN') + '</td></tr></tfoot>' +
+          '</table></div>' +
+          sheetsHtml;
+
+        function bindTune(id, setter) {
+          var inp = document.getElementById(id);
+          if (inp) inp.addEventListener('change', function () {
+            var v = parseFloat(inp.value);
+            if (!isNaN(v) && v >= 0) { setter(v); renderFactoryCutlistPanel(); }
+          });
+        }
+        bindTune('facRateBwp', function (v) { r.board_18mm_bwp = v; });
+        bindTune('facRateHdhmr', function (v) { r.board_18mm_hdhmr = v; });
+        bindTune('facRateBacker', function (v) { r.board_8mm_bwp = v; });
+        bindTune('facSawKerf', function (v) { cfg.sawKerf = v; });
+        bindTune('facLamWastage', function (v) { cfg.laminateWastage = 1 + (v / 100); });
+        bindTune('facGstPct', function (v) { cfg.gstPercent = v; });
+
+        var dxfBtn = document.getElementById('facExportNestDxfBtn');
+        if (dxfBtn) dxfBtn.addEventListener('click', function () { eng.exportNestedDXF(getBOQProjectData()); });
+        var csvBtn = document.getElementById('facExportCsvBtn');
+        if (csvBtn) csvBtn.addEventListener('click', function () { eng.exportCSV(getBOQProjectData()); });
+      }
+
+      var facCutBtn = document.getElementById('boqFactoryCutlistBtn');
+      if (facCutBtn) {
+        facCutBtn.addEventListener('click', function () {
+          var panel = document.getElementById('boqFactoryCutlistPanel');
+          if (!panel) return;
+          if (panel.style.display === 'none') {
+            panel.style.display = 'block';
+            ensureBOQEngine(renderFactoryCutlistPanel);
+          } else {
+            panel.style.display = 'none';
+          }
+        });
+      }
+
+      var facCsvBtnTop = document.getElementById('boqFactoryCsvBtn');
+      if (facCsvBtnTop) {
+        facCsvBtnTop.addEventListener('click', function () {
+          ensureBOQEngine(function () {
+            if (window.OrbixBOQEngine) window.OrbixBOQEngine.exportCSV(getBOQProjectData());
+          });
         });
       }
 

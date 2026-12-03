@@ -2880,8 +2880,11 @@
           return tasks.length ? Promise.all(tasks) : Promise.resolve([]);
         },
         loadA4Drawings: function () {
-          if (window.OrbixA4Drawings) return Promise.resolve(true);
-          return loadScript('orbix-a4-drawings.js?v=63');
+          var pA4 = window.OrbixA4Drawings ? Promise.resolve(true) : loadScript('orbix-a4-drawings.js?v=64');
+          return pA4.then(function () {
+            if (window.OrbixBOQEngine) return true;
+            return loadScript('orbix-boq-engine.js?v=64');
+          });
         }
       };
       // Gently warm 3D texture packs in the background after initial page load and authentication complete
