@@ -153,6 +153,15 @@ function formatProjectSummary(p) {
   };
 }
 
+function isProjectOwner(project, user) {
+  if (!project || !user) return false;
+  if (user.role === 'admin') return true;
+  if (project.createdBy && user.id && String(project.createdBy) === String(user.id)) return true;
+  if (project.ownerEmail && user.email && String(project.ownerEmail).toLowerCase() === String(user.email).toLowerCase()) return true;
+  if (!project.createdBy && project.ownerName && user.name && String(project.ownerName).toLowerCase() === String(user.name).toLowerCase()) return true;
+  return false;
+}
+
 class ProjectService {
   // 1. Get all accessible projects for user (lightweight metadata summaries; full plan loads on GET /api/projects/:id)
   // Supports optional { limit, offset } for fast first-page lazy loading while remaining 100% backward compatible.
@@ -193,8 +202,9 @@ class ProjectService {
         if (hasLimit) {
           if (isRestricted) {
             rows = await prisma.$queryRawUnsafe(
-              `${baseCols} WHERE created_by = $1 OR is_shared = true ORDER BY updated_at DESC LIMIT $2 OFFSET $3`,
+              `${baseCols} WHERE created_by = $1 OR LOWER(COALESCE(owner_email, '')) = LOWER($2) OR is_shared = true ORDER BY updated_at DESC LIMIT $3 OFFSET $4`,
               String(user.id || ''),
+              String(user.email || ''),
               limit,
               offset
             );
@@ -207,8 +217,9 @@ class ProjectService {
           }
         } else if (isRestricted) {
           rows = await prisma.$queryRawUnsafe(
-            `${baseCols} WHERE created_by = $1 OR is_shared = true ORDER BY updated_at DESC`,
-            String(user.id || '')
+            `${baseCols} WHERE created_by = $1 OR LOWER(COALESCE(owner_email, '')) = LOWER($2) OR is_shared = true ORDER BY updated_at DESC`,
+            String(user.id || ''),
+            String(user.email || '')
           );
         } else {
           rows = await prisma.$queryRawUnsafe(`${baseCols} ORDER BY updated_at DESC`);
@@ -222,8 +233,9 @@ class ProjectService {
             } else if (offset > 0) {
               const cntRows = isRestricted
                 ? await prisma.$queryRawUnsafe(
-                  `SELECT COUNT(*)::int AS cnt FROM projects WHERE created_by = $1 OR is_shared = true`,
-                  String(user.id || '')
+                  `SELECT COUNT(*)::int AS cnt FROM projects WHERE created_by = $1 OR LOWER(COALESCE(owner_email, '')) = LOWER($2) OR is_shared = true`,
+                  String(user.id || ''),
+                  String(user.email || '')
                 )
                 : await prisma.$queryRawUnsafe(`SELECT COUNT(*)::int AS cnt FROM projects`);
               total = (Array.isArray(cntRows) && cntRows[0]) ? (Number(cntRows[0].cnt) || 0) : 0;
@@ -253,6 +265,7 @@ class ProjectService {
       where = {
         OR: [
           { createdBy: user.id },
+          ...(user.email ? [{ ownerEmail: { equals: user.email, mode: 'insensitive' } }] : []),
           { isShared: true }
         ]
       };
@@ -291,7 +304,7 @@ class ProjectService {
 
     // Authorization check
     if (user && user.role !== 'admin') {
-      const isOwner = project.createdBy === user.id;
+      const isOwner = isProjectOwner(project, user);
       const isShared = project.isShared;
       if (!isOwner && !isShared) {
         throw new Error('Access denied: You do not have permission to view this project');
@@ -399,8 +412,8 @@ class ProjectService {
       return await this.createProject({ id, ...updates }, user);
     }
 
-    // Access control
-    if (user && user.role !== 'admin' && existing.createdBy !== user.id) {
+    // Access control: allow project owner (matched by ID, email, or ownerName on copies/legacy projects) or admin
+    if (user && !isProjectOwner(existing, user)) {
       throw new Error('Access denied: Only project owners or administrators can edit projects');
     }
 
@@ -425,7 +438,12 @@ class ProjectService {
     }
 
     let planPreserved = false;
-    if (updates.data !== undefined && updates.data && typeof updates.data === 'object') {
+    const hasMetadataFieldUpdate = (
+      updates.title !== undefined || updates.client !== undefined ||
+      updates.contact_number !== undefined || updates.location !== undefined ||
+      updates.bh_name !== undefined || updates.cp_code !== undefined || updates.date_time !== undefined
+    );
+    if ((updates.data !== undefined && updates.data && typeof updates.data === 'object') || hasMetadataFieldUpdate) {
       const existingData = (existing.data && typeof existing.data === 'object') ? existing.data : {};
       const existingStats = getPlanIntegrityStats(existingData);
       const incomingStats = getPlanIntegrityStats(incomingData);
@@ -439,27 +457,29 @@ class ProjectService {
       const incDet = (incomingData.details && typeof incomingData.details === 'object') ? incomingData.details : incomingDetails;
       const mergedDetails = Object.assign({}, existingDetails, incDet);
 
-      const clientName = updates.client || incDet.clientName || (existingDetails && existingDetails.clientName) || existing.client || '';
-      const contactNum = updates.contact_number || incDet.contactNumber || incDet.phone || (existingDetails && (existingDetails.contactNumber || existingDetails.phone)) || existing.contact_number || '';
-      const locationStr = updates.location || incDet.location || incDet.siteAddress || (existingDetails && (existingDetails.location || existingDetails.siteAddress)) || existing.location || '';
-      const bhNameStr = updates.bh_name || incDet.bhName || incDet.designerName || (existingDetails && (existingDetails.bhName || existingDetails.designerName)) || existing.bh_name || '';
-      const cpCodeStr = updates.cp_code || incDet.cpCode || incDet.quoteId || (existingDetails && (existingDetails.cpCode || existingDetails.quoteId)) || existing.cp_code || '';
-      const dateTimeStr = updates.date_time || incDet.dateTime || incDet.dateCreated || (existingDetails && (existingDetails.dateTime || existingDetails.dateCreated)) || existing.date_time || '';
+      const titleStr = (updates.title !== undefined ? String(updates.title).trim() : '') || incDet.title || (existingDetails && existingDetails.title) || existing.title || '';
+      const clientName = (updates.client !== undefined ? String(updates.client).trim() : '') || incDet.clientName || (existingDetails && existingDetails.clientName) || existing.client || '';
+      const contactNum = (updates.contact_number !== undefined ? String(updates.contact_number).trim() : '') || incDet.contactNumber || incDet.phone || (existingDetails && (existingDetails.contactNumber || existingDetails.phone)) || existing.contact_number || '';
+      const locationStr = (updates.location !== undefined ? String(updates.location).trim() : '') || incDet.location || incDet.siteAddress || (existingDetails && (existingDetails.location || existingDetails.siteAddress)) || existing.location || '';
+      const bhNameStr = (updates.bh_name !== undefined ? String(updates.bh_name).trim() : '') || incDet.bhName || incDet.designerName || (existingDetails && (existingDetails.bhName || existingDetails.designerName)) || existing.bh_name || '';
+      const cpCodeStr = (updates.cp_code !== undefined ? String(updates.cp_code).trim() : '') || incDet.cpCode || incDet.quoteId || (existingDetails && (existingDetails.cpCode || existingDetails.quoteId)) || existing.cp_code || '';
+      const dateTimeStr = (updates.date_time !== undefined ? String(updates.date_time).trim() : '') || incDet.dateTime || incDet.dateCreated || (existingDetails && (existingDetails.dateTime || existingDetails.dateCreated)) || existing.date_time || '';
 
+      if (titleStr) mergedDetails.title = titleStr;
       if (clientName) mergedDetails.clientName = clientName;
-      if (contactNum) {
+      if (contactNum || updates.contact_number === '') {
         mergedDetails.contactNumber = contactNum;
         mergedDetails.phone = contactNum;
       }
-      if (locationStr) {
+      if (locationStr || updates.location === '') {
         mergedDetails.location = locationStr;
         mergedDetails.siteAddress = locationStr;
       }
-      if (bhNameStr) {
+      if (bhNameStr || updates.bh_name === '') {
         mergedDetails.bhName = bhNameStr;
         mergedDetails.designerName = bhNameStr;
       }
-      if (cpCodeStr) {
+      if (cpCodeStr || updates.cp_code === '') {
         mergedDetails.cpCode = cpCodeStr;
         mergedDetails.quoteId = cpCodeStr;
       }
@@ -477,9 +497,12 @@ class ProjectService {
         }
         planPreserved = true;
       } else if (incomingStats.hasPlan && existingStats.hasPlan) {
-        // Cross-project guard: reject if incoming plan explicitly belongs to a different project ID
+        // Cross-project guard: reject if incoming plan explicitly belongs to a DIFFERENT project ID
+        // (Allow legacy copied projects whose stored plan._projectId still matched the original pre-fix fork)
+        const existingStoredPlanId = existingData.plan && (existingData.plan._projectId || (existingData.plan.meta && existingData.plan.meta.id));
         const incomingPlanId = incomingData.plan && (incomingData.plan._projectId || (incomingData.plan.meta && incomingData.plan.meta.id));
-        const isCrossProjectLeak = !!(incomingPlanId && String(incomingPlanId) !== String(id) && existingStats.totalElements > 0);
+        const isLegacyForkMatch = !!(existingStoredPlanId && incomingPlanId && String(incomingPlanId) === String(existingStoredPlanId));
+        const isCrossProjectLeak = !!(incomingPlanId && String(incomingPlanId) !== String(id) && !isLegacyForkMatch && existingStats.totalElements > 0);
 
         // Stale out-of-order request guard: reject older snapshot overwriting a newer saved snapshot
         const isStaleTimestamp = !!(
@@ -527,7 +550,10 @@ class ProjectService {
 
       // Synchronize plan.meta with authoritative details metadata
       if (mergedData.plan && typeof mergedData.plan === 'object' && mergedData.details) {
+        mergedData.plan._projectId = String(id);
         mergedData.plan.meta = Object.assign({}, mergedData.plan.meta || {}, {
+          id: String(id),
+          title: data.title || mergedData.details.title || (mergedData.plan.meta && mergedData.plan.meta.title) || existing.title || '',
           clientName: mergedData.details.clientName || (mergedData.plan.meta && mergedData.plan.meta.clientName) || '',
           phone: mergedData.details.phone || (mergedData.plan.meta && mergedData.plan.meta.phone) || '',
           contactNumber: mergedData.details.contactNumber || (mergedData.plan.meta && mergedData.plan.meta.contactNumber) || '',
@@ -620,6 +646,18 @@ class ProjectService {
       : `${original.title} (Copy)`;
 
     const projectData = JSON.parse(JSON.stringify(original.data || {}));
+    // Re-stamp forked project ID & title inside plan and details so copied projects are 100% independently editable!
+    projectData.details = Object.assign({}, projectData.details || {}, {
+      title: newTitle
+    });
+    if (projectData.plan && typeof projectData.plan === 'object') {
+      projectData.plan._projectId = newId;
+      projectData.plan.id = newId;
+      projectData.plan.meta = Object.assign({}, projectData.plan.meta || {}, {
+        id: newId,
+        title: newTitle
+      });
+    }
     if (isColleagueCopy) {
       projectData.shareNotice = {
         noticeId: 'sn_' + newId,
@@ -630,6 +668,17 @@ class ProjectService {
       };
     }
 
+    // Verify assignedUser.id exists in PostgreSQL users table to prevent FK failure
+    let forkCreatedBy = null;
+    if (assignedUser && assignedUser.id) {
+      try {
+        const uExists = await prisma.user.findUnique({ where: { id: assignedUser.id }, select: { id: true } });
+        if (uExists) forkCreatedBy = assignedUser.id;
+      } catch (_) {
+        forkCreatedBy = null;
+      }
+    }
+
     const forked = await prisma.project.create({
       data: {
         id: newId,
@@ -637,7 +686,7 @@ class ProjectService {
         client: original.client,
         type: original.type,
         status: 'Draft',
-        createdBy: assignedUser ? assignedUser.id : null,
+        createdBy: forkCreatedBy,
         ownerName: assignedUser ? assignedUser.name : 'Cookscape Designer',
         ownerEmail: assignedUser ? assignedUser.email : 'designer@cookscape.com',
         unitsCount: original.unitsCount,

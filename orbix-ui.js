@@ -3156,21 +3156,33 @@
                     var loader = new THREE.GLTFLoader();
                     loader.parse(buffer, '', function (gltf) {
                       self._lastScene = gltf.scene;
-                      if (window.ArchitecturalRenderer) {
-                        window.ArchitecturalRenderer._gltfCache[fn.id] = gltf.scene;
-                        if (blobUrl) window.ArchitecturalRenderer._gltfCache[blobUrl] = gltf.scene;
+                      var archCtor = window.Orbix3D || window.ArchitecturalRenderer;
+                      if (archCtor && archCtor._gltfCache) {
+                        archCtor._gltfCache[fn.id] = gltf.scene;
+                        if (blobUrl) archCtor._gltfCache[blobUrl] = gltf.scene;
                       }
-                      var bbox = new THREE.Box3().setFromObject(gltf.scene);
-                      var size = new THREE.Vector3();
-                      bbox.getSize(size);
-                      var maxDim = Math.max(size.x, size.y, size.z);
-                      var scale = (maxDim > 0.02 && maxDim < 15) ? 1000 : 1;
-                      var wMm = Math.round(size.x * scale);
-                      var hMm = Math.round(size.y * scale);
-                      var dMm = Math.round(size.z * scale);
-                      if (wMm > 50) fn.dimensions.W = wMm;
-                      if (hMm > 50) fn.dimensions.H = hMm;
-                      if (dMm > 50) fn.dimensions.D = dMm;
+                      var measured = (archCtor && typeof archCtor.measureCleanGLB === 'function')
+                        ? archCtor.measureCleanGLB(gltf.scene, 'auto', gltf.parser && gltf.parser.json)
+                        : null;
+                      if (measured) {
+                        fn.dimensions.W = measured.wMm;
+                        fn.dimensions.H = measured.hMm;
+                        fn.dimensions.D = measured.dMm;
+                      } else {
+                        gltf.scene.updateMatrixWorld(true);
+                        var bbox = new THREE.Box3().setFromObject(gltf.scene);
+                        var size = new THREE.Vector3();
+                        bbox.getSize(size);
+                        var maxDim = Math.max(size.x, size.y, size.z);
+                        var scale = (maxDim > 0.005 && maxDim < 12) ? 1000 : ((maxDim >= 12 && maxDim < 320) ? 10 : (maxDim > 15000 ? 0.001 : 1));
+                        var wMm = Math.max(10, Math.round(size.x * scale));
+                        var hMm = Math.max(10, Math.round(size.y * scale));
+                        var dMm = Math.max(10, Math.round(size.z * scale));
+                        fn.dimensions.W = wMm;
+                        fn.dimensions.H = hMm;
+                        fn.dimensions.D = dMm;
+                      }
+                      fn.userEditedDims = true;
 
                       fn.modelUrl = blobUrl || ('model_' + fn.id);
                       self.editor.pushHistory('Attach 3D Model');
@@ -3204,9 +3216,10 @@
           var elevInp = document.getElementById('inspDecorElev');
 
           function updateDims() {
-            if (wInp) fn.dimensions.W = parseFloat(wInp.value) || fn.dimensions.W;
-            if (hInp) fn.dimensions.H = parseFloat(hInp.value) || fn.dimensions.H;
-            if (dInp) fn.dimensions.D = parseFloat(dInp.value) || fn.dimensions.D;
+            if (wInp) fn.dimensions.W = Math.max(10, parseFloat(wInp.value) || fn.dimensions.W);
+            if (hInp) fn.dimensions.H = Math.max(10, parseFloat(hInp.value) || fn.dimensions.H);
+            if (dInp) fn.dimensions.D = Math.max(10, parseFloat(dInp.value) || fn.dimensions.D);
+            fn.userEditedDims = true;
             if (elevInp) {
               fn.elevation = parseFloat(elevInp.value) || 0;
               if (fn.pos) fn.pos.z = fn.elevation;
@@ -6565,6 +6578,49 @@
         }
 
         var statusEl = document.getElementById('customDecorFileStatus');
+        var unitSelect = document.getElementById('customDecorUnitSelect');
+
+        function applyMeasuredSceneToInputs(sceneObj, labelName, gltfJson) {
+          if (!sceneObj) return;
+          var unitMode = unitSelect ? unitSelect.value : 'auto';
+          var archCtor = window.Orbix3D || window.ArchitecturalRenderer;
+          var measured = (archCtor && typeof archCtor.measureCleanGLB === 'function')
+            ? archCtor.measureCleanGLB(sceneObj, unitMode, gltfJson || self._customDecorGltfJson)
+            : null;
+          var wMm = 600, hMm = 900, dMm = 600, unitLbl = 'auto';
+          if (measured) {
+            wMm = measured.wMm; hMm = measured.hMm; dMm = measured.dMm; unitLbl = measured.unitLabel;
+          } else {
+            sceneObj.updateMatrixWorld(true);
+            var bbox = new THREE.Box3().setFromObject(sceneObj);
+            var size = new THREE.Vector3();
+            bbox.getSize(size);
+            var maxDim = Math.max(size.x, size.y, size.z);
+            var sc = (maxDim > 0.005 && maxDim < 12) ? 1000 : ((maxDim >= 12 && maxDim < 320) ? 10 : (maxDim > 15000 ? 0.001 : 1));
+            wMm = Math.max(10, Math.round(size.x * sc));
+            hMm = Math.max(10, Math.round(size.y * sc));
+            dMm = Math.max(10, Math.round(size.z * sc));
+          }
+          if (wInput) wInput.value = wMm;
+          if (hInput) hInput.value = hMm;
+          if (dInput) dInput.value = dMm;
+          if (statusEl) {
+            statusEl.style.background = '#f0fdf4';
+            statusEl.style.borderColor = '#bbf7d0';
+            statusEl.style.color = '#166534';
+            statusEl.innerHTML = '✅ 3D Model ready: <b>' + labelName + '</b> — <b>' + wMm + ' × ' + hMm + ' × ' + dMm + ' mm</b> <span style="opacity:0.8">(' + unitLbl + ')</span>';
+            statusEl.style.display = 'block';
+          }
+        }
+
+        if (unitSelect && !unitSelect._orbixUnitBound) {
+          unitSelect._orbixUnitBound = true;
+          unitSelect.addEventListener('change', function () {
+            if (self._customDecorScene && self._customDecorFile) {
+              applyMeasuredSceneToInputs(self._customDecorScene, self._customDecorFile.name);
+            }
+          });
+        }
 
         // Parse and cache 3D Model if GLB / GLTF or pre-compiled SketchUp SKP
         if (ext === 'glb' || ext === 'gltf' || ext === 'obj' || ext === 'skp') {
@@ -6576,14 +6632,30 @@
             var slug = baseName.replace(/[\+\s\-]+/g, '_').replace(/[^\w\.]/g, '').replace(/_+/g, '_').replace(/^_|_$/g, '').toLowerCase();
             var matchedCatalog = (window.ORBIX_DECORS_CATALOG || []).find(function (it) {
               return (it.original_filename && it.original_filename.toLowerCase() === fileName.toLowerCase()) ||
-                (it.slug && (it.slug === slug || it.slug === slug + '_1' || slug === it.slug + '_1' || (slug.indexOf('chair') !== -1 && it.slug.indexOf('chair') !== -1))) ||
+                (it.slug && (it.slug === slug || it.slug === slug + '_1' || slug === it.slug + '_1')) ||
                 (it.name && it.name.toLowerCase() === baseName.toLowerCase());
             });
-            var targetModelUrl = matchedCatalog ? matchedCatalog.modelUrl : (slug.indexOf('chair') !== -1 ? 'assets/decors/chair_1.glb' : ('assets/decors/' + slug + '.glb'));
-            self._customDecorBlobUrl = targetModelUrl;
-            self._customDecorDataUrl = targetModelUrl;
-            self._customDecorModelId = targetModelUrl;
-            parseGLB(targetModelUrl);
+            if (matchedCatalog && matchedCatalog.modelUrl) {
+              self._customDecorBlobUrl = matchedCatalog.modelUrl;
+              self._customDecorDataUrl = matchedCatalog.modelUrl;
+              self._customDecorModelId = matchedCatalog.modelUrl;
+              if (matchedCatalog.dimensions) {
+                if (wInput) wInput.value = Math.round(matchedCatalog.dimensions.W || 600);
+                if (hInput) hInput.value = Math.round(matchedCatalog.dimensions.H || 800);
+                if (dInput) dInput.value = Math.round(matchedCatalog.dimensions.D || 600);
+              }
+              if (elevInput && matchedCatalog.elevation !== undefined) elevInput.value = matchedCatalog.elevation;
+              parseGLB(matchedCatalog.modelUrl, true);
+            } else {
+              // Raw .skp cannot be parsed directly in browser — guide user clearly to export as .GLB
+              if (statusEl) {
+                statusEl.style.background = '#fffbeb';
+                statusEl.style.borderColor = '#fde68a';
+                statusEl.style.color = '#92400e';
+                statusEl.innerHTML = '⚠️ <b>Raw .SKP file detected (' + fileName + '):</b> Browsers cannot read binary .skp geometry directly. Please export this model from SketchUp as <b>.GLB</b> for automatic exact W × H × D sizing &amp; 3D mesh, or enter manual W × H × D below.';
+                statusEl.style.display = 'block';
+              }
+            }
           } else {
             // Read ArrayBuffer for high-speed offline IndexedDB storage and direct GLTFLoader parsing
             var arrayReader = new FileReader();
@@ -6607,32 +6679,14 @@
                 var loader = new THREE.GLTFLoader();
                 loader.parse(buf, '', function (gltf) {
                   self._customDecorScene = gltf.scene;
-                  if (window.ArchitecturalRenderer) {
-                    window.ArchitecturalRenderer._gltfCache[mId] = gltf.scene;
-                    if (blobUrl) window.ArchitecturalRenderer._gltfCache[blobUrl] = gltf.scene;
-                    if (self._customDecorDataUrl) window.ArchitecturalRenderer._gltfCache[self._customDecorDataUrl] = gltf.scene;
+                  self._customDecorGltfJson = (gltf && gltf.parser && gltf.parser.json) || null;
+                  var archCtor = window.Orbix3D || window.ArchitecturalRenderer;
+                  if (archCtor && archCtor._gltfCache) {
+                    archCtor._gltfCache[mId] = gltf.scene;
+                    if (blobUrl) archCtor._gltfCache[blobUrl] = gltf.scene;
+                    if (self._customDecorDataUrl) archCtor._gltfCache[self._customDecorDataUrl] = gltf.scene;
                   }
-
-                  // Compute true natural bounding box
-                  gltf.scene.updateMatrixWorld(true);
-                  var bbox = new THREE.Box3().setFromObject(gltf.scene);
-                  var size = new THREE.Vector3();
-                  bbox.getSize(size);
-
-                  var maxDim = Math.max(size.x, size.y, size.z);
-                  var scale = (maxDim > 0.02 && maxDim < 15) ? 1000 : 1;
-                  var wMm = Math.round(size.x * scale);
-                  var hMm = Math.round(size.y * scale);
-                  var dMm = Math.round(size.z * scale);
-
-                  if (wMm > 50 && wInput) wInput.value = wMm;
-                  if (hMm > 50 && hInput) hInput.value = hMm;
-                  if (dMm > 50 && dInput) dInput.value = dMm;
-
-                  if (statusEl) {
-                    statusEl.innerHTML = '✅ 3D Model ready: <b>' + fileName + '</b> (' + (wMm || 600) + ' × ' + (hMm || 900) + ' × ' + (dMm || 600) + ' mm)';
-                    statusEl.style.display = 'block';
-                  }
+                  applyMeasuredSceneToInputs(gltf.scene, fileName, self._customDecorGltfJson);
                 }, function (parseErr) {
                   console.warn('[Orbix UI] GLTF buffer parse error:', parseErr);
                 });
@@ -6645,8 +6699,9 @@
             var reader = new FileReader();
             reader.onload = function (e) {
               self._customDecorDataUrl = e.target.result;
-              if (window.ArchitecturalRenderer && self._customDecorScene) {
-                window.ArchitecturalRenderer._gltfCache[self._customDecorDataUrl] = self._customDecorScene;
+              var archCtor = window.Orbix3D || window.ArchitecturalRenderer;
+              if (archCtor && archCtor._gltfCache && self._customDecorScene) {
+                archCtor._gltfCache[self._customDecorDataUrl] = self._customDecorScene;
               }
               if (self._lastPlacedDecorItem && self._lastPlacedDecorItem.id) {
                 self._lastPlacedDecorItem.modelUrl = self._customDecorDataUrl;
@@ -6656,61 +6711,44 @@
             reader.readAsDataURL(file);
           }
 
-          function parseGLB(targetUrl) {
+          function parseGLB(targetUrl, isCatalogMatch) {
             if (!window.THREE || !window.THREE.GLTFLoader) {
               if (typeof window.ensureGLTFLoader === 'function') {
-                window.ensureGLTFLoader(function () { parseGLB(targetUrl); });
+                window.ensureGLTFLoader(function () { parseGLB(targetUrl, isCatalogMatch); });
               } else {
-                setTimeout(function () { parseGLB(targetUrl); }, 80);
+                setTimeout(function () { parseGLB(targetUrl, isCatalogMatch); }, 80);
               }
               return;
             }
             var loader = new THREE.GLTFLoader();
             loader.load(targetUrl, function (gltf) {
               self._customDecorScene = gltf.scene;
-              if (window.ArchitecturalRenderer) {
-                window.ArchitecturalRenderer._gltfCache[targetUrl] = gltf.scene;
+              var archCtor = window.Orbix3D || window.ArchitecturalRenderer;
+              if (archCtor && archCtor._gltfCache) {
+                archCtor._gltfCache[targetUrl] = gltf.scene;
                 if (self._customDecorDataUrl) {
-                  window.ArchitecturalRenderer._gltfCache[self._customDecorDataUrl] = gltf.scene;
+                  archCtor._gltfCache[self._customDecorDataUrl] = gltf.scene;
                 }
               }
-
-              // Compute true natural bounding box
-              gltf.scene.updateMatrixWorld(true);
-              var bbox = new THREE.Box3().setFromObject(gltf.scene);
-              var size = new THREE.Vector3();
-              bbox.getSize(size);
-
-              // Detect units: if maximum dimension is < 15, model was designed in meters (e.g. 0.65m)
-              var maxDim = Math.max(size.x, size.y, size.z);
-              var scale = (maxDim > 0.02 && maxDim < 15) ? 1000 : 1;
-              var wMm = Math.round(size.x * scale);
-              var hMm = Math.round(size.y * scale);
-              var dMm = Math.round(size.z * scale);
-
-              if (wMm > 50 && wInput) wInput.value = wMm;
-              if (hMm > 50 && hInput) hInput.value = hMm;
-              if (dMm > 50 && dInput) dInput.value = dMm;
-
-              if (statusEl) {
-                statusEl.innerHTML = '✅ 3D Model ready: <b>' + fileName + '</b> (' + (wMm || 600) + ' × ' + (hMm || 900) + ' × ' + (dMm || 600) + ' mm)';
+              if (!isCatalogMatch) {
+                applyMeasuredSceneToInputs(gltf.scene, fileName);
+              } else if (statusEl) {
+                statusEl.style.background = '#f0fdf4';
+                statusEl.style.borderColor = '#bbf7d0';
+                statusEl.style.color = '#166534';
+                statusEl.innerHTML = '✅ Matched catalog 3D model: <b>' + fileName + '</b> (' + (wInput ? wInput.value : 600) + ' × ' + (hInput ? hInput.value : 800) + ' × ' + (dInput ? dInput.value : 600) + ' mm)';
                 statusEl.style.display = 'block';
               }
             }, undefined, function (err) {
               console.warn('[Orbix] GLTF parse error:', err);
               if (statusEl) {
-                statusEl.innerHTML = '✅ File loaded: <b>' + fileName + '</b> (' + ext.toUpperCase() + ')';
+                statusEl.style.background = '#fffbeb';
+                statusEl.style.borderColor = '#fde68a';
+                statusEl.style.color = '#92400e';
+                statusEl.innerHTML = '⚠️ Could not parse 3D geometry from <b>' + fileName + '</b>. Export as <b>.GLB</b> for exact W × H × D sizing.';
                 statusEl.style.display = 'block';
               }
             });
-          }
-
-          var targetUrlToParse = (ext === 'skp') ? self._customDecorBlobUrl : blobUrl;
-          if (targetUrlToParse && ext !== 'skp') {
-            parseGLB(targetUrlToParse);
-          } else if (statusEl && ext !== 'skp') {
-            statusEl.innerHTML = '✅ File loaded: <b>' + fileName + '</b> (' + ext.toUpperCase() + ')';
-            statusEl.style.display = 'block';
           }
         } else if (statusEl) {
           statusEl.innerHTML = '✅ Loaded <b>' + fileName + '</b> (' + (ext.toUpperCase()) + ') — Dimensions and elevation configured!';
@@ -6763,16 +6801,18 @@
 
           // Pre-cache into ArchitecturalRenderer._gltfCache BEFORE calling placeDecorItem
           // so synchronous addOrUpdateFurnitureMesh immediately finds and renders the real 3D mesh
-          if (self._customDecorScene && window.ArchitecturalRenderer) {
-            if (chosenModelUrl) window.ArchitecturalRenderer._gltfCache[chosenModelUrl] = self._customDecorScene;
-            if (chosenBlobUrl) window.ArchitecturalRenderer._gltfCache[chosenBlobUrl] = self._customDecorScene;
-            if (self._customDecorModelId) window.ArchitecturalRenderer._gltfCache[self._customDecorModelId] = self._customDecorScene;
+          var archCtorPre = window.Orbix3D || window.ArchitecturalRenderer;
+          if (self._customDecorScene && archCtorPre && archCtorPre._gltfCache) {
+            if (chosenModelUrl) archCtorPre._gltfCache[chosenModelUrl] = self._customDecorScene;
+            if (chosenBlobUrl) archCtorPre._gltfCache[chosenBlobUrl] = self._customDecorScene;
+            if (self._customDecorModelId) archCtorPre._gltfCache[self._customDecorModelId] = self._customDecorScene;
           }
 
           var placed = self.placeDecorItem({
             name: name,
             decorType: decType,
             dimensions: { W: w, H: h, D: d },
+            userEditedDims: true,
             elevation: elev,
             modelUrl: chosenModelUrl,
             blobUrl: chosenBlobUrl,
@@ -6783,13 +6823,13 @@
             if (self._customDecorBuffer && window.OrbixModelDB) {
               window.OrbixModelDB.save(placed.id, self._customDecorBuffer);
             }
-            if (self._customDecorScene && window.ArchitecturalRenderer) {
-              window.ArchitecturalRenderer._gltfCache[placed.id] = self._customDecorScene;
+            if (self._customDecorScene && archCtorPre && archCtorPre._gltfCache) {
+              archCtorPre._gltfCache[placed.id] = self._customDecorScene;
             }
           }
-          if (self._customDecorScene && window.ArchitecturalRenderer) {
-            if (chosenModelUrl) window.ArchitecturalRenderer._gltfCache[chosenModelUrl] = self._customDecorScene;
-            if (chosenBlobUrl) window.ArchitecturalRenderer._gltfCache[chosenBlobUrl] = self._customDecorScene;
+          if (self._customDecorScene && archCtorPre && archCtorPre._gltfCache) {
+            if (chosenModelUrl) archCtorPre._gltfCache[chosenModelUrl] = self._customDecorScene;
+            if (chosenBlobUrl) archCtorPre._gltfCache[chosenBlobUrl] = self._customDecorScene;
           }
           self.closeDecorModal();
         });
@@ -6814,6 +6854,13 @@
           e.preventDefault();
           e.stopPropagation();
 
+          if (ext === 'skp') {
+            if (typeof window.showToast === 'function') {
+              window.showToast('⚠️ Please export SketchUp models as .GLB before dragging in (browsers cannot parse raw .skp files).');
+            }
+            return;
+          }
+
           var fReader = new FileReader();
           fReader.onload = function (evt) {
             var buf = evt.target.result;
@@ -6832,33 +6879,32 @@
               loader.parse(dropBuf, '', function (gltf) {
                 var baseName = fName.replace(/\.[^/.]+$/, "");
                 var isChair = baseName.toLowerCase().indexOf('chair') !== -1 || baseName.toLowerCase().indexOf('seat') !== -1;
-                gltf.scene.updateMatrixWorld(true);
-                var bbox = new THREE.Box3().setFromObject(gltf.scene);
-                var sz = new THREE.Vector3();
-                bbox.getSize(sz);
-                var maxD = Math.max(sz.x, sz.y, sz.z);
-                var sc = (maxD > 0.02 && maxD < 15) ? 1000 : 1;
-                var wM = Math.round(sz.x * sc) || (isChair ? 650 : 900);
-                var hM = Math.round(sz.y * sc) || (isChair ? 980 : 850);
-                var dM = Math.round(sz.z * sc) || (isChair ? 650 : 700);
+                var archCtor = window.Orbix3D || window.ArchitecturalRenderer;
+                var measured = (archCtor && typeof archCtor.measureCleanGLB === 'function')
+                  ? archCtor.measureCleanGLB(gltf.scene, 'auto', gltf.parser && gltf.parser.json)
+                  : null;
+                var wM = measured ? measured.wMm : (isChair ? 650 : 900);
+                var hM = measured ? measured.hMm : (isChair ? 980 : 850);
+                var dM = measured ? measured.dMm : (isChair ? 650 : 700);
 
-                if (window.ArchitecturalRenderer) {
-                  window.ArchitecturalRenderer._gltfCache[mId] = gltf.scene;
+                if (archCtor && archCtor._gltfCache) {
+                  archCtor._gltfCache[mId] = gltf.scene;
                 }
                 var p = self.placeDecorItem({
                   name: baseName,
                   decorType: isChair ? 'chair' : 'general',
                   dimensions: { W: wM, H: hM, D: dM },
+                  userEditedDims: true,
                   elevation: 0,
                   modelUrl: mId,
                   modelFormat: 'glb'
                 });
                 if (p && p.id) {
                   if (window.OrbixModelDB) window.OrbixModelDB.save(p.id, dropBuf);
-                  if (window.ArchitecturalRenderer) window.ArchitecturalRenderer._gltfCache[p.id] = gltf.scene;
+                  if (archCtor && archCtor._gltfCache) archCtor._gltfCache[p.id] = gltf.scene;
                 }
                 if (typeof window.showToast === 'function') {
-                  window.showToast('🌿 Imported 3D Model: ' + baseName);
+                  window.showToast('🌿 Imported 3D Model: ' + baseName + ' (' + wM + ' × ' + hM + ' × ' + dM + ' mm)');
                 }
               });
             }
@@ -9607,86 +9653,13 @@
       var editDetailsBtn = document.getElementById('boqEditDetailsBtn');
       if (editDetailsBtn) {
         editDetailsBtn.addEventListener('click', function () {
-          var modal = document.getElementById('editProjectMetaModal');
-          if (!modal) return;
-          var m = self.project.meta || {};
-          var clientInput = document.getElementById('editProjClient');
-          var contactInput = document.getElementById('editProjContact');
-          var locInput = document.getElementById('editProjLocation');
-          var bhSelect = document.getElementById('editProjBhName');
-          var dtInput = document.getElementById('editProjDateTime');
-          var cpInput = document.getElementById('editProjCpCode');
-
-          if (clientInput) clientInput.value = m.clientName || '';
-          if (contactInput) contactInput.value = m.phone || m.contactNumber || '';
-          if (locInput) locInput.value = m.siteAddress || m.siteLocation || m.location || '';
-          if (bhSelect) {
-            var existingBh = m.bhName || m.designerName || '';
-            if (window.OrbixProjects && typeof window.OrbixProjects.populateBhDropdown === 'function') {
-              window.OrbixProjects.populateBhDropdown(existingBh);
-            }
-            if (existingBh) bhSelect.value = existingBh;
+          if (window.OrbixProjects && typeof window.OrbixProjects.openEditProjectModal === 'function') {
+            window.OrbixProjects.openEditProjectModal(window.OrbixProjects.activeProjectId);
+            return;
           }
-          if (dtInput) dtInput.value = m.dateTime || (m.dateCreated ? self.formatDisplayDate(m.dateCreated, true) : '');
-          if (cpInput) cpInput.value = m.cpCode || m.quoteId || '';
-
-          modal.classList.add('is-open');
+          var modal = document.getElementById('editProjectMetaModal');
+          if (modal) modal.classList.add('is-open');
         });
-      }
-
-      var editForm = document.getElementById('editProjectMetaForm');
-      if (editForm && !editForm._hasBoundListener) {
-        editForm._hasBoundListener = true;
-        editForm.onsubmit = function (e) {
-          e.preventDefault();
-          var clientVal = (document.getElementById('editProjClient').value || '').trim();
-          var contactVal = (document.getElementById('editProjContact').value || '').trim();
-          var locVal = (document.getElementById('editProjLocation').value || '').trim();
-          var bhVal = (document.getElementById('editProjBhName').value || '').trim();
-          var dtVal = (document.getElementById('editProjDateTime').value || '').trim();
-          var cpVal = (document.getElementById('editProjCpCode').value || '').trim();
-
-          self.project.meta = self.project.meta || {};
-          self.project.meta.clientName = clientVal;
-          self.project.meta.phone = contactVal;
-          self.project.meta.contactNumber = contactVal;
-          self.project.meta.siteAddress = locVal;
-          self.project.meta.siteLocation = locVal;
-          self.project.meta.location = locVal;
-          self.project.meta.bhName = bhVal;
-          self.project.meta.designerName = bhVal;
-          self.project.meta.dateTime = dtVal;
-          self.project.meta.dateCreated = dtVal;
-          self.project.meta.cpCode = cpVal;
-          self.project.meta.quoteId = cpVal || self.project.meta.quoteId || 'CP-9042';
-
-          // Sync with active project in OrbixProjects
-          if (window.OrbixProjects) {
-            var actId = window.OrbixProjects.activeProjectId;
-            var curProj = (window.OrbixProjects.projects || []).find(function (p) { return p.id === actId; });
-            if (curProj) {
-              curProj.client = clientVal;
-              curProj.contact_number = contactVal;
-              curProj.location = locVal;
-              curProj.bh_name = bhVal;
-              curProj.date_time = dtVal;
-              curProj.cp_code = cpVal;
-              curProj.data = curProj.data || {};
-            }
-            window.OrbixProjects.saveActiveProject({
-              plan: self.project,
-              units: window.S ? window.S.units : []
-            });
-          }
-
-          self.saveToLocalStorage();
-          self.renderBOQ();
-          var modal = document.getElementById('editProjectMetaModal');
-          if (modal) modal.classList.remove('is-open');
-          if (window.OrbixProjects && window.OrbixProjects.showToast) {
-            window.OrbixProjects.showToast('Client details updated & saved!', 'success');
-          }
-        };
       }
 
       var resetFilterBtn = document.getElementById('boqResetFilterBtn');

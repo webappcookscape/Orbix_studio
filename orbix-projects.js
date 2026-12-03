@@ -2314,18 +2314,34 @@
         var cpStr = p.cp_code || p.cpCode || details.cpCode || details.quoteId || '';
         var clientStr = p.client || details.clientName || 'Private Client';
         var statusClass = (p.status === 'Active' || p.status === 'In Progress') ? 'pstatus-active' : (p.status === 'Completed' ? 'pstatus-done' : 'pstatus-draft');
-        var typeBadge = p.type || 'Interior CAD';
+        var rawType = p.type || 'Interior CAD';
+        // Never leak BH name into the project type badge
+        var typeBadge = (bhStr && rawType.trim().toLowerCase() === bhStr.trim().toLowerCase()) ? 'Interior CAD' : rawType;
+
+        // Clean BH name out of legacy project titles (e.g. "Client — BH Name (Location)" -> "Client (Location)")
+        var rawTitle = String(p.title || clientStr || 'Untitled Project');
+        var cleanCardTitle = rawTitle;
+        if (bhStr) {
+          var escBh = bhStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          cleanCardTitle = cleanCardTitle
+            .replace(new RegExp('\\s*[—–-]\\s*' + escBh + '(?=\\s*\\(|\\s*$)', 'i'), '')
+            .replace(/\s{2,}/g, ' ')
+            .trim() || clientStr;
+        }
 
         html += '<div class="proj-card is-lazy-enter' + (p.id === this.activeProjectId ? ' is-active-proj' : '') + '" data-id="' + escHtml(p.id) + '">' +
           '<div class="pcard-top">' +
           '<div class="pcard-badges">' +
-          (bhStr ? '<span class="ptag bh-badge">BH: ' + escHtml(bhStr) + '</span>' : '<span class="ptag type-wardrobe">' + escHtml(typeBadge) + '</span>') +
+          '<span class="ptag type-wardrobe">' + escHtml(typeBadge) + '</span>' +
           (cpStr ? '<span class="ptag cp-code">CP: ' + escHtml(cpStr) + '</span>' : '') +
           '<span class="pstatus ' + statusClass + '">' + escHtml(p.status || 'Draft') + '</span>' +
           (p.is_shared ? '<span class="pshared-pill" title="Shared with colleagues">🔗 Shared</span>' : '') +
           (p.fork_count ? '<span class="pfork-pill" title="' + escHtml(p.fork_count) + ' colleague copies created">⑂ ' + escHtml(p.fork_count) + ' copies</span>' : '') +
           '</div>' +
           '<div class="pcard-actions">' +
+          '<button class="pact-icon edit-act" title="Edit project details" data-id="' + escHtml(p.id) + '">' +
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>' +
+          '</button>' +
           '<button class="pact-icon share-act" title="Share with colleague (they work in copy)" data-id="' + escHtml(p.id) + '">' +
           '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>' +
           '</button>' +
@@ -2338,12 +2354,11 @@
           '</div>' +
           '</div>' +
 
-          '<h3 class="pcard-title" data-open="' + escHtml(p.id) + '">' + escHtml(p.title || clientStr) + '</h3>' +
+          '<h3 class="pcard-title" data-open="' + escHtml(p.id) + '">' + escHtml(cleanCardTitle) + '</h3>' +
 
           '<div class="pcard-meta-grid">' +
           '<div class="pmeta-item"><span class="pm-lbl">Client:</span> <strong class="pm-val">' + escHtml(clientStr) + '</strong>' + (contactStr ? ' (' + escHtml(contactStr) + ')' : '') + '</div>' +
           (locationStr ? '<div class="pmeta-item"><span class="pm-lbl">Location:</span> <span class="pm-val">' + escHtml(locationStr) + '</span></div>' : '') +
-          (bhStr ? '<div class="pmeta-item"><span class="pm-lbl">BH Name:</span> <span class="pm-val">' + escHtml(bhStr) + '</span></div>' : '') +
           '</div>' +
 
           '<div class="pcard-foot">' +
@@ -2395,8 +2410,8 @@
         // Clicking anywhere on the project card opens it in 2D
         card.style.cursor = 'pointer';
         card.addEventListener('click', function (e) {
-          // If clicked specifically on share, fork, or delete action icons, do not open
-          if (e.target.closest('.share-act') || e.target.closest('.fork-act') || e.target.closest('.del-act')) {
+          // If clicked specifically on edit, share, fork, or delete action icons, do not open
+          if (e.target.closest('.edit-act') || e.target.closest('.share-act') || e.target.closest('.fork-act') || e.target.closest('.del-act')) {
             return;
           }
           e.preventDefault();
@@ -2412,6 +2427,16 @@
             self.openProject(id);
           });
         });
+
+        // Edit Project Details action (available to all users on original & copied projects!)
+        var editBtn = card.querySelector('.edit-act');
+        if (editBtn) {
+          editBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            e.preventDefault();
+            self.openEditProjectModal(id);
+          });
+        }
 
         // Share action
         var shareBtn = card.querySelector('.share-act');
@@ -3340,6 +3365,13 @@
         copy.owner_email = self.currentUser ? self.currentUser.email : 'designer@cookscape.com';
         copy.created_at = new Date().toISOString();
         copy.updated_at = new Date().toISOString();
+        copy.data = copy.data || {};
+        copy.data.details = Object.assign({}, copy.data.details || {}, { title: copy.title });
+        if (copy.data.plan && typeof copy.data.plan === 'object') {
+          copy.data.plan._projectId = newId;
+          copy.data.plan.id = newId;
+          copy.data.plan.meta = Object.assign({}, copy.data.plan.meta || {}, { id: newId, title: copy.title });
+        }
         copy._needsVpsPush = true;
         self.projects = self.projects || [];
         self.projects.unshift(copy);
@@ -3399,6 +3431,12 @@
         copy.owner_name = colleagueUser.name;
         copy.owner_email = colleagueUser.email;
         copy.data = copy.data || {};
+        copy.data.details = Object.assign({}, copy.data.details || {}, { title: copy.title });
+        if (copy.data.plan && typeof copy.data.plan === 'object') {
+          copy.data.plan._projectId = newId;
+          copy.data.plan.id = newId;
+          copy.data.plan.meta = Object.assign({}, copy.data.plan.meta || {}, { id: newId, title: copy.title });
+        }
         copy.data.shareNotice = {
           noticeId: 'sn_' + newId,
           originalTitle: original.title,
@@ -3601,6 +3639,183 @@
       var bhList = this.getBusinessHeadUsers();
       this._fillBhSelect(document.getElementById('newProjBhName'), bhList);
       this._fillBhSelect(document.getElementById('editProjBhName'), bhList, editPreserveVal);
+    },
+
+    openEditProjectModal: function (projectId) {
+      var self = this;
+      var modal = document.getElementById('editProjectMetaModal');
+      if (!modal) return;
+      var targetId = projectId || self.activeProjectId;
+      var proj = (self.projects || []).find(function (p) { return p && String(p.id) === String(targetId); }) || null;
+      var liveMeta = (window.OrbixUI && window.OrbixUI.project && String(self.activeProjectId) === String(targetId))
+        ? (window.OrbixUI.project.meta || {})
+        : {};
+      var det = (proj && proj.data && proj.data.details) ? proj.data.details : {};
+
+      var existingTitle = (proj && proj.title) || liveMeta.title || det.title || (proj && proj.client) || liveMeta.clientName || '';
+      var existingClient = (proj && proj.client) || liveMeta.clientName || det.clientName || '';
+      var existingContact = (proj && (proj.contact_number || proj.contactNumber)) || liveMeta.phone || liveMeta.contactNumber || det.contactNumber || det.phone || '';
+      var existingLoc = (proj && proj.location) || liveMeta.siteAddress || liveMeta.siteLocation || liveMeta.location || det.location || det.siteAddress || '';
+      var existingBh = (proj && (proj.bh_name || proj.bhName)) || liveMeta.bhName || liveMeta.designerName || det.bhName || det.designerName || '';
+      var existingDt = (proj && (proj.date_time || proj.dateTime)) || liveMeta.dateTime || liveMeta.dateCreated || det.dateTime || det.dateCreated || '';
+      var existingCp = (proj && (proj.cp_code || proj.cpCode)) || liveMeta.cpCode || liveMeta.quoteId || det.cpCode || det.quoteId || '';
+
+      var idInp = document.getElementById('editProjId');
+      var titleInp = document.getElementById('editProjTitle');
+      var clientInp = document.getElementById('editProjClient');
+      var contactInp = document.getElementById('editProjContact');
+      var locInp = document.getElementById('editProjLocation');
+      var bhSel = document.getElementById('editProjBhName');
+      var dtInp = document.getElementById('editProjDateTime');
+      var cpInp = document.getElementById('editProjCpCode');
+
+      if (idInp) idInp.value = targetId || '';
+      if (titleInp) titleInp.value = existingTitle;
+      if (clientInp) clientInp.value = existingClient;
+      if (contactInp) contactInp.value = existingContact;
+      if (locInp) locInp.value = existingLoc;
+      if (bhSel) {
+        self.populateBhDropdown(existingBh);
+        if (existingBh) bhSel.value = existingBh;
+      }
+      if (dtInp) dtInp.value = existingDt;
+      if (cpInp) cpInp.value = existingCp;
+
+      modal.classList.add('is-open');
+      if (titleInp) setTimeout(function () { titleInp.focus(); }, 60);
+    },
+
+    saveEditedProjectDetails: function () {
+      var self = this;
+      var targetId = (document.getElementById('editProjId') && document.getElementById('editProjId').value) || self.activeProjectId;
+      var titleVal = (document.getElementById('editProjTitle') && document.getElementById('editProjTitle').value || '').trim();
+      var clientVal = (document.getElementById('editProjClient') && document.getElementById('editProjClient').value || '').trim();
+      var contactVal = (document.getElementById('editProjContact') && document.getElementById('editProjContact').value || '').trim();
+      var locVal = (document.getElementById('editProjLocation') && document.getElementById('editProjLocation').value || '').trim();
+      var bhVal = (document.getElementById('editProjBhName') && document.getElementById('editProjBhName').value || '').trim();
+      var dtVal = (document.getElementById('editProjDateTime') && document.getElementById('editProjDateTime').value || '').trim();
+      var cpVal = (document.getElementById('editProjCpCode') && document.getElementById('editProjCpCode').value || '').trim();
+
+      var finalTitle = titleVal || (clientVal + (locVal ? ' (' + locVal + ')' : '')) || 'Untitled Project';
+
+      // 1. Update local project record immediately
+      var curProj = (self.projects || []).find(function (p) { return p && String(p.id) === String(targetId); });
+      if (curProj) {
+        curProj.title = finalTitle;
+        curProj.client = clientVal;
+        curProj.contact_number = contactVal;
+        curProj.location = locVal;
+        curProj.bh_name = bhVal;
+        curProj.date_time = dtVal;
+        curProj.cp_code = cpVal;
+        curProj.data = curProj.data || {};
+        curProj.data.details = Object.assign({}, curProj.data.details || {}, {
+          title: finalTitle,
+          clientName: clientVal,
+          contactNumber: contactVal,
+          phone: contactVal,
+          location: locVal,
+          siteAddress: locVal,
+          bhName: bhVal,
+          designerName: bhVal,
+          dateTime: dtVal,
+          dateCreated: dtVal,
+          cpCode: cpVal,
+          quoteId: cpVal
+        });
+        if (curProj.data.plan && curProj.data.plan.meta) {
+          curProj.data.plan.meta.title = finalTitle;
+          curProj.data.plan.meta.clientName = clientVal;
+          curProj.data.plan.meta.phone = contactVal;
+          curProj.data.plan.meta.contactNumber = contactVal;
+          curProj.data.plan.meta.siteAddress = locVal;
+          curProj.data.plan.meta.siteLocation = locVal;
+          curProj.data.plan.meta.location = locVal;
+          curProj.data.plan.meta.bhName = bhVal;
+          curProj.data.plan.meta.designerName = bhVal;
+          curProj.data.plan.meta.dateTime = dtVal;
+          curProj.data.plan.meta.dateCreated = dtVal;
+          curProj.data.plan.meta.cpCode = cpVal;
+          curProj.data.plan.meta.quoteId = cpVal;
+        }
+      }
+
+      // 2. If this project is currently open in the active workspace, sync OrbixUI.project.meta too
+      if (window.OrbixUI && window.OrbixUI.project && String(self.activeProjectId) === String(targetId)) {
+        var meta = window.OrbixUI.project.meta = window.OrbixUI.project.meta || {};
+        meta.title = finalTitle;
+        meta.clientName = clientVal;
+        meta.phone = contactVal;
+        meta.contactNumber = contactVal;
+        meta.siteAddress = locVal;
+        meta.siteLocation = locVal;
+        meta.location = locVal;
+        meta.bhName = bhVal;
+        meta.designerName = bhVal;
+        meta.dateTime = dtVal;
+        meta.dateCreated = dtVal;
+        meta.cpCode = cpVal;
+        meta.quoteId = cpVal || meta.quoteId || '';
+        if (typeof window.OrbixUI.saveToLocalStorage === 'function') window.OrbixUI.saveToLocalStorage();
+        if (typeof window.OrbixUI.renderBOQ === 'function') window.OrbixUI.renderBOQ();
+        if (typeof window.OrbixUI.updateProjectDetailsBadges === 'function') window.OrbixUI.updateProjectDetailsBadges();
+      }
+
+      self._persistLightweightProjectList();
+      self.renderProjectsList();
+
+      // 3. Persist metadata update directly to PostgreSQL (safe metadata-only PUT — never wipes walls/units!)
+      if (targetId) {
+        var updatePayload = {
+          title: finalTitle,
+          client: clientVal,
+          contact_number: contactVal,
+          location: locVal,
+          bh_name: bhVal,
+          date_time: dtVal,
+          cp_code: cpVal,
+          data: {
+            details: {
+              title: finalTitle,
+              clientName: clientVal,
+              contactNumber: contactVal,
+              phone: contactVal,
+              location: locVal,
+              siteAddress: locVal,
+              bhName: bhVal,
+              designerName: bhVal,
+              dateTime: dtVal,
+              dateCreated: dtVal,
+              cpCode: cpVal,
+              quoteId: cpVal
+            }
+          }
+        };
+        OrbixProjects.apiFetch('/api/projects/' + encodeURIComponent(targetId), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatePayload)
+        })
+          .then(function (r) {
+            if (!r.ok) return r.json().then(function (e) { throw new Error((e && e.error) || ('Status ' + r.status)); });
+            return r.json();
+          })
+          .then(function (res) {
+            if (res && res.project && curProj) {
+              Object.assign(curProj, res.project);
+              self._persistLightweightProjectList();
+              self.renderProjectsList();
+            }
+            if (typeof self.showToast === 'function') self.showToast('Project details updated & saved!', 'success');
+            else if (typeof showToast === 'function') showToast('Project details updated & saved!');
+          })
+          .catch(function (err) {
+            console.warn('[OrbixProjects] Edit project details error:', err);
+            if (typeof self.showToast === 'function') self.showToast('Saved locally (' + (err && err.message ? err.message : 'sync pending') + ')', 'warning');
+          });
+      }
+
+      self.closeModal('editProjectMetaModal');
     },
 
     openCreateModal: function () {
@@ -3822,11 +4037,22 @@
         });
       }
 
+      // Global Edit Project Details Form Submit (works from Dashboard Cards, Copied Projects & BOQ!)
+      var editMetaForm = document.getElementById('editProjectMetaForm');
+      if (editMetaForm && !editMetaForm._orbixProjBound) {
+        editMetaForm._orbixProjBound = true;
+        editMetaForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          self.saveEditedProjectDetails();
+        });
+      }
+
       // Create Project Form Submit
       var createForm = document.getElementById('createProjectForm');
       if (createForm) {
         createForm.addEventListener('submit', function (e) {
           e.preventDefault();
+          var titleEl = document.getElementById('newProjTitle');
           var clientEl = document.getElementById('newProjClient');
           var contactEl = document.getElementById('newProjContact');
           var locationEl = document.getElementById('newProjLocation');
@@ -3834,6 +4060,7 @@
           var dtEl = document.getElementById('newProjDateTime');
           var cpEl = document.getElementById('newProjCpCode');
 
+          var customTitle = titleEl ? titleEl.value.trim() : '';
           var client = clientEl ? clientEl.value.trim() : '';
           var contact = contactEl ? contactEl.value.trim() : '';
           var location = locationEl ? locationEl.value.trim() : '';
@@ -3851,7 +4078,8 @@
           if (!dateTime) dateTime = new Date().toISOString();
           if (!cpCode) cpCode = 'CP-' + Math.floor(1000 + Math.random() * 9000);
 
-          var title = client + (bhName ? ' — ' + bhName : '') + (location ? ' (' + location + ')' : '');
+          // Never bake BH name into the project title!
+          var title = customTitle || (client + (location ? ' (' + location + ')' : ''));
 
           var freshPlan = (window.OrbixCore && typeof window.OrbixCore.createProject === 'function')
             ? window.OrbixCore.createProject(title)
@@ -3884,7 +4112,7 @@
             bh_name: bhName,
             date_time: dateTime,
             cp_code: cpCode,
-            type: bhName || 'Interior CAD',
+            type: 'Interior CAD',
             boards_est: 0,
             units_count: 0,
             data: {
