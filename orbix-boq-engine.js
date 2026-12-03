@@ -1,7 +1,8 @@
 // ═══════════════════════════════════════════════════════════════════════════════
-// ORBIX STUDIO — BOQ & 2D SHEET CUTLIST OPTIMIZATION ENGINE
-// Consumes OrbixA4Drawings.ModelDataEngine -> Runs 2440x1220mm Guillotine Nesting
-// -> Outputs Optimized Sheet Layouts (SVG) + Full Commercial & Factory BOQ
+// ORBIX STUDIO — UNIFIED BOQ & 2D GUILLOTINE CUTLIST OPTIMIZATION ENGINE
+// Consumes OrbixA4Drawings.ModelDataEngine & OrbixCore.generateFullQuotation
+// -> Per-Edge Banding Deductions -> 2440x1220mm Guillotine Free-Rect Nesting
+// -> Outputs Optimized Sheet Layouts (SVG/DXF) + Unified Factory & Client BOQ
 // ═══════════════════════════════════════════════════════════════════════════════
 
 (function (root) {
@@ -42,7 +43,7 @@
       }
     },
 
-    // ── 1. Explode All Units into Net Cut Panels (Deducting Edge-Banding) ──
+    // ── 1. Explode All Units into Net Cut Panels (Per-Edge Banding Deductions) ──
     extractAllPanels: function (projectData) {
       var A4 = root.OrbixA4Drawings;
       var techUnits = (A4 && A4.ModelDataEngine)
@@ -50,6 +51,7 @@
         : [];
 
       var allPanels = [];
+      var groupedCutlist = [];
       var totalEdge2mmMm = 0;
       var totalEdge08mmMm = 0;
 
@@ -59,24 +61,56 @@
 
         (unit.panels || []).forEach(function (p) {
           var qty = parseInt(p.quantity, 10) || 1;
-          var eb = p.edgeBanding || 'None';
-          var is2mm = eb.indexOf('2mm') !== -1;
-          var is08mm = eb.indexOf('0.8mm') !== -1;
+          var finH = Math.round(p.height || 100);
+          var finW = Math.round(p.width || 100);
+          var ebLabel = p.edgeBanding || 'None';
+          var ebThick = (p.ebThickness !== undefined) ? parseFloat(p.ebThickness) : (ebLabel.indexOf('2mm') !== -1 ? 2 : (ebLabel.indexOf('0.8mm') !== -1 ? 0.8 : 0));
+          var edges = p.ebEdges || (
+            ebThick === 2 ? { L: true, R: true, T: true, B: true } :
+            (ebThick > 0 ? { L: false, R: false, T: true, B: false } : { L: false, R: false, T: false, B: false })
+          );
 
-          // Deduct edge-banding thickness from finished size to get exact saw cut size
-          var deduct = is2mm ? 4 : (is08mm ? 1.6 : 0);
-          var cutL = Math.max(50, Math.round((p.height || 100) - deduct));
-          var cutW = Math.max(50, Math.round((p.width || 100) - deduct));
+          // Exact per-edge deduction: only deduct on edges that actually receive PVC banding
+          var deductH = (edges.T ? ebThick : 0) + (edges.B ? ebThick : 0);
+          var deductW = (edges.L ? ebThick : 0) + (edges.R ? ebThick : 0);
+          var cutL = Math.max(50, Math.round(finH - deductH));
+          var cutW = Math.max(50, Math.round(finW - deductW));
 
-          // Perimeter edge-banding calculation (in mm)
-          var perim = 2 * ((p.height || 0) + (p.width || 0)) * qty;
-          if (is2mm) totalEdge2mmMm += perim;
-          else if (is08mm) totalEdge08mmMm += perim;
+          // Exact linear edge-banding meters for banded edges only
+          var bandedPerPieceMm =
+            (edges.T ? finW : 0) + (edges.B ? finW : 0) +
+            (edges.L ? finH : 0) + (edges.R ? finH : 0);
+          if (ebThick >= 1.5) totalEdge2mmMm += bandedPerPieceMm * qty;
+          else if (ebThick > 0) totalEdge08mmMm += bandedPerPieceMm * qty;
 
-          // Group key by board thickness & core type
+          var ebTag = [];
+          if (edges.T) ebTag.push('T');
+          if (edges.B) ebTag.push('B');
+          if (edges.L) ebTag.push('L');
+          if (edges.R) ebTag.push('R');
+          var edgeSummary = ebTag.length ? (ebThick + 'mm [' + ebTag.join('+') + ']') : 'None';
+
           var boardKey = (p.thickness === 8)
             ? '8mm_BWP_BACKER'
-            : (is2mm ? '18mm_SHUTTER_CORE' : '18mm_BWP_CARCASS');
+            : (ebThick >= 1.5 ? '18mm_SHUTTER_CORE' : '18mm_BWP_CARCASS');
+
+          var panelGrainLock = (ebThick >= 1.5) ? isGrainLocked : false;
+
+          groupedCutlist.push({
+            unitCode: unit.unitCode,
+            unitName: unit.name,
+            partName: p.panelName,
+            boardKey: boardKey,
+            thickness: p.thickness,
+            qty: qty,
+            finH: finH,
+            finW: finW,
+            cutL: cutL,
+            cutW: cutW,
+            edgeSummary: edgeSummary,
+            grainLocked: panelGrainLock,
+            material: p.material
+          });
 
           for (var q = 0; q < qty; q++) {
             allPanels.push({
@@ -85,11 +119,14 @@
               partName: p.panelName,
               boardKey: boardKey,
               thickness: p.thickness,
-              cutL: cutL, // Longest dimension (along 2440mm grain by default)
+              finH: finH,
+              finW: finW,
+              cutL: cutL,
               cutW: cutW,
-              grainLocked: is2mm ? isGrainLocked : false,
+              edgeSummary: edgeSummary,
+              grainLocked: panelGrainLock,
               material: p.material,
-              edgeBanding: eb
+              edgeBanding: ebLabel
             });
           }
         });
@@ -98,19 +135,19 @@
       return {
         units: techUnits,
         panels: allPanels,
+        groupedCutlist: groupedCutlist,
         edgeBand2mmMeters: Math.ceil((totalEdge2mmMm / 1000) * this.config.edgeBandWastage),
         edgeBand08mmMeters: Math.ceil((totalEdge08mmMm / 1000) * this.config.edgeBandWastage)
       };
     },
 
-    // ── 2. 2D Shelf / Guillotine Bin-Packing Optimizer (2440 x 1220 mm) ──
+    // ── 2. 2D Guillotine Free-Rectangle Bin-Packing Optimizer (2440 x 1220 mm) ──
     optimizeCutlist: function (panels) {
       var cfg = this.config;
       var usableW = cfg.sheetW - (cfg.trimMargin * 2); // 2420 mm
       var usableH = cfg.sheetH - (cfg.trimMargin * 2); // 1200 mm
       var kerf = cfg.sawKerf;
 
-      // Group panels by board type
       var groups = {};
       (panels || []).forEach(function (p) {
         if (!groups[p.boardKey]) groups[p.boardKey] = [];
@@ -120,9 +157,10 @@
       var optimizationResults = {};
 
       Object.keys(groups).forEach(function (boardKey) {
-        // Sort panels descending by Area (First-Fit Decreasing heuristic)
+        // Sort descending by Area, then longest edge (Best-Fit Decreasing)
         var list = groups[boardKey].sort(function (a, b) {
-          return (b.cutL * b.cutW) - (a.cutL * a.cutW);
+          var areaDiff = (b.cutL * b.cutW) - (a.cutL * a.cutW);
+          return areaDiff !== 0 ? areaDiff : Math.max(b.cutL, b.cutW) - Math.max(a.cutL, a.cutW);
         });
 
         var sheets = [];
@@ -134,11 +172,55 @@
             boardKey: boardKey,
             width: cfg.sheetW,
             height: cfg.sheetH,
-            shelves: [], // Horizontal guillotine strips
+            freeRects: [{ x: 0, y: 0, w: usableW, h: usableH }],
             placements: [],
+            offcuts: [],
             usedArea: 0,
             totalArea: usableW * usableH
           };
+        }
+
+        function splitFreeRect(sheet, rectIdx, pw, ph) {
+          var r = sheet.freeRects.splice(rectIdx, 1)[0];
+          var remW = r.w - pw - kerf;
+          var remH = r.h - ph - kerf;
+
+          // Guillotine split choosing the axis that leaves the largest contiguous offcut
+          var rightArea = (remW > 0 ? remW * r.h : 0) + (remH > 0 ? pw * remH : 0);
+          var bottomArea = (remH > 0 ? r.w * remH : 0) + (remW > 0 ? remW * ph : 0);
+
+          if (rightArea >= bottomArea) {
+            if (remW > 15) sheet.freeRects.push({ x: r.x + pw + kerf, y: r.y, w: remW, h: r.h });
+            if (remH > 15) sheet.freeRects.push({ x: r.x, y: r.y + ph + kerf, w: pw, h: remH });
+          } else {
+            if (remH > 15) sheet.freeRects.push({ x: r.x, y: r.y + ph + kerf, w: r.w, h: remH });
+            if (remW > 15) sheet.freeRects.push({ x: r.x + pw + kerf, y: r.y, w: remW, h: ph });
+          }
+          // Sort freeRects ascending by area so smallest fitting offcuts are consumed first
+          sheet.freeRects.sort(function (a, b) { return (a.w * a.h) - (b.w * b.h); });
+        }
+
+        function findBestFit(sheet, panel) {
+          var best = null;
+          var orientations = [{ w: panel.cutL, h: panel.cutW, rot: false }];
+          if (!panel.grainLocked && panel.cutL !== panel.cutW) {
+            orientations.push({ w: panel.cutW, h: panel.cutL, rot: true });
+          }
+
+          for (var ri = 0; ri < sheet.freeRects.length; ri++) {
+            var fr = sheet.freeRects[ri];
+            for (var oi = 0; oi < orientations.length; oi++) {
+              var o = orientations[oi];
+              if (o.w <= fr.w && o.h <= fr.h) {
+                var shortSide = Math.min(fr.w - o.w, fr.h - o.h);
+                var longSide = Math.max(fr.w - o.w, fr.h - o.h);
+                if (!best || shortSide < best.shortSide || (shortSide === best.shortSide && longSide < best.longSide)) {
+                  best = { rectIdx: ri, rect: fr, w: o.w, h: o.h, rot: o.rot, shortSide: shortSide, longSide: longSide };
+                }
+              }
+            }
+          }
+          return best;
         }
 
         list.forEach(function (panel) {
@@ -149,79 +231,31 @@
           }
 
           var placed = false;
-
-          // Try fitting into existing sheets
-          for (var s = 0; s < sheets.length && !placed; s++) {
+          for (var s = 0; s < sheets.length; s++) {
             var sheet = sheets[s];
-
-            // Try existing horizontal shelves in this sheet
-            for (var sh = 0; sh < sheet.shelves.length && !placed; sh++) {
-              var shelf = sheet.shelves[sh];
-              var orientations = [{ w: panel.cutL, h: panel.cutW, rot: false }];
-              if (!panel.grainLocked && panel.cutL !== panel.cutW) {
-                orientations.push({ w: panel.cutW, h: panel.cutL, rot: true });
-              }
-
-              for (var o = 0; o < orientations.length; o++) {
-                var dim = orientations[o];
-                if (dim.h <= shelf.height && (shelf.curX + dim.w <= usableW)) {
-                  sheet.placements.push({
-                    unitCode: panel.unitCode,
-                    partName: panel.partName,
-                    x: cfg.trimMargin + shelf.curX,
-                    y: cfg.trimMargin + shelf.y,
-                    w: dim.w,
-                    h: dim.h,
-                    rotated: dim.rot
-                  });
-                  shelf.curX += dim.w + kerf;
-                  sheet.usedArea += (dim.w * dim.h);
-                  placed = true;
-                  break;
-                }
-              }
-            }
-
-            // Open a new horizontal guillotine shelf in the current sheet
-            if (!placed) {
-              var usedY = sheet.shelves.reduce(function (acc, item) {
-                return acc + item.height + kerf;
-              }, 0);
-
-              var candidates = [{ w: panel.cutL, h: panel.cutW, rot: false }];
-              if (!panel.grainLocked && panel.cutL !== panel.cutW) {
-                candidates.push({ w: panel.cutW, h: panel.cutL, rot: true });
-              }
-
-              for (var c = 0; c < candidates.length; c++) {
-                var cand = candidates[c];
-                if (cand.w <= usableW && (usedY + cand.h <= usableH)) {
-                  var newShelf = { y: usedY, height: cand.h, curX: cand.w + kerf };
-                  sheet.shelves.push(newShelf);
-                  sheet.placements.push({
-                    unitCode: panel.unitCode,
-                    partName: panel.partName,
-                    x: cfg.trimMargin,
-                    y: cfg.trimMargin + usedY,
-                    w: cand.w,
-                    h: cand.h,
-                    rotated: cand.rot
-                  });
-                  sheet.usedArea += (cand.w * cand.h);
-                  placed = true;
-                  break;
-                }
-              }
+            var fit = findBestFit(sheet, panel);
+            if (fit) {
+              sheet.placements.push({
+                unitCode: panel.unitCode,
+                partName: panel.partName,
+                x: cfg.trimMargin + fit.rect.x,
+                y: cfg.trimMargin + fit.rect.y,
+                w: fit.w,
+                h: fit.h,
+                rotated: fit.rot
+              });
+              sheet.usedArea += (fit.w * fit.h);
+              splitFreeRect(sheet, fit.rectIdx, fit.w, fit.h);
+              placed = true;
+              break;
             }
           }
 
-          // Allocate a brand new 8x4 ft sheet if it didn't fit anywhere
           if (!placed) {
             var newSheet = createSheet(sheets.length);
             var w = (panel.cutL <= usableW && panel.cutW <= usableH) ? panel.cutL : ((!panel.grainLocked && panel.cutW <= usableW) ? panel.cutW : Math.min(panel.cutL, usableW));
             var h = (w === panel.cutL) ? Math.min(panel.cutW, usableH) : Math.min(panel.cutL, usableH);
             var rot = (w !== panel.cutL);
-            newSheet.shelves.push({ y: 0, height: h, curX: w + kerf });
             newSheet.placements.push({
               unitCode: panel.unitCode,
               partName: panel.partName,
@@ -232,8 +266,13 @@
               rotated: rot
             });
             newSheet.usedArea += (w * h);
+            splitFreeRect(newSheet, 0, w, h);
             sheets.push(newSheet);
           }
+        });
+
+        sheets.forEach(function (sh) {
+          sh.offcuts = sh.freeRects.filter(function (r) { return r.w >= 200 && r.h >= 200; });
         });
 
         var totalUsed = sheets.reduce(function (sum, sh) { return sum + sh.usedArea; }, 0);
@@ -256,7 +295,7 @@
 
     // ── 3. Render Visual 2D Cutting Layout Diagram (SVG) per 8x4 Sheet ──
     renderSheetSVG: function (sheet) {
-      var scale = 0.35; // Fits 2440x1220 cleanly into ~854x427 px
+      var scale = 0.35;
       var svgW = Math.round(sheet.width * scale);
       var svgH = Math.round(sheet.height * scale);
       var out = [
@@ -264,6 +303,14 @@
         '<rect x="0" y="0" width="' + svgW + '" height="' + svgH + '" fill="#e2e8f0" stroke="#0f172a" stroke-width="2"/>',
         '<rect x="' + (10 * scale) + '" y="' + (10 * scale) + '" width="' + ((sheet.width - 20) * scale) + '" height="' + ((sheet.height - 20) * scale) + '" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="4,4"/>'
       ];
+
+      (sheet.offcuts || []).forEach(function (oc) {
+        var ox = ((oc.x + 10) * scale).toFixed(1);
+        var oy = ((oc.y + 10) * scale).toFixed(1);
+        var ow = (oc.w * scale).toFixed(1);
+        var oh = (oc.h * scale).toFixed(1);
+        out.push('<rect x="' + ox + '" y="' + oy + '" width="' + ow + '" height="' + oh + '" fill="#f0fdf4" stroke="#86efac" stroke-dasharray="3,3" stroke-width="0.9"/>');
+      });
 
       sheet.placements.forEach(function (pl) {
         var rx = (pl.x * scale).toFixed(1);
@@ -274,7 +321,7 @@
         var cy = ((pl.y + pl.h / 2) * scale).toFixed(1);
 
         out.push('<rect x="' + rx + '" y="' + ry + '" width="' + rw + '" height="' + rh + '" fill="#dbeafe" stroke="#1e3a8a" stroke-width="1.2"/>');
-        if (pl.w * scale > 48 && pl.h * scale > 22) {
+        if (pl.w * scale > 44 && pl.h * scale > 20) {
           out.push('<text x="' + cx + '" y="' + (parseFloat(cy) - 2) + '" font-size="9" font-weight="bold" text-anchor="middle" fill="#0f172a" font-family="Arial">' + escapeXML(pl.unitCode) + '</text>');
           out.push('<text x="' + cx + '" y="' + (parseFloat(cy) + 9) + '" font-size="8" text-anchor="middle" fill="#334155" font-family="Arial">' + pl.w + 'x' + pl.h + (pl.rotated ? ' (R)' : '') + '</text>');
         }
@@ -284,14 +331,25 @@
       return out.join('\n');
     },
 
-    // ── 4. Generate Full Commercial & Factory BOQ ──
+    // ── 4. Generate Unified Factory Cost & Client Quote BOQ ──
     generateBOQ: function (projectData) {
       var A4 = root.OrbixA4Drawings;
+      var Core = root.OrbixCore;
       var extracted = this.extractAllPanels(projectData);
       var nesting = this.optimizeCutlist(extracted.panels);
       var hw = (A4 && A4.MaterialEngine)
         ? A4.MaterialEngine.generateHardwareSchedule(extracted.units)
         : { hinges: { count: 0 }, runners: { count: 0 }, handles: { count: 0 }, legs: { count: 0 } };
+
+      // Sync GST & Client Quote totals from OrbixCore.generateFullQuotation when available
+      var projObj = (projectData && projectData.project) ? projectData.project : projectData;
+      var clientQuote = (Core && typeof Core.generateFullQuotation === 'function' && projObj)
+        ? Core.generateFullQuotation(projObj)
+        : null;
+      var gstPct = (projObj && projObj.rateCard && projObj.rateCard.gstRate !== undefined)
+        ? parseFloat(projObj.rateCard.gstRate)
+        : this.config.gstPercent;
+      if (!isFinite(gstPct)) gstPct = this.config.gstPercent;
 
       var r = this.config.rates;
       var carcassSheets = (nesting['18mm_BWP_CARCASS'] && nesting['18mm_BWP_CARCASS'].sheetCount) || 0;
@@ -299,7 +357,6 @@
       var backerSheets = (nesting['8mm_BWP_BACKER'] && nesting['8mm_BWP_BACKER'].sheetCount) || 0;
       var total18mmSheets = carcassSheets + shutterSheets;
 
-      // Laminate sheets: 2 faces per 18mm sheet + 1 face per 8mm backer, with 10% wastage
       var outerLamSheets = Math.ceil(shutterSheets * this.config.laminateWastage);
       var innerLamSheets = Math.ceil(((carcassSheets * 2) + shutterSheets + backerSheets) * this.config.laminateWastage);
       var gProfileMeters = Math.ceil(extracted.units.reduce(function (sum, u) {
@@ -310,7 +367,7 @@
         { code: 'MAT-01', category: 'Boards', desc: '18mm BWP Marine Plywood (Carcass Core - 2440x1220mm)', unit: 'Sheets', qty: carcassSheets, rate: r.board_18mm_bwp },
         { code: 'MAT-02', category: 'Boards', desc: '18mm BWP / HDHMR Shutter Core (2440x1220mm)', unit: 'Sheets', qty: shutterSheets, rate: r.board_18mm_hdhmr },
         { code: 'MAT-03', category: 'Boards', desc: '8mm BWP Marine Plywood (Back Panels - 2440x1220mm)', unit: 'Sheets', qty: backerSheets, rate: r.board_8mm_bwp },
-        { code: 'LAM-01', category: 'Laminates', desc: '1.0mm Decorative Outer Laminate (Surabhi / Suede)', unit: 'Sheets', qty: outerLamSheets, rate: r.lam_outer_1mm },
+        { code: 'LAM-01', category: 'Laminates', desc: '1.0mm Decorative Outer Laminate', unit: 'Sheets', qty: outerLamSheets, rate: r.lam_outer_1mm },
         { code: 'LAM-02', category: 'Laminates', desc: '0.8mm Inner Balancing Laminate (Half White)', unit: 'Sheets', qty: innerLamSheets, rate: r.lam_inner_08mm },
         { code: 'EDG-01', category: 'Edge Banding', desc: '2.0mm Matching PVC Edge Banding (Shutters)', unit: 'Meters', qty: extracted.edgeBand2mmMeters, rate: r.edgeband_2mm },
         { code: 'EDG-02', category: 'Edge Banding', desc: '0.8mm PVC Edge Banding (Internal Carcass)', unit: 'Meters', qty: extracted.edgeBand08mmMeters, rate: r.edgeband_08mm },
@@ -339,25 +396,46 @@
       });
 
       var subTotal = materialSubtotal + installAmount;
-      var gstAmount = Math.round(subTotal * (this.config.gstPercent / 100));
+      var gstAmount = Math.round(subTotal * (gstPct / 100));
       var grandTotal = subTotal + gstAmount;
+
+      var totalUsedArea = 0, totalCapArea = 0;
+      Object.keys(nesting).forEach(function (bk) {
+        var g = nesting[bk];
+        (g.sheets || []).forEach(function (sh) {
+          totalUsedArea += sh.usedArea || 0;
+          totalCapArea += sh.totalArea || 0;
+        });
+      });
+      var overallYield = totalCapArea > 0 ? parseFloat(((totalUsedArea / totalCapArea) * 100).toFixed(1)) : 0;
+
+      var clientGrandTotal = clientQuote ? Math.round(clientQuote.grandTotal || 0) : grandTotal;
+      var marginAmount = clientGrandTotal - grandTotal;
+      var marginPct = clientGrandTotal > 0 ? parseFloat(((marginAmount / clientGrandTotal) * 100).toFixed(1)) : 0;
 
       return {
         summary: {
           totalUnits: extracted.units.length,
           totalPanels: extracted.panels.length,
           totalBoardsUsed: total18mmSheets + backerSheets,
+          overallYieldPercent: overallYield,
           subTotal: subTotal,
-          gstPercent: this.config.gstPercent,
+          gstPercent: gstPct,
           gstAmount: gstAmount,
-          grandTotal: grandTotal
+          grandTotal: grandTotal,
+          clientTier: (clientQuote && clientQuote.selectedTier) || (projObj && projObj.rateCard && projObj.rateCard.selectedTier) || 'Standard',
+          clientSubtotal: clientQuote ? Math.round(clientQuote.subtotal || 0) : subTotal,
+          clientGrandTotal: clientGrandTotal,
+          marginAmount: marginAmount,
+          marginPercent: marginPct
         },
+        groupedCutlist: extracted.groupedCutlist,
         nesting: nesting,
         lineItems: lineItems
       };
     },
 
-    // ── 5. Export Factory BOQ as CSV (for ERPNext / Procurement) ──
+    // ── 5. Export Factory BOQ & Panel Cutlist as CSV ──
     exportCSV: function (projectData) {
       var boq = this.generateBOQ(projectData);
       var rows = [['Code', 'Category', 'Description', 'Unit', 'Qty', 'Rate (INR)', 'Amount (INR)']];
@@ -372,16 +450,32 @@
           it.amount
         ]);
       });
-      rows.push(['', '', 'Sub-Total', '', '', '', boq.summary.subTotal]);
+      rows.push(['', '', 'Factory Sub-Total', '', '', '', boq.summary.subTotal]);
       rows.push(['', '', 'GST (' + boq.summary.gstPercent + '%)', '', '', '', boq.summary.gstAmount]);
-      rows.push(['', '', 'Grand Total', '', '', '', boq.summary.grandTotal]);
+      rows.push(['', '', 'Factory Grand Total', '', '', '', boq.summary.grandTotal]);
+      rows.push(['', '', 'Client Quote Total (' + boq.summary.clientTier + ')', '', '', '', boq.summary.clientGrandTotal]);
+      rows.push([]);
+      rows.push(['Unit', 'Part Name', 'Board Spec', 'Qty', 'Finished HxW', 'Cut LxW', 'Edge Banding', 'Grain Locked']);
+      (boq.groupedCutlist || []).forEach(function (c) {
+        rows.push([
+          c.unitCode,
+          '"' + String(c.partName).replace(/"/g, '""') + '"',
+          c.boardKey,
+          c.qty,
+          c.finH + 'x' + c.finW,
+          c.cutL + 'x' + c.cutW,
+          c.edgeSummary,
+          c.grainLocked ? 'YES' : 'NO'
+        ]);
+      });
+
       var csv = rows.map(function (r) { return r.join(','); }).join('\r\n');
       if (typeof document !== 'undefined' && typeof Blob !== 'undefined') {
         var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
         a.href = url;
-        a.download = 'orbix-factory-boq.csv';
+        a.download = 'orbix-factory-boq-and-cutlist.csv';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);

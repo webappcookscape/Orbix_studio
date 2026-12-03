@@ -3061,10 +3061,10 @@
       var specs = [
         { label: 'BOARD SPEC', val: '2440 x 1220 mm (8x4 ft) / 10mm Trim' },
         { label: 'SAW KERF', val: String(boqEng.config.sawKerf || 4) + ' mm Beam Saw / CNC Router' },
-        { label: 'TOTAL PANELS', val: String(sum.totalPanels || 0) + ' Net Cut Parts' },
+        { label: 'TOTAL PANELS', val: String(sum.totalPanels || 0) + ' Net Cut Parts (' + (sum.overallYieldPercent || 0) + '% Yield)' },
         { label: 'BOARDS USED', val: String(sum.totalBoardsUsed || 0) + ' Sheets (8x4 ft)' },
-        { label: 'SUB-TOTAL', val: 'Rs. ' + Number(sum.subTotal || 0).toLocaleString('en-IN') },
-        { label: 'GRAND TOTAL', val: 'Rs. ' + Number(sum.grandTotal || 0).toLocaleString('en-IN') + ' (incl. GST)' }
+        { label: 'FACTORY COST', val: 'Rs. ' + Number(sum.grandTotal || 0).toLocaleString('en-IN') + ' (incl. GST)' },
+        { label: 'CLIENT QUOTE', val: 'Rs. ' + Number(sum.clientGrandTotal || sum.grandTotal || 0).toLocaleString('en-IN') + ' (' + (sum.marginPercent || 0) + '% Margin)' }
       ];
       this.drawProductionDetails(canvas, specs);
 
@@ -3904,35 +3904,129 @@
       var H = parseFloat((rawUnit.dimensions && rawUnit.dimensions.H) || rawUnit.H || 720);
       var D = parseFloat((rawUnit.dimensions && rawUnit.dimensions.D) || rawUnit.D || 560);
       var uConfig = rawUnit.unitConfig || {};
-      var isBase = (rawUnit.category || '').indexOf('base') !== -1 || H <= 900;
-      var isWall = (rawUnit.category || '').indexOf('wall') !== -1;
-      var isTall = (rawUnit.category || '').indexOf('tall') !== -1;
-      var isLoft = (rawUnit.category || '').indexOf('loft') !== -1 || !!uConfig.loft;
+      var catL = (rawUnit.category || '').toLowerCase();
+      var nameL = (rawUnit.name || '').toLowerCase();
+      var codeL = (rawUnit.code || rawUnit.id || '').toLowerCase();
+
+      var isDecor = !!(rawUnit.isDecor || rawUnit.excludeFromPricing || catL === 'decor' || catL === 'appliance_decor' || rawUnit.decorType);
+      var isBase = catL.indexOf('base') !== -1 || catL.indexOf('kitchen_fm') !== -1 || catL.indexOf('drawer') !== -1 || (H <= 900 && catL.indexOf('wall') === -1 && catL.indexOf('loft') === -1);
+      var isWall = catL.indexOf('wall') !== -1 || /^w(fm|u)/i.test(codeL);
+      var isTall = catL.indexOf('tall') !== -1 || catL.indexOf('pantry') !== -1 || H >= 1700;
+      var isLoft = catL.indexOf('loft') !== -1 || !!uConfig.loft || nameL.indexOf('loft') !== -1;
+      var isOnlyShutter = !!(uConfig.isOnlyShutter || /\bo\/?s\b/i.test(nameL) || (isLoft && D <= 120));
+      var isLCorner = !!(
+        uConfig.geometryType === 'l_shaped_corner' || uConfig.unitType === 'fbcm' || uConfig.unitType === 'wbcm' ||
+        (uConfig.corner && uConfig.corner.enabled) || /fbcm|wbcm/i.test(codeL) || /l[-_ ]*corner/i.test(nameL)
+      );
+
       var drawers = parseInt(uConfig.drawers, 10) || 0;
-      var shutters = parseInt(uConfig.shutters, 10) || (drawers > 0 ? 0 : 2);
-      var shelves = parseInt(uConfig.shelves, 10) || (isBase ? 1 : 2);
-      var hasCenterDivider = (shutters > 1 && W >= 900) || (rawUnit.category === 'wardrobe');
+      var shutters = (uConfig.shutters !== undefined && uConfig.shutters !== null) ? parseInt(uConfig.shutters, 10) : (drawers > 0 ? 0 : (W >= 550 ? 2 : 1));
+      var shelves = (uConfig.shelves !== undefined && uConfig.shelves !== null) ? parseInt(uConfig.shelves, 10) : (isBase ? 1 : (isTall ? 4 : 2));
+      var sections = Math.max(1, parseInt(uConfig.sections, 10) || ((shutters > 1 && W >= 900) || catL === 'wardrobe' ? 2 : 1));
+      var hasCenterDivider = sections > 1;
 
       var carcassFin = (rawUnit.materials && rawUnit.materials.carcass && rawUnit.materials.carcass.finish) || uConfig.carcass || '18mm BWP Marine Ply (Half White)';
       var shutterFin = (rawUnit.materials && rawUnit.materials.shutter && rawUnit.materials.shutter.finish) || uConfig.shutterCol || 'Surabhi Teak Laminate';
 
-      var gableL = isBase ? Math.round(H - 20) : Math.round(H);
-      var bottomL = Math.round(W - 36);
-      var shelfL = hasCenterDivider ? Math.round((W - 36 - 18) / 2) : Math.round(W - 36);
-      var backL = Math.round(H - 36), backW = Math.round(W - 18);
-      var shutterL = drawers > 0 ? Math.round((H - (drawers * 3)) / drawers) : Math.round(H - 4);
-      var shutterW = drawers > 0 ? Math.round(W - 4) : Math.round((W - (shutters * 3)) / shutters);
+      var panels = [];
+      function pushPanel(name, width, height, thickness, qty, mat, ebLabel, ebThick, edges) {
+        width = Math.round(width);
+        height = Math.round(height);
+        if (qty <= 0 || width <= 0 || height <= 0) return;
+        panels.push({
+          panelName: name,
+          width: width,
+          height: height,
+          thickness: thickness,
+          quantity: qty,
+          material: mat,
+          edgeBanding: ebLabel,
+          ebThickness: ebThick,
+          ebEdges: edges || { L: false, R: false, T: false, B: false }
+        });
+      }
 
-      var panels = [
-        { panelName: 'Left Gable (Side Panel)', width: Math.round(D), height: gableL, thickness: 18, quantity: 1, material: carcassFin, edgeBanding: '0.8mm PVC' },
-        { panelName: 'Right Gable (Side Panel)', width: Math.round(D), height: gableL, thickness: 18, quantity: 1, material: carcassFin, edgeBanding: '0.8mm PVC' },
-        { panelName: 'Bottom Panel', width: Math.round(D), height: bottomL, thickness: 18, quantity: 1, material: carcassFin, edgeBanding: '0.8mm PVC' },
-        { panelName: 'Top Stretchers / Rails', width: 100, height: bottomL, thickness: 18, quantity: 2, material: carcassFin, edgeBanding: '0.8mm PVC' },
-        { panelName: hasCenterDivider ? 'Center Partition' : 'Internal Shelves', width: Math.round(D - 20), height: hasCenterDivider ? Math.round(H - 56) : shelfL, thickness: 18, quantity: hasCenterDivider ? 1 : shelves, material: carcassFin, edgeBanding: '0.8mm PVC' },
-        { panelName: hasCenterDivider ? 'Internal Shelves' : 'Back Panel (Rebate)', width: hasCenterDivider ? Math.round(D - 20) : backW, height: hasCenterDivider ? shelfL : backL, thickness: hasCenterDivider ? 18 : 8, quantity: hasCenterDivider ? (shelves * 2) : 1, material: hasCenterDivider ? carcassFin : '8mm BWP Marine Ply', edgeBanding: hasCenterDivider ? '0.8mm PVC' : 'None' },
-        { panelName: hasCenterDivider ? 'Back Panel (Rebate)' : 'Front Shutter / Drawers', width: hasCenterDivider ? backW : shutterW, height: hasCenterDivider ? backL : shutterL, thickness: hasCenterDivider ? 8 : 18, quantity: hasCenterDivider ? 1 : (drawers > 0 ? drawers : shutters), material: hasCenterDivider ? '8mm BWP Marine Ply' : shutterFin, edgeBanding: hasCenterDivider ? 'None' : '2mm PVC Match' },
-        { panelName: hasCenterDivider ? 'Front Shutter / Drawers' : 'Skirting / Plinth Fascia', width: hasCenterDivider ? shutterW : Math.round(W), height: hasCenterDivider ? shutterL : 100, thickness: 18, quantity: hasCenterDivider ? (drawers > 0 ? drawers : shutters) : 1, material: hasCenterDivider ? shutterFin : 'PVC Waterproof', edgeBanding: '2mm PVC Match' }
-      ];
+      var frontOnly08 = { L: false, R: false, T: true, B: false };
+      var allFour20 = { L: true, R: true, T: true, B: true };
+      var noEdges = { L: false, R: false, T: false, B: false };
+
+      if (!isDecor) {
+        if (isOnlyShutter) {
+          var osShutterW = Math.round((W - (shutters + 1) * 3) / Math.max(1, shutters));
+          var osShutterH = Math.round(H - 6);
+          pushPanel('Loft / Blank Frame Rail', 100, Math.round(W), 18, 2, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          pushPanel('Loft / Blank Shutter', osShutterW, osShutterH, 18, Math.max(1, shutters), shutterFin, '2mm PVC (4E)', 2, allFour20);
+        } else if (isLCorner) {
+          var legW = parseFloat((uConfig.corner && uConfig.corner.legW) || W || 900);
+          var legD = parseFloat((uConfig.corner && uConfig.corner.legD) || D || 900);
+          var legDepth = parseFloat((uConfig.corner && uConfig.corner.depth) || 560);
+          var cH = Math.round(H);
+          var legBW = Math.max(250, Math.round(legD - legDepth));
+
+          // Leg A box
+          pushPanel('L-Corner Leg A Gables', legDepth, cH, 18, 2, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          pushPanel('L-Corner Leg A Bottom/Top', legDepth, Math.round(legW - 36), 18, isBase ? 1 : 2, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          if (isBase) pushPanel('L-Corner Leg A Top Stretchers', 100, Math.round(legW - 36), 18, 2, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          pushPanel('L-Corner Leg A Back (8mm)', Math.round(legW - 18), Math.round(cH - 36), 8, 1, '8mm BWP Marine Ply', 'None', 0, noEdges);
+
+          // Leg B box
+          pushPanel('L-Corner Leg B End Gable', legDepth, cH, 18, 1, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          pushPanel('L-Corner Leg B Bottom/Top', legDepth, legBW, 18, isBase ? 1 : 2, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          pushPanel('L-Corner Leg B Back (8mm)', legBW, Math.round(cH - 36), 8, 1, '8mm BWP Marine Ply', 'None', 0, noEdges);
+
+          // Corner post + shelves + L-shutters
+          pushPanel('L-Corner Center Post', 100, cH, 18, 1, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          if (shelves > 0) {
+            pushPanel('L-Corner Internal Shelf A', Math.round(legDepth - 20), Math.round(legW - 36), 18, shelves, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+            pushPanel('L-Corner Internal Shelf B', Math.round(legDepth - 20), legBW, 18, shelves, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          }
+          var lShutW1 = Math.max(200, Math.round(legW - legDepth - 6));
+          var lShutW2 = Math.max(200, Math.round(legD - legDepth - 6));
+          pushPanel('L-Corner Shutter Wing A', lShutW1, Math.round(cH - 6), 18, 1, shutterFin, '2mm PVC (4E)', 2, allFour20);
+          pushPanel('L-Corner Shutter Wing B', lShutW2, Math.round(cH - 6), 18, 1, shutterFin, '2mm PVC (4E)', 2, allFour20);
+        } else {
+          var gableL = Math.round(H);
+          var innerW = Math.round(W - 36);
+          var innerH = Math.round(H - 36);
+          var innerD = Math.max(180, Math.round(D - 25));
+          var shelfL = hasCenterDivider ? Math.round((innerW - (sections - 1) * 18) / sections) : innerW;
+          var backL = Math.round(H - 24);
+          var backW = Math.round(W - 24);
+
+          pushPanel('Left Gable (Side Panel)', Math.round(D), gableL, 18, 1, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          pushPanel('Right Gable (Side Panel)', Math.round(D), gableL, 18, 1, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          pushPanel('Bottom Panel', Math.round(D), innerW, 18, 1, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          if (isBase && !isTall) {
+            pushPanel('Top Stretchers / Rails', 100, innerW, 18, 2, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          } else {
+            pushPanel('Top Panel', Math.round(D), innerW, 18, 1, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          }
+          if (hasCenterDivider) {
+            pushPanel('Center Partition(s)', innerD, innerH, 18, sections - 1, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          }
+          if (shelves > 0 && drawers === 0) {
+            pushPanel('Internal Shelves', innerD, shelfL, 18, shelves * sections, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          }
+          pushPanel('Back Panel (8mm Rebate)', backW, backL, 8, 1, '8mm BWP Marine Ply', 'None', 0, noEdges);
+
+          if (drawers > 0) {
+            var drwFaciaH = Math.round((H - (drawers + 1) * 3) / drawers);
+            var drwFaciaW = Math.round(W - 6);
+            var drwBoxD = Math.min(500, Math.max(250, Math.round(D - 60)));
+            var drwSideH = Math.max(80, Math.min(180, drwFaciaH - 40));
+            var drwInnerW = Math.max(150, Math.round(innerW - 76));
+
+            pushPanel('Drawer Front Facia', drwFaciaW, drwFaciaH, 18, drawers, shutterFin, '2mm PVC (4E)', 2, allFour20);
+            pushPanel('Drawer Side Panels', drwBoxD, drwSideH, 18, drawers * 2, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+            pushPanel('Drawer Back Panel', drwInnerW, drwSideH, 18, drawers, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+            pushPanel('Drawer Bottom (8mm)', drwInnerW, drwBoxD, 8, drawers, '8mm BWP Marine Ply', 'None', 0, noEdges);
+          } else if (shutters > 0) {
+            var sW = Math.round((W - (shutters + 1) * 3) / shutters);
+            var sH = Math.round(H - 6);
+            pushPanel('Front Shutter', sW, sH, 18, shutters, shutterFin, '2mm PVC (4E)', 2, allFour20);
+          }
+        }
+      }
 
       var hingeCount = (H > 2100 ? 5 : (H > 1600 ? 4 : (H > 900 ? 3 : 2))) * shutters;
 

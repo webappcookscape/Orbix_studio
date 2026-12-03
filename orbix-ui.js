@@ -9659,13 +9659,27 @@
         var sheetsHtml = '';
         Object.keys(boq.nesting).forEach(function (bk) {
           var g = boq.nesting[bk];
-          (g.sheets || []).slice(0, 6).forEach(function (sh) {
-            sheetsHtml += '<div style="margin-bottom:12px;">' +
-              '<div style="font-size:12px;font-weight:700;color:#1e3a8a;margin-bottom:4px;">' + bk + ' — Sheet #' + sh.sheetNo + ' (' + sh.placements.length + ' parts, ' + g.yieldPercent + '% yield)</div>' +
+          (g.sheets || []).forEach(function (sh) {
+            var offcutTxt = (sh.offcuts && sh.offcuts.length) ? (' · ' + sh.offcuts.length + ' reusable offcut(s)') : '';
+            sheetsHtml += '<div style="margin-bottom:12px;background:#fff;padding:10px;border:1px solid #e2e8f0;border-radius:6px;">' +
+              '<div style="font-size:12px;font-weight:700;color:#1e3a8a;margin-bottom:6px;">' + bk + ' — Sheet #' + sh.sheetNo + ' (' + sh.placements.length + ' parts, ' + g.yieldPercent + '% yield' + offcutTxt + ')</div>' +
               eng.renderSheetSVG(sh) +
               '</div>';
           });
         });
+
+        var cutRowsHtml = (boq.groupedCutlist || []).map(function (c) {
+          return '<tr>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;font-weight:700;">' + c.unitCode + '</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;">' + c.partName + '</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;font-size:11px;color:#475569;">' + c.boardKey + '</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;text-align:center;">' + c.qty + '</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">' + c.finH + ' × ' + c.finW + '</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;color:#1e3a8a;">' + c.cutL + ' × ' + c.cutW + '</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;font-size:11px;">' + c.edgeSummary + '</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:11px;">' + (c.grainLocked ? '🔒 Lock' : '↻ Free') + '</td>' +
+            '</tr>';
+        }).join('');
 
         var rowsHtml = boq.lineItems.map(function (li) {
           return '<tr>' +
@@ -9679,11 +9693,18 @@
 
         panel.innerHTML =
           '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
-          '<div style="font-size:15px;font-weight:800;color:#0f172a;">🏭 Factory 2D Sheet Cutlist &amp; Rate Tuning</div>' +
+          '<div style="font-size:15px;font-weight:800;color:#0f172a;">🏭 Factory 2D Guillotine Cutlist &amp; Unified BOQ</div>' +
           '<div style="display:flex;gap:6px;">' +
           '<button type="button" class="btn small" id="facExportNestDxfBtn" style="background:#1e3a8a;color:#fff;border-color:#1e3a8a;">📐 Nested CNC (.dxf)</button>' +
           '<button type="button" class="btn small" id="facExportCsvBtn" style="background:#0f766e;color:#fff;border-color:#0f766e;">📥 Factory CSV</button>' +
           '</div></div>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:12px;">' +
+          '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;"><div style="font-size:11px;color:#64748b;">Net Cut Panels</div><div style="font-size:16px;font-weight:800;color:#0f172a;">' + sum.totalPanels + ' pcs</div></div>' +
+          '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;"><div style="font-size:11px;color:#64748b;">8×4 Boards / Yield</div><div style="font-size:16px;font-weight:800;color:#1e3a8a;">' + sum.totalBoardsUsed + ' sheets · ' + (sum.overallYieldPercent || 0) + '%</div></div>' +
+          '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;"><div style="font-size:11px;color:#64748b;">Factory Cost (incl. GST)</div><div style="font-size:16px;font-weight:800;color:#0f766e;">₹ ' + sum.grandTotal.toLocaleString('en-IN') + '</div></div>' +
+          '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;"><div style="font-size:11px;color:#64748b;">Client Quote (' + sum.clientTier + ')</div><div style="font-size:16px;font-weight:800;color:#b91c1c;">₹ ' + (sum.clientGrandTotal || 0).toLocaleString('en-IN') + '</div></div>' +
+          '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:8px 10px;"><div style="font-size:11px;color:#166534;">Estimated Margin</div><div style="font-size:16px;font-weight:800;color:#166534;">' + (sum.marginPercent || 0) + '% (₹ ' + (sum.marginAmount || 0).toLocaleString('en-IN') + ')</div></div>' +
+          '</div>' +
           '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px;background:#fff;padding:10px;border:1px solid #e2e8f0;border-radius:6px;">' +
           '<label style="font-size:11px;font-weight:600;color:#475569;">18mm BWP Rate (₹)<input type="number" id="facRateBwp" value="' + r.board_18mm_bwp + '" style="width:100%;margin-top:3px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"></label>' +
           '<label style="font-size:11px;font-weight:600;color:#475569;">18mm HDHMR Rate (₹)<input type="number" id="facRateHdhmr" value="' + r.board_18mm_hdhmr + '" style="width:100%;margin-top:3px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"></label>' +
@@ -9699,7 +9720,14 @@
           '<tbody>' + rowsHtml + '</tbody>' +
           '<tfoot><tr style="background:#f0fdf4;font-weight:800;"><td colspan="4" style="padding:8px;text-align:right;">Sub-Total: ₹ ' + sum.subTotal.toLocaleString('en-IN') + ' | GST (' + sum.gstPercent + '%): ₹ ' + sum.gstAmount.toLocaleString('en-IN') + '</td><td style="padding:8px;text-align:right;">₹ ' + sum.grandTotal.toLocaleString('en-IN') + '</td></tr></tfoot>' +
           '</table></div>' +
-          sheetsHtml;
+          '<div style="font-size:13px;font-weight:800;color:#0f172a;margin:8px 0 6px;">📋 Exact Panel Cutlist (Per-Edge PVC Banding Deducted)</div>' +
+          '<div style="max-height:260px;overflow:auto;margin-bottom:14px;border:1px solid #e2e8f0;border-radius:6px;">' +
+          '<table style="width:100%;border-collapse:collapse;font-size:11.5px;background:#fff;">' +
+          '<thead style="position:sticky;top:0;background:#1e293b;color:#fff;"><tr><th style="padding:5px 8px;text-align:left;">Unit</th><th style="padding:5px 8px;text-align:left;">Part</th><th style="padding:5px 8px;text-align:left;">Board</th><th style="padding:5px 8px;text-align:center;">Qty</th><th style="padding:5px 8px;text-align:right;">Finished (mm)</th><th style="padding:5px 8px;text-align:right;">Net Cut (mm)</th><th style="padding:5px 8px;text-align:left;">Edge Banding</th><th style="padding:5px 8px;text-align:center;">Grain</th></tr></thead>' +
+          '<tbody>' + cutRowsHtml + '</tbody>' +
+          '</table></div>' +
+          '<div style="font-size:13px;font-weight:800;color:#0f172a;margin:8px 0 6px;">📐 2440 × 1220 mm Guillotine Sheet Layouts (Green = Reusable Offcuts)</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:10px;max-height:520px;overflow:auto;">' + sheetsHtml + '</div>';
 
         function bindTune(id, setter) {
           var inp = document.getElementById(id);
