@@ -924,17 +924,17 @@
     var MatClass = (!isDesignMode && typeof THREE.MeshPhysicalMaterial === 'function') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
     var matOpts = {
       map: tex,
-      roughness: isWood ? 0.38 : (isCustomTile ? 0.16 : (isWhite ? 0.18 : 0.22)),
-      metalness: 0.02,
+      roughness: isWood ? 0.78 : 0.72,
+      metalness: 0.01,
       polygonOffset: true,
       polygonOffsetFactor: -1.0,
       polygonOffsetUnits: -1.0,
       side: THREE.DoubleSide
     };
     if (!isDesignMode && MatClass === THREE.MeshPhysicalMaterial) {
-      matOpts.clearcoat = isWood ? 0.15 : 0.72;
-      matOpts.clearcoatRoughness = 0.06;
-      matOpts.reflectivity = isWood ? 0.45 : 0.85;
+      matOpts.clearcoat = 0.0;
+      matOpts.clearcoatRoughness = 0.8;
+      matOpts.reflectivity = 0.2;
     }
     var fMat = new MatClass(matOpts);
     fMat.userData = fMat.userData || {};
@@ -968,10 +968,10 @@
     this.materials.skirting = new MatClass({
       color: (floorMat && floorMat.color) ? floorMat.color : skirtingTileColor,
       map: (floorMat && floorMat.map) ? floorMat.map : null,
-      roughness: isWood ? 0.38 : 0.18,
-      metalness: 0.02,
-      clearcoat: isWood ? 0.20 : 0.70,
-      clearcoatRoughness: 0.06
+      roughness: isWood ? 0.78 : 0.72,
+      metalness: 0.01,
+      clearcoat: 0.0,
+      clearcoatRoughness: 0.8
     });
 
     if (this.group) {
@@ -1053,10 +1053,10 @@
     this.materials.skirting = new MatClass({
       color: (floorMat && floorMat.color) ? floorMat.color : skirtingTileColor,
       map: (floorMat && floorMat.map) ? floorMat.map : null,
-      roughness: isWood ? 0.38 : 0.18,
-      metalness: 0.02,
-      clearcoat: isWood ? 0.20 : 0.70,
-      clearcoatRoughness: 0.06
+      roughness: isWood ? 0.78 : 0.72,
+      metalness: 0.01,
+      clearcoat: 0.0,
+      clearcoatRoughness: 0.8
     });
 
     // Dado Tile Wall Finish (Backsplash)

@@ -2229,7 +2229,7 @@
         }
       }
       var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      m = new THREE.MeshPhysicalMaterial({ map: t, roughness: kind === "terrazzo" ? 0.3 : 0.18, metalness: 0, clearcoat: kind === "terrazzo" ? 0.5 : 0.8, clearcoatRoughness: 0.15, envMapIntensity: 0.9 });
+      m = new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.75, metalness: 0, clearcoat: 0.0, clearcoatRoughness: 0.8, envMapIntensity: 0.25 });
       matCache[k] = m; return m;
     }
     /* ── contact darkening where wall meets floor ── */
