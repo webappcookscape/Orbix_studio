@@ -2880,10 +2880,10 @@
           return tasks.length ? Promise.all(tasks) : Promise.resolve([]);
         },
         loadA4Drawings: function () {
-          var pA4 = window.OrbixA4Drawings ? Promise.resolve(true) : loadScript('orbix-a4-drawings.js?v=64');
+          var pA4 = window.OrbixA4Drawings ? Promise.resolve(true) : loadScript('orbix-a4-drawings.js?v=67');
           return pA4.then(function () {
             if (window.OrbixBOQEngine) return true;
-            return loadScript('orbix-boq-engine.js?v=64');
+            return loadScript('orbix-boq-engine.js?v=67');
           });
         }
       };
@@ -2920,13 +2920,13 @@
   <script src="orbix-live-sync.js?v=63"></script>
   <script src="orbix-decors-catalog.js?v=63"></script>
   <script src="orbix-core.js?v=63"></script>
-  <script src="orbix-plan.js?v=63"></script>
-  <script src="orbix-3d.js?v=66"></script>
-  <script src="orbix-ui.js?v=66"></script>
+  <script src="orbix-plan.js?v=67"></script>
+  <script src="orbix-3d.js?v=67"></script>
+  <script src="orbix-ui.js?v=67"></script>
   <script src="orbix-client-quote.js?v=63"></script>
   <script src="orbix-quote-history.js?v=63"></script>
   <script src="orbix-logs.js?v=63"></script>
-  <script src="app.js?v=64"></script>
+  <script src="app.js?v=67"></script>
   <script src="pwa.js?v=63"></script>
   <!-- ARTIFACT-END -->
 </body>
