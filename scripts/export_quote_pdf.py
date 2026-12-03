@@ -252,7 +252,22 @@ class SimplePdfBuilder:
         return im_name
 
     def add_page(self, stream_ops, used_assets):
-        self.pages.append({'stream': '\n'.join(stream_ops), 'assets': list(used_assets)})
+        ops = list(stream_ops)
+        # Subtle single-line slanted watermark centered on every quotation page
+        wm_text = 'Valid till December 21'
+        wm_size = 34.0
+        # Approximate centered offset along 32-degree diagonal
+        import math
+        rad = math.radians(32.0)
+        c, s = math.cos(rad), math.sin(rad)
+        half_len = (len(wm_text) * wm_size * 0.50) * 0.5
+        cx = (PAGE_W * 0.5) - half_len * c
+        cy = (PAGE_H * 0.5) - half_len * s
+        ops.append('q')
+        ops.append('0.84 0.84 0.84 rg')
+        ops.append(f'BT /F2 {wm_size:.1f} Tf {c:.4f} {s:.4f} {-s:.4f} {c:.4f} {cx:.2f} {cy:.2f} Tm ({pdf_safe_text(wm_text)}) Tj ET')
+        ops.append('Q')
+        self.pages.append({'stream': '\n'.join(ops), 'assets': list(used_assets)})
 
     def write(self, out_path):
         objects = []  # 1-indexed list of bytes
