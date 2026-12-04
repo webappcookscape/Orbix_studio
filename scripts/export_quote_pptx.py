@@ -329,20 +329,6 @@ def replace_footer_and_number(slide_xml, footer_text, slide_num):
         slide_xml,
         flags=re.DOTALL
     )
-    if 'Valid till December 21' not in slide_xml and '</p:spTree>' in slide_xml:
-        wm_id = 980000 + (int(slide_num) if str(slide_num).isdigit() else 1)
-        wm_xml = (
-            f'<p:sp><p:nvSpPr><p:cNvPr id="{wm_id}" name="OrbixWatermark"/>'
-            f'<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>'
-            f'<p:spPr><a:xfrm rot="-1920000"><a:off x="1371600" y="5486400"/><a:ext cx="6400800" cy="914400"/></a:xfrm>'
-            f'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
-            f'<p:txBody><a:bodyPr wrap="none" anchor="ctr"/><a:lstStyle/>'
-            f'<a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="en-US" sz="3600" b="1" dirty="0">'
-            f'<a:solidFill><a:srgbClr val="94A3B8"><a:alpha val="18000"/></a:srgbClr></a:solidFill>'
-            f'<a:latin typeface="Calibri"/></a:rPr><a:t>Valid till December 21</a:t></a:r></a:p>'
-            f'</p:txBody></p:sp>'
-        )
-        slide_xml = slide_xml.replace('</p:spTree>', wm_xml + '</p:spTree>', 1)
     return slide_xml
 
 
@@ -770,6 +756,20 @@ def inject_quotation_tables_into_slide(slide_xml, variant_quote, payload, slide_
             x0, y, w_total, 420000,
             [(scope_notes, False, '475569', 850)]
         ))
+
+    # Subtle single-line slanted watermark centered on Quotation slides only
+    wm_id = 980000 + slide_id_seed
+    shapes.append(
+        f'<p:sp><p:nvSpPr><p:cNvPr id="{wm_id}" name="OrbixQuotationWatermark_{slide_id_seed}"/>'
+        f'<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>'
+        f'<p:spPr><a:xfrm rot="-1920000"><a:off x="1371600" y="5486400"/><a:ext cx="6400800" cy="914400"/></a:xfrm>'
+        f'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
+        f'<p:txBody><a:bodyPr wrap="none" anchor="ctr"/><a:lstStyle/>'
+        f'<a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="en-US" sz="3600" b="1" dirty="0">'
+        f'<a:solidFill><a:srgbClr val="475569"><a:alpha val="34000"/></a:srgbClr></a:solidFill>'
+        f'<a:latin typeface="Calibri"/></a:rPr><a:t>Valid till December 21</a:t></a:r></a:p>'
+        f'</p:txBody></p:sp>'
+    )
 
     return slide_xml.replace('</p:spTree>', ''.join(shapes) + '</p:spTree>')
 
