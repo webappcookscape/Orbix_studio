@@ -17,6 +17,9 @@ assert(appJs.includes('var gHit = GL.gizmoPick(e.clientX, e.clientY);') && appJs
 assert(appJs.includes('if (studioCamMode === \'interact\' && GL.pickFurniture)') && appJs.includes('furnDrag = {'), 'pointerdown must start furnDrag in Move Unit mode');
 assert(appJs.includes('if (furnDrag) {\n        e.stopImmediatePropagation();') || appJs.includes('if (furnDrag) {\r\n        e.stopImmediatePropagation();'), 'pointermove must handle furnDrag live movement');
 assert(!appJs.includes('      furnDrag = null;\n\n      // Room boundary handle drag') && !appJs.includes('      furnDrag = null;\r\n\r\n      // Room boundary handle drag'), 'Stray furnDrag = null in pointermove must be removed');
+assert(!appJs.includes('if (GL.pick) GL.pick(e.clientX, e.clientY);'), 'Single-click must NOT open/toggle shutters');
+assert(appJs.includes('GL.pick(e.clientX, e.clientY, true)'), 'Double-click must open/toggle shutter or drawer');
+assert(appJs.includes('function attachGizmoHitProxy') && appJs.includes('gizmoGroup.updateMatrixWorld(true);'), 'Gizmo arrows must attach 3D hit proxies and refresh world matrices before gizmoPick');
 console.log('✓ Static wiring checks passed.\n');
 
 // ─── TEST 2: Simulate Updated updateWallCutaway Edge Cases ──────────────────

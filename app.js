@@ -2695,9 +2695,9 @@
       }
       return false;
     }
-    function pick(clientX, clientY) {
+    function pick(clientX, clientY, actionOnly) {
       if (!ok) return false;
-      if (xT > 0.5) { var item = pickPanel(clientX, clientY); if (EMBED) postUp({ event: "select", item: item }); return !!item; }
+      if (xT > 0.5) { if (actionOnly) return false; var item = pickPanel(clientX, clientY); if (EMBED) postUp({ event: "select", item: item }); return !!item; }
       if (!ray) { ray = new THREE.Raycaster(); ndc = new THREE.Vector2(); }
       var r = getCanvasNdcRect();
       if (!r || !r.width || !r.height) return false;
@@ -2811,6 +2811,7 @@
                 return true;
               }
             }
+            if (actionOnly) return false;
             if (window.OrbixUI && window.OrbixUI.editor) {
               window.OrbixUI.editor.selected = [{ type: 'furniture', id: fId }];
               if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector(window.OrbixUI.editor.selected);
@@ -3833,6 +3834,18 @@
     /* ── 3D Translation & Rotation CAD Gizmo (Exact match to reference diagram) ── */
     var gizmoGroup = null, gizmoMeshes = [];
 
+    function attachGizmoHitProxy(parentMesh, w, h, d, cx, cy, cz) {
+      var hitGeo = new THREE.BoxGeometry(w, h, d);
+      var hitMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+      var hitMesh = new THREE.Mesh(hitGeo, hitMat);
+      hitMesh.position.set(cx || 0, cy || 0, cz || 0);
+      hitMesh.renderOrder = 9998;
+      hitMesh.userData = Object.assign({}, parentMesh.userData || {}, { isGizmo: true, isGizmoHitProxy: true });
+      parentMesh.add(hitMesh);
+      gizmoMeshes.push(hitMesh);
+      return hitMesh;
+    }
+
     function makeFlatArrowMesh(color, shaftW, shaftL, headW, headL) {
       var shape = new THREE.Shape();
       shape.moveTo(-shaftW / 2, 0);
@@ -3847,6 +3860,7 @@
       var mat = new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.95 });
       var m = new THREE.Mesh(geo, mat);
       m.renderOrder = 9999;
+      m._hitDims = { w: Math.max(headW, shaftW) + 70, h: shaftL + headL + 60, cy: (shaftL + headL) * 0.5 };
       return m;
     }
 
@@ -4049,44 +4063,47 @@
       gizmoGroup.userData.topLines = topLines;
 
       // 3. Flat Red Arrow (Right) - Translates unit along +X (width / along wall)
-      var redArrow = makeFlatArrowMesh(0xF87171, 35, 110, 80, 80);
+      var redArrow = makeFlatArrowMesh(0xF87171, 42, 125, 96, 90);
       redArrow.rotation.x = -Math.PI / 2;
       redArrow.rotation.z = -Math.PI / 2; // Points right along +X
-      redArrow.position.set(hw + 25, 4, 0);
+      redArrow.position.set(hw + 25, 14, 0);
       redArrow.userData = { isGizmo: true, axis: 'x', dir: 1, name: 'arrowRight' };
       gizmoGroup.add(redArrow);
       gizmoMeshes.push(redArrow);
+      attachGizmoHitProxy(redArrow, redArrow._hitDims.w, redArrow._hitDims.h, 80, 0, redArrow._hitDims.cy, 0);
 
       // 4. Flat Red Arrow (Left) - Translates unit along -X
-      var redArrowLeft = makeFlatArrowMesh(0xF87171, 35, 110, 80, 80);
+      var redArrowLeft = makeFlatArrowMesh(0xF87171, 42, 125, 96, 90);
       redArrowLeft.rotation.x = -Math.PI / 2;
       redArrowLeft.rotation.z = Math.PI / 2; // Points left along -X
-      redArrowLeft.position.set(-hw - 25, 4, 0);
+      redArrowLeft.position.set(-hw - 25, 14, 0);
       redArrowLeft.userData = { isGizmo: true, axis: 'x', dir: -1, name: 'arrowLeft' };
       gizmoGroup.add(redArrowLeft);
       gizmoMeshes.push(redArrowLeft);
+      attachGizmoHitProxy(redArrowLeft, redArrowLeft._hitDims.w, redArrowLeft._hitDims.h, 80, 0, redArrowLeft._hitDims.cy, 0);
 
       // 5. Flat Blue Arrow (Front) - Pulls unit forward along +Z (depth / into room)
-      var blueArrow = makeFlatArrowMesh(0x60A5FA, 35, 110, 80, 80);
-      blueArrow.rotation.x = -Math.PI / 2; // Points forward along +Z
-      blueArrow.position.set(0, 4, hd + 25);
+      var blueArrow = makeFlatArrowMesh(0x60A5FA, 42, 125, 96, 90);
+      blueArrow.rotation.x = Math.PI / 2; // Points outward along +Z
+      blueArrow.position.set(0, 14, hd + 25);
       blueArrow.userData = { isGizmo: true, axis: 'z', dir: 1, name: 'arrowFront' };
       gizmoGroup.add(blueArrow);
       gizmoMeshes.push(blueArrow);
+      attachGizmoHitProxy(blueArrow, blueArrow._hitDims.w, blueArrow._hitDims.h, 80, 0, blueArrow._hitDims.cy, 0);
 
       // 6. Flat Green Arrow (Back) - On countertop, points backward along -Z (towards wall)
-      var greenArrow = makeFlatArrowMesh(0x10B981, 35, 100, 75, 75);
-      greenArrow.rotation.x = -Math.PI / 2;
-      greenArrow.rotation.z = Math.PI; // Points backward along -Z
-      greenArrow.position.set(0, hh + 4, -hd * 0.1);
+      var greenArrow = makeFlatArrowMesh(0x10B981, 42, 115, 90, 85);
+      greenArrow.rotation.x = -Math.PI / 2; // Points backward along -Z
+      greenArrow.position.set(0, hh + 12, -hd * 0.1);
       greenArrow.userData = { isGizmo: true, axis: 'z', dir: -1, name: 'arrowBack' };
       gizmoGroup.add(greenArrow);
       gizmoMeshes.push(greenArrow);
+      attachGizmoHitProxy(greenArrow, greenArrow._hitDims.w, greenArrow._hitDims.h, 80, 0, greenArrow._hitDims.cy, 0);
 
       // 7. Upward 3D Arrow (Elevation along +Y - Mounting Height AFFL)
       var yArrowGroup = new THREE.Group();
-      var yShaftGeo = new THREE.CylinderGeometry(8, 8, 70, 16);
-      var yHeadGeo = new THREE.ConeGeometry(22, 40, 16);
+      var yShaftGeo = new THREE.CylinderGeometry(12, 12, 85, 16);
+      var yHeadGeo = new THREE.ConeGeometry(28, 48, 16);
       var yMat = new THREE.MeshStandardMaterial({
         color: 0xEAB308,
         emissive: 0xCA8A04,
@@ -4098,10 +4115,10 @@
         opacity: 0.95
       });
       var yShaftMesh = new THREE.Mesh(yShaftGeo, yMat);
-      yShaftMesh.position.y = 35;
+      yShaftMesh.position.y = 42;
       yShaftMesh.renderOrder = 9999;
       var yHeadMesh = new THREE.Mesh(yHeadGeo, yMat);
-      yHeadMesh.position.y = 70 + 20;
+      yHeadMesh.position.y = 85 + 24;
       yHeadMesh.renderOrder = 9999;
       yArrowGroup.add(yShaftMesh);
       yArrowGroup.add(yHeadMesh);
@@ -4112,15 +4129,18 @@
       gizmoGroup.add(yArrowGroup);
       gizmoMeshes.push(yShaftMesh);
       gizmoMeshes.push(yHeadMesh);
+      attachGizmoHitProxy(yArrowGroup, 95, 150, 95, 0, 75, 0);
 
       // 8. Curved Green Rotation Arc Arrow - At front-right corner
-      var rotArc = makeCurvedArrowMesh(0x34D399, 90, Math.PI / 2, 22);
+      var rotArc = makeCurvedArrowMesh(0x34D399, 95, Math.PI / 2, 26);
       rotArc.rotation.x = -Math.PI / 2;
       rotArc.rotation.z = -Math.PI / 4;
-      rotArc.position.set(hw + 25, 4, hd + 25);
+      rotArc.position.set(hw + 25, 14, hd + 25);
       rotArc.userData = { isGizmo: true, axis: 'rot', name: 'arrowRotate' };
       gizmoGroup.add(rotArc);
       gizmoMeshes.push(rotArc);
+      attachGizmoHitProxy(rotArc, 160, 160, 80, 55, 55, 0);
+      gizmoGroup.updateMatrixWorld(true);
 
       // Initial check: if unit is already placed in collision, visually indicate it immediately
       if (window.OrbixCore && window.OrbixCore.checkPlacementOverlap && furn && plan) {
@@ -4138,6 +4158,7 @@
       if (!ray) { ray = new THREE.Raycaster(); ndc = new THREE.Vector2(); }
       var r = getCanvasNdcRect();
       if (!r || !r.width || !r.height) return null;
+      gizmoGroup.updateMatrixWorld(true);
       ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
       var hits = ray.intersectObjects(gizmoMeshes, true);
@@ -5479,8 +5500,11 @@
       }
     }, true);
 
-    // Double-click on any 3D furniture unit: Focus camera on unit & open in 3D Studio Customizer
+    // Double-click on 3D furniture unit: Open/close shutter or drawer (fallback: focus unit if no shutter clicked)
     stage.addEventListener("dblclick", function (e) {
+      if (GL.ok && GL.pick && GL.pick(e.clientX, e.clientY, true)) {
+        return;
+      }
       if (GL.ok && GL.pickFurniture) {
         var fHit = GL.pickFurniture(e.clientX, e.clientY);
         if (fHit && fHit.id) {
@@ -5588,8 +5612,6 @@
               window.OrbixUI.highlight3DFurniture(fHit.id);
             }
           }
-          // Also toggle shutter or drawer if shutter/drawer was specifically clicked
-          if (GL.pick) GL.pick(e.clientX, e.clientY);
         } else if (GL.pickWall) {
           // 2. Second priority: Only if no furniture was clicked, check if a wall was clicked
           var wHit = GL.pickWall(e.clientX, e.clientY);
