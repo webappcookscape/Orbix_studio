@@ -316,6 +316,9 @@
           }
 
           if (targetFurn && targetFurn.id) {
+            if (typeof window !== 'undefined' && window._suppress3DOnChange) {
+              return;
+            }
             if (changeContext && changeContext.transformOnly) {
               self.syncFurnitureTransform(targetFurn.id, targetFurn.pos, targetFurn.rotY, targetFurn.elevation);
             } else {
@@ -9502,9 +9505,6 @@
         '<span id="commGstAmount" class="bold" style="font-family:var(--mono);font-size:12px;display:inline-block;min-width:70px">' + commSummary.gstAmount.toLocaleString('en-IN') + '.00</span>' +
         '</div></td></tr>' +
 
-        // FINAL TOTAL (WITH GST)
-        '<tr class="grand-row">' +
-        '<td colspan="4"></td>' +
         '<td colspan="4" class="bold grand-lbl" id="commFinalLabel" style="font-size:13px">' + (commSummary.gstEnabled ? 'FINAL TOTAL (WITH GST)' : 'FINAL TOTAL') + '</td>' +
         '<td colspan="3" class="c-num bold grand-val" id="commFinalTotal" style="font-size:14px">INR ' + commSummary.grandTotal.toLocaleString('en-IN') + '.00</td>' +
         '</tr>' +
@@ -10071,6 +10071,9 @@
           this._3dDirty = true;
         }
         return;
+      }
+      if (typeof gl.clearLegacyRoot === 'function') {
+        gl.clearLegacyRoot();
       }
 
       // Ensure sky is daytime radiant sky blue and outer ground is lush lawn grass

@@ -4337,7 +4337,7 @@
       }
       if (doRender) render();
     }
-    return { init: init, show: show, frame: frame, fitShadowBounds: fitShadowBounds, apply: apply, invalidateShadows: invalidateShadows, invalidateShadowsDebounced: invalidateShadowsDebounced, setInteractiveMode: setInteractiveMode, updateWallCutaway: updateWallCutaway, debug: debug, toggleAll: toggleAll, settle: settle, pick: pick, pickFurniture: pickFurniture, pickWall: pickWall, pickPanel: pickPanel, clearSelect: function () { clearSelect(); render(); }, fxInit: fxInit, fxToggle: fxToggle, setDoors: function (t) { for (var id in doors) { var d = doors[id]; d.t = Math.max(0, Math.min(1, t)) * (d.target || 1); if (!d.target) { d.req = 1; resolve(); d.t = Math.max(0, Math.min(1, t)) * d.target; } applyDoor(d); } invalidateShadows(); render(); }, setExplode: function (t) { if (!xItems) explodeSetup(); xT = t; xSet(t); invalidateShadows(); }, handlesSet: handlesSet, plateSet: plateSet, handleAt: handleAt, floorPoint: floorPoint, thumb: thumb, snapshot: snapshot, explode: explode, assemble: assemble, get exploded() { return xT > 0.5; }, get fx() { return !!composer; }, lights: function () { var n = []; if (scene) scene.traverse(function (o) { if (o.isLight) n.push(o.type + ":" + o.intensity); }); return n; }, get ok() { return ok; }, getScene: function () { return scene; }, getCamera: function () { return camera; }, getTarget: function () { return target; }, setTarget: function (x, y, z) { if (target) target.set(x, y, z); }, gizmoSet: gizmoSet, gizmoMove: gizmoMove, gizmoPick: gizmoPick, setUnitOverlapVisual: setUnitOverlapVisual, getGizmoTarget: function () { return gizmoGroup ? gizmoGroup.userData.targetObj : null; }, getGizmoFurnId: function () { return gizmoGroup ? gizmoGroup.userData.furnId : null; }, setSunlightIntensity: function (val) {
+    return { init: init, show: show, clearLegacyRoot: clear, frame: frame, fitShadowBounds: fitShadowBounds, apply: apply, invalidateShadows: invalidateShadows, invalidateShadowsDebounced: invalidateShadowsDebounced, setInteractiveMode: setInteractiveMode, updateWallCutaway: updateWallCutaway, debug: debug, toggleAll: toggleAll, settle: settle, pick: pick, pickFurniture: pickFurniture, pickWall: pickWall, pickPanel: pickPanel, clearSelect: function () { clearSelect(); render(); }, fxInit: fxInit, fxToggle: fxToggle, setDoors: function (t) { for (var id in doors) { var d = doors[id]; d.t = Math.max(0, Math.min(1, t)) * (d.target || 1); if (!d.target) { d.req = 1; resolve(); d.t = Math.max(0, Math.min(1, t)) * d.target; } applyDoor(d); } invalidateShadows(); render(); }, setExplode: function (t) { if (!xItems) explodeSetup(); xT = t; xSet(t); invalidateShadows(); }, handlesSet: handlesSet, plateSet: plateSet, handleAt: handleAt, floorPoint: floorPoint, thumb: thumb, snapshot: snapshot, explode: explode, assemble: assemble, get exploded() { return xT > 0.5; }, get fx() { return !!composer; }, lights: function () { var n = []; if (scene) scene.traverse(function (o) { if (o.isLight) n.push(o.type + ":" + o.intensity); }); return n; }, get ok() { return ok; }, getScene: function () { return scene; }, getCamera: function () { return camera; }, getTarget: function () { return target; }, setTarget: function (x, y, z) { if (target) target.set(x, y, z); }, gizmoSet: gizmoSet, gizmoMove: gizmoMove, gizmoPick: gizmoPick, setUnitOverlapVisual: setUnitOverlapVisual, getGizmoTarget: function () { return gizmoGroup ? gizmoGroup.userData.targetObj : null; }, getGizmoFurnId: function () { return gizmoGroup ? gizmoGroup.userData.furnId : null; }, setSunlightIntensity: function (val) {
       val = parseFloat(val);
       if (!isFinite(val)) return;
       window.sunlightIntensity = val;
@@ -5259,13 +5259,15 @@
       obj.position.x = finalX;
       obj.position.z = finalZ;
       obj.position.y = finalY;
-      GL.gizmoSet(obj, furnId);
-      GL.settle();
+      if (typeof obj.updateMatrix === 'function') obj.updateMatrix();
+      if (typeof obj.updateMatrixWorld === 'function') obj.updateMatrixWorld(true);
 
+      var movedItem = null;
       if (plan) {
         var list = plan.furniture || [];
         for (var i = 0; i < list.length; i++) {
           if (list[i].id === furnId) {
+            movedItem = list[i];
             list[i].pos.x = finalX;
             list[i].pos.y = finalZ;
             list[i].pos.z = finalY;
@@ -5283,15 +5285,40 @@
                 break;
               }
             }
+            if (window.OrbixUI && window.OrbixUI.archRenderer && typeof window.OrbixUI.archRenderer._associateFurnitureWall === 'function') {
+              window.OrbixUI.archRenderer._associateFurnitureWall(obj, list[i], plan.walls || []);
+              list[i].wallId = (obj.userData && obj.userData.wallId) ? obj.userData.wallId : null;
+            }
             break;
           }
         }
-        if (GL.ok && GL.updateWallCutaway) GL.updateWallCutaway(true);
+        if (window.S && Array.isArray(window.S.units)) {
+          for (var ui = 0; ui < window.S.units.length; ui++) {
+            if (window.S.units[ui] && window.S.units[ui]._furnId === furnId) {
+              window.S.units[ui].elev = finalY;
+              window.S.units[ui].rotY = movedItem ? movedItem.rotY : -(obj.rotation.y || 0);
+              break;
+            }
+          }
+        }
+        if (GL.ok) {
+          if (GL.clearLegacyRoot) GL.clearLegacyRoot();
+          if (GL.fitShadowBounds) GL.fitShadowBounds();
+          if (GL.updateWallCutaway) GL.updateWallCutaway(true);
+          GL.gizmoSet(obj, furnId);
+          GL.invalidateShadows();
+          GL.apply(true);
+        }
         if (window.OrbixUI && window.OrbixUI.saveToLocalStorage) window.OrbixUI.saveToLocalStorage();
         if (window.OrbixProjects && window.OrbixProjects.saveActiveProject) window.OrbixProjects.saveActiveProject();
         if (window.OrbixUI && window.OrbixUI.editor) {
-          window.OrbixUI.editor.pushHistory(histLabel || 'Move Furniture (3D)');
           window.OrbixUI.editor.selected = [{ type: 'furniture', id: furnId }];
+          window._suppress3DOnChange = true;
+          try {
+            window.OrbixUI.editor.pushHistory(histLabel || 'Move Furniture (3D)', movedItem, { transformOnly: true });
+          } finally {
+            window._suppress3DOnChange = false;
+          }
           window.OrbixUI.editor.render();
         }
         if (window.OrbixUI && window.OrbixUI.renderBOQ) window.OrbixUI.renderBOQ();
@@ -5452,6 +5479,7 @@
         }
 
         GL.gizmoMove(gizmoDrag.obj);
+        if (GL && GL.invalidateShadowsDebounced) GL.invalidateShadowsDebounced(45);
         return;
       }
 
@@ -5493,6 +5521,7 @@
               setUnitOverlapVisual(furnDrag.obj, chkF2.hasOverlap);
             }
             GL.gizmoMove(furnDrag.obj);
+            if (GL && GL.invalidateShadowsDebounced) GL.invalidateShadowsDebounced(45);
           }
         }
         return;
@@ -5555,13 +5584,35 @@
             if (typeof toast === 'function') toast("⚠️ Cannot rotate: Unit collides with wall or adjacent unit!");
           } else {
             gd.obj.rotation.y = candRotY;
-            GL.gizmoSet(gd.obj, gd.id);
-            GL.settle();
+            if (typeof gd.obj.updateMatrix === 'function') gd.obj.updateMatrix();
+            if (typeof gd.obj.updateMatrixWorld === 'function') gd.obj.updateMatrixWorld(true);
             if (plan && plan.furniture) {
               var fR = plan.furniture.find(function (it) { return it.id === gd.id; });
               if (fR) {
                 fR.rotY = -candRotY;
-                if (window.OrbixUI.editor) window.OrbixUI.editor.pushHistory('Rotate Furniture (Gizmo)');
+                if (gd.obj.userData && gd.obj.userData.furniture) {
+                  gd.obj.userData.furniture.rotY = fR.rotY;
+                }
+                if (window.OrbixUI && window.OrbixUI.archRenderer && typeof window.OrbixUI.archRenderer._associateFurnitureWall === 'function') {
+                  window.OrbixUI.archRenderer._associateFurnitureWall(gd.obj, fR, plan.walls || []);
+                }
+                if (GL.ok) {
+                  if (GL.fitShadowBounds) GL.fitShadowBounds();
+                  if (GL.updateWallCutaway) GL.updateWallCutaway(true);
+                  GL.gizmoSet(gd.obj, gd.id);
+                  GL.invalidateShadows();
+                  GL.apply(true);
+                }
+                if (window.OrbixUI.editor) {
+                  window.OrbixUI.editor.selected = [{ type: 'furniture', id: gd.id }];
+                  window._suppress3DOnChange = true;
+                  try {
+                    window.OrbixUI.editor.pushHistory('Rotate Furniture (Gizmo)', fR, { transformOnly: true });
+                  } finally {
+                    window._suppress3DOnChange = false;
+                  }
+                  window.OrbixUI.editor.render();
+                }
                 if (window.OrbixUI.saveToLocalStorage) window.OrbixUI.saveToLocalStorage();
                 if (window.OrbixProjects && window.OrbixProjects.saveActiveProject) window.OrbixProjects.saveActiveProject();
                 if (typeof toast === 'function') toast("Rotated 90°");

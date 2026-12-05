@@ -20,8 +20,8 @@
     opts = opts || {};
     this.container = typeof container === 'string' ? document.querySelector(container) : container;
     this.project = opts.project || Core.createProject();
-    this.onProjectChange = opts.onProjectChange || function () {};
-    this.onSelectionChange = opts.onSelectionChange || function () {};
+    this.onProjectChange = opts.onProjectChange || function () { };
+    this.onSelectionChange = opts.onSelectionChange || function () { };
 
     // Tool state: 'select' | 'wall' | 'door' | 'window' | 'room' | 'split' | 'measure' | 'dimension' | 'dado'
     this.activeTool = 'select';
@@ -640,7 +640,7 @@
       for (var s = 0; s < this.selected.length; s++) {
         var sel = this.selected[s];
         if (sel.type === 'furniture') {
-          var fObj = furnList.find(function(f) { return f.id === sel.id; });
+          var fObj = furnList.find(function (f) { return f.id === sel.id; });
           if (fObj && this.getUnitTier(fObj) === tier) {
             filteredSel.push(sel);
           }
@@ -1318,8 +1318,8 @@
       var wObj = walls[wi];
       if (wObj.id === ignoreWallId) continue;
       var projW = Core.projectPointToSegment ? Core.projectPointToSegment(worldPt, wObj.start, wObj.end) :
-                  (Core.Vec2 && Core.Vec2.projectOnSegment ? Core.Vec2.projectOnSegment(worldPt, wObj.start, wObj.end) :
-                  (Vec2 && Vec2.projectOnSegment ? Vec2.projectOnSegment(worldPt, wObj.start, wObj.end) : null));
+        (Core.Vec2 && Core.Vec2.projectOnSegment ? Core.Vec2.projectOnSegment(worldPt, wObj.start, wObj.end) :
+          (Vec2 && Vec2.projectOnSegment ? Vec2.projectOnSegment(worldPt, wObj.start, wObj.end) : null));
       if (projW && projW.t > 0.04 && projW.t < 0.96) {
         var pDist = Math.hypot(worldPt.x - projW.pt.x, worldPt.y - projW.pt.y);
         if (pDist < snapDistMm * 0.75) {
@@ -1598,7 +1598,7 @@
     return best;
   };
 
-  PlanEditor.prototype.pushHistory = function (actionName, targetItem) {
+  PlanEditor.prototype.pushHistory = function (actionName, targetItem, historyOpts) {
     if (this.historyIndex < this.history.length - 1) {
       this.history = this.history.slice(0, this.historyIndex + 1);
     }
@@ -1619,14 +1619,15 @@
       try { Core.detectRooms(this.project); } catch (e) { console.warn('[Orbix Plan] detectRooms error:', e); }
     }
     var changeContext = null;
+    var isTransformOnly = !!(historyOpts && historyOpts.transformOnly);
     if (targetItem && targetItem.id) {
-      changeContext = { targetFurn: targetItem, actionName: actionName };
+      changeContext = { targetFurn: targetItem, actionName: actionName, transformOnly: isTransformOnly };
     } else if (targetItem && Array.isArray(targetItem.removedFurnIds)) {
       changeContext = { removedFurnIds: targetItem.removedFurnIds, actionName: actionName };
     } else if (targetItem && Array.isArray(targetItem.pastedFurn)) {
       changeContext = { pastedFurn: targetItem.pastedFurn, actionName: actionName };
     } else if (actionName) {
-      changeContext = { actionName: actionName };
+      changeContext = { actionName: actionName, transformOnly: isTransformOnly };
     }
     this.onProjectChange(this.project, changeContext);
   };
@@ -1820,6 +1821,31 @@
       var mouseScreen = { x: e.clientX - rect.left, y: e.clientY - rect.top };
       var worldPt = self.screenToWorld(mouseScreen);
 
+      // Check if double-clicked a wall to split into separate walls at joint!
+      var nearWall = self.findNearestWall(worldPt, 220);
+      if (nearWall && nearWall.dist <= Math.max(120, (nearWall.wall.thickness || 150) / 2 + 50)) {
+        var w = nearWall.wall;
+        var splitPt = nearWall.proj.pt;
+        var distS = Vec2.dist(w.start, splitPt);
+        var distE = Vec2.dist(w.end, splitPt);
+        if (distS > 100 && distE > 100) {
+          if (Core.splitWall) {
+            var res = Core.splitWall(self.project, w.id, splitPt);
+            if (res && res.wall1 && res.wall2) {
+              if (Core.detectRooms) Core.detectRooms(self.project);
+              self.selected = [{ type: 'wall', id: res.wall2.id }];
+              self.onSelectionChange(self.selected);
+              self.pushHistory('Split Wall at Joint');
+              self.render();
+              if (typeof window !== 'undefined' && typeof window.toast === 'function') {
+                window.toast('🧱 Wall split into separate walls at joint (' + Math.round(distS) + 'mm)');
+              }
+              return;
+            }
+          }
+        }
+      }
+
       var rooms = (self.project && self.project.plan && self.project.plan.rooms) || [];
       var hitRooms = [];
       for (var r = 0; r < rooms.length; r++) {
@@ -1929,7 +1955,7 @@
         }
       }
 
-            // Check if clicked directly on a staircase
+      // Check if clicked directly on a staircase
       var stairsList = (self.project && self.project.plan && self.project.plan.stairs) || [];
       for (var si = stairsList.length - 1; si >= 0; si--) {
         var stObj = stairsList[si];
@@ -2042,7 +2068,7 @@
         self.handleWallMouseDown(worldPt);
       } else if (self.activeTool === 'door' || self.activeTool === 'window') {
         self.handleOpeningMouseDown(worldPt, self.activeTool);
-      } else       if (self.activeTool === 'stair') {
+      } else if (self.activeTool === 'stair') {
         var snapped = self.snapPoint(worldPt);
         var preset = self.stairPreset || { type: 'l_shape', turnDirection: 'right', width: 900, finish: 'marble', railing: 'glass_steel' };
         var newStair = Core.createStaircasePlacement({
@@ -2407,7 +2433,7 @@
         return;
       }
 
-            if (self.dragState && self.dragState.type === 'move_stair') {
+      if (self.dragState && self.dragState.type === 'move_stair') {
         if (!self.dragState.hasMoved) {
           if (Vec2.dist(self.cursorWorld, self.dragState.startWorld) > 8) {
             self.dragState.hasMoved = true;
@@ -2476,7 +2502,7 @@
             var polyU = Core.getFurniturePolygon(oU);
             if (Core.Vec2.pointInPolygon(self.dragState.furniture.pos, polyU)) {
               var topZ = (oU.elevation !== undefined && oU.elevation !== null ? parseFloat(oU.elevation) : 0) +
-                         (oU.dimensions && oU.dimensions.H ? parseFloat(oU.dimensions.H) : 850);
+                (oU.dimensions && oU.dimensions.H ? parseFloat(oU.dimensions.H) : 850);
               if (topZ >= maxTopZ) {
                 maxTopZ = topZ;
                 underUnit = oU;
@@ -2835,9 +2861,9 @@
           }
           if (self.dragState.furniture && self.dragState.hasMoved) {
             var isRcc = self.dragState.furniture.category === 'structural' ||
-                        self.dragState.furniture.category === 'civil' ||
-                        /rcc|column|pillar|post/i.test(self.dragState.furniture.name || '') ||
-                        /rcc|column|pillar|post/i.test(self.dragState.furniture.id || '');
+              self.dragState.furniture.category === 'civil' ||
+              /rcc|column|pillar|post/i.test(self.dragState.furniture.name || '') ||
+              /rcc|column|pillar|post/i.test(self.dragState.furniture.id || '');
             if (isRcc && Core.detectRooms) {
               Core.detectRooms(self.project);
             }
@@ -2916,7 +2942,7 @@
 
       // Spacebar during 2D wall creation shifts alignment: Middle -> Upper -> Lower
       if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'Space' || e.key === ' ') &&
-          (self.activeTool === 'wall' || (self.wallChainStart && self.activeTool !== 'divider'))) {
+        (self.activeTool === 'wall' || (self.wallChainStart && self.activeTool !== 'divider'))) {
         if (e.repeat || e._orbixWallAligned) {
           e.preventDefault();
           return;
@@ -3530,21 +3556,21 @@
 
         var newW = isDivider
           ? Core.createRoomDivider({
-              start: this.wallChainStart,
-              end: finalEndPt
-            })
+            start: this.wallChainStart,
+            end: finalEndPt
+          })
           : Core.createWall({
-              start: wallSegPos.start,
-              end: wallSegPos.end,
-              thickness: this.wallPreset.thickness,
-              height: this.wallPreset.height
-            });
+            start: wallSegPos.start,
+            end: wallSegPos.end,
+            thickness: this.wallPreset.thickness,
+            height: this.wallPreset.height
+          });
         this.project.plan.walls.push(newW);
         this.pushHistory(isDivider ? 'Draw Room Divider' : 'Draw Wall');
 
         // Check if loop closed (connected back to start of chain)
         var isLoopClosed = (this.wallChainFirstPoint && Vec2.dist(endPt, this.wallChainFirstPoint) < 60) ||
-                           (snapped && snapped.isChainClose);
+          (snapped && snapped.isChainClose);
 
         if (isLoopClosed) {
           // Loop closed! Terminate chain and run room detection
@@ -3851,286 +3877,286 @@
         var oElev = (other.elevation !== undefined && other.elevation !== null && other.elevation !== '') ?
           parseFloat(other.elevation) :
           ((other.pos && other.pos.z !== undefined && other.pos.z !== null && other.pos.z !== 0) ?
-          parseFloat(other.pos.z) : defElevO);
-      var oH = (other.dimensions && other.dimensions.H) ? parseFloat(other.dimensions.H) : (isWallO ? 600 : 850);
-      var oTop = oElev + oH;
+            parseFloat(other.pos.z) : defElevO);
+        var oH = (other.dimensions && other.dimensions.H) ? parseFloat(other.dimensions.H) : (isWallO ? 600 : 850);
+        var oTop = oElev + oH;
 
-      var isDifferentBand = (fTop <= oElev + 5 || oTop <= fElev + 5);
+        var isDifferentBand = (fTop <= oElev + 5 || oTop <= fElev + 5);
 
-      var uO = { x: Math.cos(oRot), y: Math.sin(oRot) };
-      var vO = { x: -Math.sin(oRot), y: Math.cos(oRot) };
+        var uO = { x: Math.cos(oRot), y: Math.sin(oRot) };
+        var vO = { x: -Math.sin(oRot), y: Math.cos(oRot) };
 
-      if (isDifferentBand) {
-        // ─── PLUMB STACKING (Wall unit above base unit, or base unit below wall unit) ───
-        // In 2D, back face should be flush with other's back face against the wall:
-        var backFlushPos = {
-          x: oPos.x - ((oD - fD) / 2) * vO.x,
-          y: oPos.y - ((oD - fD) / 2) * vO.y
-        };
-
-        // 1. Center aligned plumb
-        var plumbCenterPos = backFlushPos;
-        var dPlumbCenter = Math.hypot(pos.x - plumbCenterPos.x, pos.y - plumbCenterPos.y);
-        if (dPlumbCenter < 160 && dPlumbCenter < (bestJoint ? bestJoint.dist : 9999)) {
-          bestJoint = {
-            pos: plumbCenterPos,
-            rotY: oRot,
-            type: 'unit_joint',
-            snapMode: 'plumb',
-            align: 'center',
-            target: other,
-            dist: dPlumbCenter,
-            badgeLabel: isWallU ? '✓ Plumb Aligned above Base Unit (Center)' : '✓ Plumb Aligned below Wall Unit (Center)',
-            snapPoint: plumbCenterPos
+        if (isDifferentBand) {
+          // ─── PLUMB STACKING (Wall unit above base unit, or base unit below wall unit) ───
+          // In 2D, back face should be flush with other's back face against the wall:
+          var backFlushPos = {
+            x: oPos.x - ((oD - fD) / 2) * vO.x,
+            y: oPos.y - ((oD - fD) / 2) * vO.y
           };
-        }
 
-        // 2. Left-flush plumb
-        var plumbLeftPos = {
-          x: backFlushPos.x - ((oW - fW) / 2) * uO.x,
-          y: backFlushPos.y - ((oW - fW) / 2) * uO.y
-        };
-        var dPlumbLeft = Math.hypot(pos.x - plumbLeftPos.x, pos.y - plumbLeftPos.y);
-        if (dPlumbLeft < 160 && dPlumbLeft < (bestJoint ? bestJoint.dist : 9999)) {
-          bestJoint = {
-            pos: plumbLeftPos,
-            rotY: oRot,
-            type: 'unit_joint',
-            snapMode: 'plumb',
-            align: 'left',
-            target: other,
-            dist: dPlumbLeft,
-            badgeLabel: isWallU ? '✓ Plumb Aligned above Base Unit (Left)' : '✓ Plumb Aligned below Wall Unit (Left)',
-            snapPoint: plumbLeftPos
-          };
-        }
-
-        // 3. Right-flush plumb
-        var plumbRightPos = {
-          x: backFlushPos.x + ((oW - fW) / 2) * uO.x,
-          y: backFlushPos.y + ((oW - fW) / 2) * uO.y
-        };
-        var dPlumbRight = Math.hypot(pos.x - plumbRightPos.x, pos.y - plumbRightPos.y);
-        if (dPlumbRight < 160 && dPlumbRight < (bestJoint ? bestJoint.dist : 9999)) {
-          bestJoint = {
-            pos: plumbRightPos,
-            rotY: oRot,
-            type: 'unit_joint',
-            snapMode: 'plumb',
-            align: 'right',
-            target: other,
-            dist: dPlumbRight,
-            badgeLabel: isWallU ? '✓ Plumb Aligned above Base Unit (Right)' : '✓ Plumb Aligned below Wall Unit (Right)',
-            snapPoint: plumbRightPos
-          };
-        }
-      } else {
-        // ─── SAME ELEVATION BAND JOINTING ───
-
-        // Check angle orientation: parallel vs perpendicular
-        var angleDiff = Math.abs((rotY - oRot + Math.PI * 4) % (Math.PI * 2));
-        var isPerp = (Math.abs(angleDiff - Math.PI / 2) < 0.45 || Math.abs(angleDiff - 3 * Math.PI / 2) < 0.45);
-
-        var otherIsLCorner = !!(
-          (other.unitConfig && (other.unitConfig.geometryType === 'l_shaped_corner' || other.unitConfig.unitType === 'fbcm' || other.unitConfig.unitType === 'wbcm' || (other.unitConfig.corner && other.unitConfig.corner.enabled))) ||
-          other.catalogItemId === 'fbcm' || other.id === 'fbcm' || other.id === 'f_fbcm_1' || other.catalogItemId === 'fbcm-1500' ||
-          (other.id && /fbcm|wbcm/i.test(other.id)) ||
-          (other.catalogItemId && /fbcm|wbcm/i.test(other.catalogItemId)) ||
-          (other.code && /fbcm|wbcm/i.test(other.code)) ||
-          (other.name && /l[-_ ]*shaped.*corner|\bwbcm\b/i.test(other.name))
-        );
-
-        if (otherIsLCorner) {
-          var oDims = other.dimensions || {};
-          var cW = (other.unitConfig && other.unitConfig.corner && other.unitConfig.corner.legW) || oDims.W || 900;
-          var cD = (other.unitConfig && other.unitConfig.corner && other.unitConfig.corner.legD) || oDims.W || 900;
-          var cDepth = (other.unitConfig && other.unitConfig.corner && other.unitConfig.corner.depth) || oDims.D || 560;
-
-          // 1. Arm 1 face (left edge of Arm 1, local X = -cW/2, back flush with wall at local Y = -cD/2)
-          var targetPosArm1 = {
-            x: oPos.x + (-cW / 2 - fW / 2) * uO.x + (-cD / 2 + fD / 2) * vO.x,
-            y: oPos.y + (-cW / 2 - fW / 2) * uO.y + (-cD / 2 + fD / 2) * vO.y
-          };
-          var dArm1 = Math.hypot(pos.x - targetPosArm1.x, pos.y - targetPosArm1.y);
-          if (dArm1 < 90 && dArm1 < (bestJoint ? bestJoint.dist : 9999)) {
+          // 1. Center aligned plumb
+          var plumbCenterPos = backFlushPos;
+          var dPlumbCenter = Math.hypot(pos.x - plumbCenterPos.x, pos.y - plumbCenterPos.y);
+          if (dPlumbCenter < 160 && dPlumbCenter < (bestJoint ? bestJoint.dist : 9999)) {
             bestJoint = {
-              pos: targetPosArm1,
+              pos: plumbCenterPos,
               rotY: oRot,
               type: 'unit_joint',
-              side: 'arm1',
+              snapMode: 'plumb',
+              align: 'center',
               target: other,
-              dist: dArm1,
-              badgeLabel: '✓ Jointed Flush to Corner Arm 1',
-              snapPoint: targetPosArm1
+              dist: dPlumbCenter,
+              badgeLabel: isWallU ? '✓ Plumb Aligned above Base Unit (Center)' : '✓ Plumb Aligned below Wall Unit (Center)',
+              snapPoint: plumbCenterPos
             };
           }
 
-          // 2. Arm 2 face (top edge of Arm 2, local Y = +cD/2, back flush with wall at local X = +cW/2)
-          var rotArm2 = (oRot + Math.PI / 2) % (Math.PI * 2);
-          var targetPosArm2 = {
-            x: oPos.x + (cW / 2 - fD / 2) * uO.x + (cD / 2 + fW / 2) * vO.x,
-            y: oPos.y + (cW / 2 - fD / 2) * uO.y + (cD / 2 + fW / 2) * vO.y
+          // 2. Left-flush plumb
+          var plumbLeftPos = {
+            x: backFlushPos.x - ((oW - fW) / 2) * uO.x,
+            y: backFlushPos.y - ((oW - fW) / 2) * uO.y
           };
-          var dArm2 = Math.hypot(pos.x - targetPosArm2.x, pos.y - targetPosArm2.y);
-          if (dArm2 < 90 && dArm2 < (bestJoint ? bestJoint.dist : 9999)) {
+          var dPlumbLeft = Math.hypot(pos.x - plumbLeftPos.x, pos.y - plumbLeftPos.y);
+          if (dPlumbLeft < 160 && dPlumbLeft < (bestJoint ? bestJoint.dist : 9999)) {
             bestJoint = {
-              pos: targetPosArm2,
-              rotY: rotArm2,
-              type: 'unit_joint',
-              side: 'arm2',
-              target: other,
-              dist: dArm2,
-              badgeLabel: '✓ Jointed Flush to Corner Arm 2',
-              snapPoint: targetPosArm2
-            };
-          }
-          // L-Corner units ONLY provide Arm 1 and Arm 2 joints; NEVER fall through to rectangular side/point snapping!
-          continue;
-        }
-
-        if (furnIsLCorner) {
-          // An active L-corner being placed is handled by 90° corner detection & flush wall mounting
-          continue;
-        }
-
-        if (!isPerp) {
-          // A. Parallel Side-by-Side: Active unit Left joints to Other unit Right (Front shutter and back flush)
-          var dOffset = (fD === oD) ? 0 : ((fD - oD) / 2);
-          var rightJointPos = {
-            x: oPos.x + ((oW + fW) / 2) * uO.x + dOffset * vO.x,
-            y: oPos.y + ((oW + fW) / 2) * uO.y + dOffset * vO.y
-          };
-          var dRight = Math.hypot(pos.x - rightJointPos.x, pos.y - rightJointPos.y);
-          if (dRight < minJointDist && dRight < (bestJoint ? bestJoint.dist : 9999)) {
-            bestJoint = {
-              pos: rightJointPos,
+              pos: plumbLeftPos,
               rotY: oRot,
               type: 'unit_joint',
-              side: 'right',
+              snapMode: 'plumb',
+              align: 'left',
               target: other,
-              dist: dRight,
-              badgeLabel: '✓ Jointed Side-by-Side',
-              snapPoint: { x: oPos.x + (oW / 2) * uO.x, y: oPos.y + (oW / 2) * uO.y }
+              dist: dPlumbLeft,
+              badgeLabel: isWallU ? '✓ Plumb Aligned above Base Unit (Left)' : '✓ Plumb Aligned below Wall Unit (Left)',
+              snapPoint: plumbLeftPos
             };
           }
 
-          // B. Parallel Side-by-Side: Active unit Right joints to Other unit Left (Front shutter and back flush)
-          var leftJointPos = {
-            x: oPos.x - ((oW + fW) / 2) * uO.x + dOffset * vO.x,
-            y: oPos.y - ((oW + fW) / 2) * uO.y + dOffset * vO.y
+          // 3. Right-flush plumb
+          var plumbRightPos = {
+            x: backFlushPos.x + ((oW - fW) / 2) * uO.x,
+            y: backFlushPos.y + ((oW - fW) / 2) * uO.y
           };
-          var dLeft = Math.hypot(pos.x - leftJointPos.x, pos.y - leftJointPos.y);
-          if (dLeft < minJointDist && dLeft < (bestJoint ? bestJoint.dist : 9999)) {
+          var dPlumbRight = Math.hypot(pos.x - plumbRightPos.x, pos.y - plumbRightPos.y);
+          if (dPlumbRight < 160 && dPlumbRight < (bestJoint ? bestJoint.dist : 9999)) {
             bestJoint = {
-              pos: leftJointPos,
+              pos: plumbRightPos,
               rotY: oRot,
               type: 'unit_joint',
-              side: 'left',
+              snapMode: 'plumb',
+              align: 'right',
               target: other,
-              dist: dLeft,
-              badgeLabel: '✓ Jointed Side-by-Side',
-              snapPoint: { x: oPos.x - (oW / 2) * uO.x, y: oPos.y - (oW / 2) * uO.y }
-            };
-          }
-
-          // C. Back-to-Back Island Joint
-          var backJointPos = {
-            x: oPos.x - ((oD + fD) / 2) * vO.x,
-            y: oPos.y - ((oD + fD) / 2) * vO.y
-          };
-          var dBack = Math.hypot(pos.x - backJointPos.x, pos.y - backJointPos.y);
-          if (dBack < minJointDist && dBack < (bestJoint ? bestJoint.dist : 9999)) {
-            bestJoint = {
-              pos: backJointPos,
-              rotY: (oRot + Math.PI) % (Math.PI * 2),
-              type: 'unit_joint',
-              side: 'back',
-              target: other,
-              dist: dBack,
-              badgeLabel: '✓ Back-to-Back Island Joint',
-              snapPoint: backJointPos
+              dist: dPlumbRight,
+              badgeLabel: isWallU ? '✓ Plumb Aligned above Base Unit (Right)' : '✓ Plumb Aligned below Wall Unit (Right)',
+              snapPoint: plumbRightPos
             };
           }
         } else {
-          // Perpendicular L-Corner Jointing
-          var perpRot = Math.abs(angleDiff - Math.PI / 2) < 0.45 ? (oRot + Math.PI / 2) : (oRot - Math.PI / 2);
+          // ─── SAME ELEVATION BAND JOINTING ───
 
-          // Right L-corner (Right side of other unit)
-          var lCornerRight = {
-            x: oPos.x + (oW / 2 - fD / 2) * uO.x + (oD / 2 + fW / 2) * vO.x,
-            y: oPos.y + (oW / 2 - fD / 2) * uO.y + (oD / 2 + fW / 2) * vO.y
-          };
-          var dLRight = Math.hypot(pos.x - lCornerRight.x, pos.y - lCornerRight.y);
-          if (dLRight < minJointDist && dLRight < (bestJoint ? bestJoint.dist : 9999)) {
-            bestJoint = {
-              pos: lCornerRight,
-              rotY: perpRot,
-              type: 'unit_joint',
-              side: 'l_corner_right',
-              target: other,
-              dist: dLRight,
-              badgeLabel: '✓ L-Corner Jointed',
-              snapPoint: lCornerRight
+          // Check angle orientation: parallel vs perpendicular
+          var angleDiff = Math.abs((rotY - oRot + Math.PI * 4) % (Math.PI * 2));
+          var isPerp = (Math.abs(angleDiff - Math.PI / 2) < 0.45 || Math.abs(angleDiff - 3 * Math.PI / 2) < 0.45);
+
+          var otherIsLCorner = !!(
+            (other.unitConfig && (other.unitConfig.geometryType === 'l_shaped_corner' || other.unitConfig.unitType === 'fbcm' || other.unitConfig.unitType === 'wbcm' || (other.unitConfig.corner && other.unitConfig.corner.enabled))) ||
+            other.catalogItemId === 'fbcm' || other.id === 'fbcm' || other.id === 'f_fbcm_1' || other.catalogItemId === 'fbcm-1500' ||
+            (other.id && /fbcm|wbcm/i.test(other.id)) ||
+            (other.catalogItemId && /fbcm|wbcm/i.test(other.catalogItemId)) ||
+            (other.code && /fbcm|wbcm/i.test(other.code)) ||
+            (other.name && /l[-_ ]*shaped.*corner|\bwbcm\b/i.test(other.name))
+          );
+
+          if (otherIsLCorner) {
+            var oDims = other.dimensions || {};
+            var cW = (other.unitConfig && other.unitConfig.corner && other.unitConfig.corner.legW) || oDims.W || 900;
+            var cD = (other.unitConfig && other.unitConfig.corner && other.unitConfig.corner.legD) || oDims.W || 900;
+            var cDepth = (other.unitConfig && other.unitConfig.corner && other.unitConfig.corner.depth) || oDims.D || 560;
+
+            // 1. Arm 1 face (left edge of Arm 1, local X = -cW/2, back flush with wall at local Y = -cD/2)
+            var targetPosArm1 = {
+              x: oPos.x + (-cW / 2 - fW / 2) * uO.x + (-cD / 2 + fD / 2) * vO.x,
+              y: oPos.y + (-cW / 2 - fW / 2) * uO.y + (-cD / 2 + fD / 2) * vO.y
             };
+            var dArm1 = Math.hypot(pos.x - targetPosArm1.x, pos.y - targetPosArm1.y);
+            if (dArm1 < 90 && dArm1 < (bestJoint ? bestJoint.dist : 9999)) {
+              bestJoint = {
+                pos: targetPosArm1,
+                rotY: oRot,
+                type: 'unit_joint',
+                side: 'arm1',
+                target: other,
+                dist: dArm1,
+                badgeLabel: '✓ Jointed Flush to Corner Arm 1',
+                snapPoint: targetPosArm1
+              };
+            }
+
+            // 2. Arm 2 face (top edge of Arm 2, local Y = +cD/2, back flush with wall at local X = +cW/2)
+            var rotArm2 = (oRot + Math.PI / 2) % (Math.PI * 2);
+            var targetPosArm2 = {
+              x: oPos.x + (cW / 2 - fD / 2) * uO.x + (cD / 2 + fW / 2) * vO.x,
+              y: oPos.y + (cW / 2 - fD / 2) * uO.y + (cD / 2 + fW / 2) * vO.y
+            };
+            var dArm2 = Math.hypot(pos.x - targetPosArm2.x, pos.y - targetPosArm2.y);
+            if (dArm2 < 90 && dArm2 < (bestJoint ? bestJoint.dist : 9999)) {
+              bestJoint = {
+                pos: targetPosArm2,
+                rotY: rotArm2,
+                type: 'unit_joint',
+                side: 'arm2',
+                target: other,
+                dist: dArm2,
+                badgeLabel: '✓ Jointed Flush to Corner Arm 2',
+                snapPoint: targetPosArm2
+              };
+            }
+            // L-Corner units ONLY provide Arm 1 and Arm 2 joints; NEVER fall through to rectangular side/point snapping!
+            continue;
           }
 
-          // Left L-corner (Left side of other unit)
-          var lCornerLeft = {
-            x: oPos.x - (oW / 2 - fD / 2) * uO.x + (oD / 2 + fW / 2) * vO.x,
-            y: oPos.y - (oW / 2 - fD / 2) * uO.y + (oD / 2 + fW / 2) * vO.y
-          };
-          var dLLeft = Math.hypot(pos.x - lCornerLeft.x, pos.y - lCornerLeft.y);
-          if (dLLeft < minJointDist && dLLeft < (bestJoint ? bestJoint.dist : 9999)) {
-            bestJoint = {
-              pos: lCornerLeft,
-              rotY: perpRot,
-              type: 'unit_joint',
-              side: 'l_corner_left',
-              target: other,
-              dist: dLLeft,
-              badgeLabel: '✓ L-Corner Jointed',
-              snapPoint: lCornerLeft
-            };
+          if (furnIsLCorner) {
+            // An active L-corner being placed is handled by 90° corner detection & flush wall mounting
+            continue;
           }
-        }
 
-        // Multi-point corner-to-corner & midpoint magnetic snapping (4 corners + 4 midpoints)
-        var otherPts = this.getFurnitureJointPoints(other);
-        var actTest = { pos: pos, rotY: rotY, dimensions: fDims };
-        var actPts = this.getFurnitureJointPoints(actTest);
+          if (!isPerp) {
+            // A. Parallel Side-by-Side: Active unit Left joints to Other unit Right (Front shutter and back flush)
+            var dOffset = (fD === oD) ? 0 : ((fD - oD) / 2);
+            var rightJointPos = {
+              x: oPos.x + ((oW + fW) / 2) * uO.x + dOffset * vO.x,
+              y: oPos.y + ((oW + fW) / 2) * uO.y + dOffset * vO.y
+            };
+            var dRight = Math.hypot(pos.x - rightJointPos.x, pos.y - rightJointPos.y);
+            if (dRight < minJointDist && dRight < (bestJoint ? bestJoint.dist : 9999)) {
+              bestJoint = {
+                pos: rightJointPos,
+                rotY: oRot,
+                type: 'unit_joint',
+                side: 'right',
+                target: other,
+                dist: dRight,
+                badgeLabel: '✓ Jointed Side-by-Side',
+                snapPoint: { x: oPos.x + (oW / 2) * uO.x, y: oPos.y + (oW / 2) * uO.y }
+              };
+            }
 
-        for (var ap = 0; ap < actPts.length; ap++) {
-          for (var op = 0; op < otherPts.length; op++) {
-            var pDist = Math.hypot(actPts[ap].x - otherPts[op].x, actPts[ap].y - otherPts[op].y);
-            if (pDist < minJointDist && pDist < (bestJoint ? bestJoint.dist : 9999)) {
-              var shiftX = otherPts[op].x - actPts[ap].x;
-              var shiftY = otherPts[op].y - actPts[ap].y;
-              var testSnappedPos = { x: pos.x + shiftX, y: pos.y + shiftY };
+            // B. Parallel Side-by-Side: Active unit Right joints to Other unit Left (Front shutter and back flush)
+            var leftJointPos = {
+              x: oPos.x - ((oW + fW) / 2) * uO.x + dOffset * vO.x,
+              y: oPos.y - ((oW + fW) / 2) * uO.y + dOffset * vO.y
+            };
+            var dLeft = Math.hypot(pos.x - leftJointPos.x, pos.y - leftJointPos.y);
+            if (dLeft < minJointDist && dLeft < (bestJoint ? bestJoint.dist : 9999)) {
+              bestJoint = {
+                pos: leftJointPos,
+                rotY: oRot,
+                type: 'unit_joint',
+                side: 'left',
+                target: other,
+                dist: dLeft,
+                badgeLabel: '✓ Jointed Side-by-Side',
+                snapPoint: { x: oPos.x - (oW / 2) * uO.x, y: oPos.y - (oW / 2) * uO.y }
+              };
+            }
 
-              // Verify non-penetration
-              var dummyF = { pos: testSnappedPos, rotY: rotY, dimensions: fDims };
-              var polyF = Core.getFurniturePolygon(dummyF);
-              var polyO = Core.getFurniturePolygon(other);
-              var isCivilF = furn.category === 'wall_paneling' || (furn.name && /ledge|rcc|civil/i.test(furn.name)) || (furn.id && /ledge|rcc|civil/i.test(furn.id));
-              var isCivilO = other.category === 'wall_paneling' || (other.name && /ledge|rcc|civil/i.test(other.name)) || (other.id && /ledge|rcc|civil/i.test(other.id));
-              if (isCivilF || isCivilO || !Core.polygonsIntersect(polyF, polyO, 5)) {
-                bestJoint = {
-                  pos: testSnappedPos,
-                  rotY: rotY,
-                  type: 'unit_joint',
-                  side: 'point_snap',
-                  target: other,
-                  dist: pDist,
-                  badgeLabel: '✓ Point Snapped (' + actPts[ap].name + ' to ' + otherPts[op].name + ')',
-                  snapPoint: { x: otherPts[op].x, y: otherPts[op].y }
-                };
+            // C. Back-to-Back Island Joint
+            var backJointPos = {
+              x: oPos.x - ((oD + fD) / 2) * vO.x,
+              y: oPos.y - ((oD + fD) / 2) * vO.y
+            };
+            var dBack = Math.hypot(pos.x - backJointPos.x, pos.y - backJointPos.y);
+            if (dBack < minJointDist && dBack < (bestJoint ? bestJoint.dist : 9999)) {
+              bestJoint = {
+                pos: backJointPos,
+                rotY: (oRot + Math.PI) % (Math.PI * 2),
+                type: 'unit_joint',
+                side: 'back',
+                target: other,
+                dist: dBack,
+                badgeLabel: '✓ Back-to-Back Island Joint',
+                snapPoint: backJointPos
+              };
+            }
+          } else {
+            // Perpendicular L-Corner Jointing
+            var perpRot = Math.abs(angleDiff - Math.PI / 2) < 0.45 ? (oRot + Math.PI / 2) : (oRot - Math.PI / 2);
+
+            // Right L-corner (Right side of other unit)
+            var lCornerRight = {
+              x: oPos.x + (oW / 2 - fD / 2) * uO.x + (oD / 2 + fW / 2) * vO.x,
+              y: oPos.y + (oW / 2 - fD / 2) * uO.y + (oD / 2 + fW / 2) * vO.y
+            };
+            var dLRight = Math.hypot(pos.x - lCornerRight.x, pos.y - lCornerRight.y);
+            if (dLRight < minJointDist && dLRight < (bestJoint ? bestJoint.dist : 9999)) {
+              bestJoint = {
+                pos: lCornerRight,
+                rotY: perpRot,
+                type: 'unit_joint',
+                side: 'l_corner_right',
+                target: other,
+                dist: dLRight,
+                badgeLabel: '✓ L-Corner Jointed',
+                snapPoint: lCornerRight
+              };
+            }
+
+            // Left L-corner (Left side of other unit)
+            var lCornerLeft = {
+              x: oPos.x - (oW / 2 - fD / 2) * uO.x + (oD / 2 + fW / 2) * vO.x,
+              y: oPos.y - (oW / 2 - fD / 2) * uO.y + (oD / 2 + fW / 2) * vO.y
+            };
+            var dLLeft = Math.hypot(pos.x - lCornerLeft.x, pos.y - lCornerLeft.y);
+            if (dLLeft < minJointDist && dLLeft < (bestJoint ? bestJoint.dist : 9999)) {
+              bestJoint = {
+                pos: lCornerLeft,
+                rotY: perpRot,
+                type: 'unit_joint',
+                side: 'l_corner_left',
+                target: other,
+                dist: dLLeft,
+                badgeLabel: '✓ L-Corner Jointed',
+                snapPoint: lCornerLeft
+              };
+            }
+          }
+
+          // Multi-point corner-to-corner & midpoint magnetic snapping (4 corners + 4 midpoints)
+          var otherPts = this.getFurnitureJointPoints(other);
+          var actTest = { pos: pos, rotY: rotY, dimensions: fDims };
+          var actPts = this.getFurnitureJointPoints(actTest);
+
+          for (var ap = 0; ap < actPts.length; ap++) {
+            for (var op = 0; op < otherPts.length; op++) {
+              var pDist = Math.hypot(actPts[ap].x - otherPts[op].x, actPts[ap].y - otherPts[op].y);
+              if (pDist < minJointDist && pDist < (bestJoint ? bestJoint.dist : 9999)) {
+                var shiftX = otherPts[op].x - actPts[ap].x;
+                var shiftY = otherPts[op].y - actPts[ap].y;
+                var testSnappedPos = { x: pos.x + shiftX, y: pos.y + shiftY };
+
+                // Verify non-penetration
+                var dummyF = { pos: testSnappedPos, rotY: rotY, dimensions: fDims };
+                var polyF = Core.getFurniturePolygon(dummyF);
+                var polyO = Core.getFurniturePolygon(other);
+                var isCivilF = furn.category === 'wall_paneling' || (furn.name && /ledge|rcc|civil/i.test(furn.name)) || (furn.id && /ledge|rcc|civil/i.test(furn.id));
+                var isCivilO = other.category === 'wall_paneling' || (other.name && /ledge|rcc|civil/i.test(other.name)) || (other.id && /ledge|rcc|civil/i.test(other.id));
+                if (isCivilF || isCivilO || !Core.polygonsIntersect(polyF, polyO, 5)) {
+                  bestJoint = {
+                    pos: testSnappedPos,
+                    rotY: rotY,
+                    type: 'unit_joint',
+                    side: 'point_snap',
+                    target: other,
+                    dist: pDist,
+                    badgeLabel: '✓ Point Snapped (' + actPts[ap].name + ' to ' + otherPts[op].name + ')',
+                    snapPoint: { x: otherPts[op].x, y: otherPts[op].y }
+                  };
+                }
               }
             }
           }
         }
       }
     }
-  }
 
     // Plumb vertical stacking above/below an existing unit takes priority
     if (bestJoint && bestJoint.snapMode === 'plumb') {
@@ -4184,8 +4210,8 @@
       for (var s = 0; s < seenCorners.length; s++) {
         var sc = seenCorners[s];
         if (Math.hypot(sc.x - cPt.x, sc.y - cPt.y) < 40 &&
-            Math.abs(sc.dirA.x * dirA.x + sc.dirA.y * dirA.y - 1) < 0.08 &&
-            Math.abs(sc.dirB.x * dirB.x + sc.dirB.y * dirB.y - 1) < 0.08) {
+          Math.abs(sc.dirA.x * dirA.x + sc.dirA.y * dirA.y - 1) < 0.08 &&
+          Math.abs(sc.dirB.x * dirB.x + sc.dirB.y * dirB.y - 1) < 0.08) {
           return;
         }
       }
@@ -4771,30 +4797,50 @@
         });
       }
 
-      // Gentle magnetic side-by-side snap when within 35mm of an adjacent unit/opening edge,
-      // without forcibly pushing or clamping the unit away from where the user wants to place it.
+      // If candidate overlaps any occupied interval, push it flush to the nearest edge
+      // Ledges, civil panels, and wall panelings mount freely without being pushed away
       if (!isCivilOrPanel && !isFreeMode) {
+        var origCandT = candT;
         var didShift = false;
         var shiftedAgainst = null;
-        for (var oii = 0; oii < occupiedIntervals.length; oii++) {
-          var occ = occupiedIntervals[oii];
-          var myStart = candT - halfActiveW;
-          var myEnd = candT + halfActiveW;
-          if (!(myStart < occ.end - 1 && myEnd > occ.start + 1)) {
-            var dFlushRight = Math.abs(candT - (occ.end + halfActiveW));
-            var dFlushLeft = Math.abs(candT - (occ.start - halfActiveW));
-            if (dFlushRight < 35 && dFlushRight < dFlushLeft) {
-              candT = occ.end + halfActiveW;
+        for (var iter = 0; iter < 4; iter++) {
+          var collided = false;
+          for (var oii = 0; oii < occupiedIntervals.length; oii++) {
+            var occ = occupiedIntervals[oii];
+            var myStart = candT - halfActiveW;
+            var myEnd = candT + halfActiveW;
+            // Check direct physical overlap with 1mm tolerance
+            if (myStart < occ.end - 1 && myEnd > occ.start + 1) {
+              collided = true;
               didShift = true;
               shiftedAgainst = occ;
-              break;
-            } else if (dFlushLeft < 35) {
-              candT = occ.start - halfActiveW;
-              didShift = true;
-              shiftedAgainst = occ;
-              break;
+              if (candT >= occ.center) {
+                // Push to positive side of existing unit (flush against it)
+                candT = occ.end + halfActiveW;
+              } else {
+                // Push to negative side of existing unit (flush against it)
+                candT = occ.start - halfActiveW;
+              }
+            } else {
+              // Gentle magnetic side-by-side snap when within 35mm contact zone
+              var dFlushRight = Math.abs(candT - (occ.end + halfActiveW));
+              var dFlushLeft = Math.abs(candT - (occ.start - halfActiveW));
+              if (dFlushRight < 35 && dFlushRight < dFlushLeft) {
+                candT = occ.end + halfActiveW;
+                didShift = true;
+                shiftedAgainst = occ;
+              } else if (dFlushLeft < 35) {
+                candT = occ.start - halfActiveW;
+                didShift = true;
+                shiftedAgainst = occ;
+              }
             }
           }
+          // Clamp within physical wall bounds
+          if (bwLen >= fW) {
+            candT = Math.max(halfActiveW, Math.min(bwLen - halfActiveW, candT));
+          }
+          if (!collided) break;
         }
       }
 
@@ -4887,7 +4933,7 @@
         var polyU = Core.getFurniturePolygon(oU);
         if (Core.Vec2.pointInPolygon(finalPos, polyU)) {
           var topZ = (oU.elevation !== undefined && oU.elevation !== null ? parseFloat(oU.elevation) : 0) +
-                     (oU.dimensions && oU.dimensions.H ? parseFloat(oU.dimensions.H) : 850);
+            (oU.dimensions && oU.dimensions.H ? parseFloat(oU.dimensions.H) : 850);
           if (topZ >= maxTopZ) {
             maxTopZ = topZ;
             underUnit = oU;
@@ -5213,8 +5259,8 @@
         var isWall = (Core.isWallUnit) ?
           Core.isWallUnit(orig.category, orig.name, orig.code || orig.catalogItemId, orig.costCategory) :
           ((orig.category && orig.category.toLowerCase().indexOf('wall') !== -1) ||
-           (orig.name && orig.name.toLowerCase().indexOf('wall') !== -1) ||
-           /(^|\b|_|-)(wm|wcm)($|\b|_|-|\d+)/i.test(orig.name));
+            (orig.name && orig.name.toLowerCase().indexOf('wall') !== -1) ||
+            /(^|\b|_|-)(wm|wcm)($|\b|_|-|\d+)/i.test(orig.name));
         var origElev = (orig.elevation !== undefined && orig.elevation !== null) ?
           orig.elevation : ((orig.pos && orig.pos.z !== 0) ? orig.pos.z : (isWall ? 1500 : 0));
         newFurn.elevation = origElev;
@@ -5476,7 +5522,7 @@
     ctx.globalAlpha = (u.opacity !== undefined) ? u.opacity : 0.45;
     try {
       ctx.drawImage(u.img, topLeft.x, topLeft.y, wPx, hPx);
-    } catch (e) {}
+    } catch (e) { }
 
     var isMoving = (this.activeTool === 'move_underlay');
     if (isMoving) {
@@ -5611,15 +5657,15 @@
       // Authentic Architectural Floor Fills (matching reference CAD floor plan)
       var floorFill = isSelected ? 'rgba(37, 99, 235, 0.18)' :
         isBath ? 'rgba(224, 242, 254, 0.75)' :       // Sky cyan for toilets/baths
-        isSitout ? 'rgba(241, 245, 249, 0.85)' :     // Slate stone for sitouts
-        isPooja ? 'rgba(254, 243, 199, 0.75)' :      // Sacred amber cream for pooja
-        isKitchen ? 'rgba(255, 251, 235, 0.75)' :    // Warm ivory for kitchens
-        'rgba(248, 250, 252, 0.75)';                // Crisp off-white for bedrooms/living
+          isSitout ? 'rgba(241, 245, 249, 0.85)' :     // Slate stone for sitouts
+            isPooja ? 'rgba(254, 243, 199, 0.75)' :      // Sacred amber cream for pooja
+              isKitchen ? 'rgba(255, 251, 235, 0.75)' :    // Warm ivory for kitchens
+                'rgba(248, 250, 252, 0.75)';                // Crisp off-white for bedrooms/living
 
       var strokeBorder = isSelected ? '#2563eb' :
         isBath ? 'rgba(56, 189, 248, 0.4)' :
-        isPooja ? 'rgba(245, 158, 11, 0.4)' :
-        'rgba(203, 213, 225, 0.45)';
+          isPooja ? 'rgba(245, 158, 11, 0.4)' :
+            'rgba(203, 213, 225, 0.45)';
 
       ctx.fillStyle = floorFill;
       ctx.beginPath();
@@ -5851,7 +5897,7 @@
       }
 
       // If selected or hovered, draw distance to parallel walls
-      if (isSelK || (this.hoveredWallId === wk.id && (!this.selected || !this.selected.some(function(s){ return s.type === 'wall'; })))) {
+      if (isSelK || (this.hoveredWallId === wk.id && (!this.selected || !this.selected.some(function (s) { return s.type === 'wall'; })))) {
         this.renderParallelWallDimensions(ctx, wk);
       }
 
@@ -6655,9 +6701,9 @@
     }
   };
 
-    /* ─────────────────────────────────────────────────────────────────────────────
-     Architectural 2D Staircase Rendering (Treads, Intermediate Landing, UP Arrow)
-     ───────────────────────────────────────────────────────────────────────────── */
+  /* ─────────────────────────────────────────────────────────────────────────────
+   Architectural 2D Staircase Rendering (Treads, Intermediate Landing, UP Arrow)
+   ───────────────────────────────────────────────────────────────────────────── */
   PlanEditor.prototype.renderStaircase = function (ctx, stair, isSelected) {
     if (!stair) return;
     var pos = stair.pos || { x: 0, y: 0 };
@@ -6884,7 +6930,7 @@
     }
   };
 
-PlanEditor.prototype.renderOpenings = function (ctx) {
+  PlanEditor.prototype.renderOpenings = function (ctx) {
     var openings = this.project.plan.openings || [];
     for (var i = 0; i < openings.length; i++) {
       var op = openings[i];
@@ -7479,21 +7525,21 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
       if (isDecor) {
         var dType = f.decorType || (
           (f.name.toLowerCase().indexOf('sink') !== -1) ? 'sink' :
-          (f.name.toLowerCase().indexOf('hob') !== -1 || f.name.toLowerCase().indexOf('stove') !== -1 || f.name.toLowerCase().indexOf('burner') !== -1 || f.name.toLowerCase().indexOf('component_2') !== -1) ? 'gas_hob' :
-          (f.name.toLowerCase().indexOf('dish') !== -1) ? 'dishwasher' :
-          (f.name.toLowerCase().indexOf('washing') !== -1 || f.name.toLowerCase().indexOf('aeg') !== -1) ? 'washing_machine' :
-          (f.name.toLowerCase().indexOf('ro') !== -1 || f.name.toLowerCase().indexOf('purifier') !== -1 || f.name.toLowerCase().indexOf('kent') !== -1) ? 'ro_purifier' :
-          (f.name.toLowerCase().indexOf('dining') !== -1 || f.name.toLowerCase().indexOf('1ewt') !== -1 || (f.name.toLowerCase().indexOf('table') !== -1 && f.name.toLowerCase().indexOf('top') === -1)) ? 'dining_table' :
-          (f.name.toLowerCase().indexOf('mariam') !== -1) ? 'mariam_bed' :
-          (f.name.toLowerCase().indexOf('kid') !== -1 && f.name.toLowerCase().indexOf('bed') !== -1) ? 'kid_bed' :
-          (f.name.toLowerCase().indexOf('bed') !== -1) ? 'bed' :
-          (f.name.toLowerCase().indexOf('collection') !== -1 || f.name.toLowerCase().indexOf('sectional') !== -1) ? 'sofa_collection' :
-          (f.name.toLowerCase().indexOf('sofa') !== -1 || f.name.toLowerCase().indexOf('couch') !== -1) ? 'sofa' :
-          (f.name.toLowerCase().indexOf('chair') !== -1 || f.name.toLowerCase().indexOf('armchair') !== -1) ? 'chair' :
-          (f.name.toLowerCase().indexOf('stool') !== -1) ? 'stool' :
-          (f.name.toLowerCase().indexOf('mirror') !== -1) ? 'mirror' :
-          (f.name.toLowerCase().indexOf('tv') !== -1) ? 'tv' :
-          (f.name.toLowerCase().indexOf('plant') !== -1) ? 'plant' : 'general'
+            (f.name.toLowerCase().indexOf('hob') !== -1 || f.name.toLowerCase().indexOf('stove') !== -1 || f.name.toLowerCase().indexOf('burner') !== -1 || f.name.toLowerCase().indexOf('component_2') !== -1) ? 'gas_hob' :
+              (f.name.toLowerCase().indexOf('dish') !== -1) ? 'dishwasher' :
+                (f.name.toLowerCase().indexOf('washing') !== -1 || f.name.toLowerCase().indexOf('aeg') !== -1) ? 'washing_machine' :
+                  (f.name.toLowerCase().indexOf('ro') !== -1 || f.name.toLowerCase().indexOf('purifier') !== -1 || f.name.toLowerCase().indexOf('kent') !== -1) ? 'ro_purifier' :
+                    (f.name.toLowerCase().indexOf('dining') !== -1 || f.name.toLowerCase().indexOf('1ewt') !== -1 || (f.name.toLowerCase().indexOf('table') !== -1 && f.name.toLowerCase().indexOf('top') === -1)) ? 'dining_table' :
+                      (f.name.toLowerCase().indexOf('mariam') !== -1) ? 'mariam_bed' :
+                        (f.name.toLowerCase().indexOf('kid') !== -1 && f.name.toLowerCase().indexOf('bed') !== -1) ? 'kid_bed' :
+                          (f.name.toLowerCase().indexOf('bed') !== -1) ? 'bed' :
+                            (f.name.toLowerCase().indexOf('collection') !== -1 || f.name.toLowerCase().indexOf('sectional') !== -1) ? 'sofa_collection' :
+                              (f.name.toLowerCase().indexOf('sofa') !== -1 || f.name.toLowerCase().indexOf('couch') !== -1) ? 'sofa' :
+                                (f.name.toLowerCase().indexOf('chair') !== -1 || f.name.toLowerCase().indexOf('armchair') !== -1) ? 'chair' :
+                                  (f.name.toLowerCase().indexOf('stool') !== -1) ? 'stool' :
+                                    (f.name.toLowerCase().indexOf('mirror') !== -1) ? 'mirror' :
+                                      (f.name.toLowerCase().indexOf('tv') !== -1) ? 'tv' :
+                                        (f.name.toLowerCase().indexOf('plant') !== -1) ? 'plant' : 'general'
         );
 
         ctx.strokeStyle = isSelected ? '#047857' : '#059669';
@@ -8198,7 +8244,7 @@ PlanEditor.prototype.renderOpenings = function (ctx) {
 
       // Corner accent dots
       ctx.fillStyle = '#6D28D9';
-      [ {x: sp1.x, y: sp1.y}, {x: sp2.x, y: sp1.y}, {x: sp2.x, y: sp2.y}, {x: sp1.x, y: sp2.y} ].forEach(function (pt) {
+      [{ x: sp1.x, y: sp1.y }, { x: sp2.x, y: sp1.y }, { x: sp2.x, y: sp2.y }, { x: sp1.x, y: sp2.y }].forEach(function (pt) {
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
         ctx.fill();
