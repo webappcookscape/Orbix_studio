@@ -1033,12 +1033,12 @@
       type === 'tile_2' || type === 'designer_tile_2' || type === 'custom_tile_2' || type === 'floor_tile_2' ||
       type === 'tile_3' || type === 'designer_tile_3' || type === 'custom_tile_3' || type === 'floor_tile_3');
 
-    // Architectural PBR Physical Floor Tile Finish with calibrated specular sheen, grout relief & clearcoat
-    var MatClass = (!isDesignMode && typeof THREE.MeshPhysicalMaterial === 'function') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+    // Fast calibrated PBR Floor Finish (MeshStandardMaterial avoids per-pixel clearcoat IBL overhead on full-room floors)
     var matOpts = {
       map: tex,
-      roughness: isWood ? 0.56 : 0.62,
-      metalness: 0.01,
+      roughness: isWood ? 0.56 : 0.50,
+      metalness: 0.02,
+      envMapIntensity: isWood ? 0.72 : 0.85,
       polygonOffset: true,
       polygonOffsetFactor: -1.0,
       polygonOffsetUnits: -1.0,
@@ -1060,13 +1060,7 @@
         }
       }
     }
-    if (!isDesignMode && MatClass === THREE.MeshPhysicalMaterial) {
-      matOpts.clearcoat = isWood ? 0.16 : 0.24;
-      matOpts.clearcoatRoughness = isWood ? 0.36 : 0.28;
-      matOpts.reflectivity = isWood ? 0.42 : 0.58;
-      matOpts.envMapIntensity = isWood ? 0.72 : 0.82;
-    }
-    var fMat = new MatClass(matOpts);
+    var fMat = new THREE.MeshStandardMaterial(matOpts);
     fMat.userData = fMat.userData || {};
     fMat.userData.isSharedCachedMaterial = true;
     ArchitecturalRenderer._floorMatCache[cacheKey] = fMat;
@@ -1095,13 +1089,11 @@
     var MatClass = (typeof THREE.MeshPhysicalMaterial === 'function') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
     var isWood = (this.selectedFloorType === 'wooden' || this.selectedFloorType === 'tile_3' || this.selectedFloorType === 'designer_tile_3' || this.selectedFloorType === 'floor_tile_3');
 
-    this.materials.skirting = new MatClass({
+    this.materials.skirting = new THREE.MeshStandardMaterial({
       color: (floorMat && floorMat.color) ? floorMat.color : skirtingTileColor,
       map: (floorMat && floorMat.map) ? floorMat.map : null,
       roughness: isWood ? 0.78 : 0.72,
-      metalness: 0.01,
-      clearcoat: 0.0,
-      clearcoatRoughness: 0.8
+      metalness: 0.01
     });
 
     if (this.group) {
@@ -1152,20 +1144,18 @@
     var MatClass = (typeof THREE.MeshPhysicalMaterial === 'function') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
     var wallBump = ArchitecturalRenderer.createWallBumpTexture();
 
-    // Wall Plaster: Architectural PBR Plaster with subtle tactile micro-pore relief & velvety sheen
-    this.materials.wall = new MatClass({
+    // Wall Plaster: Fast MeshStandardMaterial with subtle tactile micro-pore bump (avoids clearcoat IBL shader overhead across full-screen walls)
+    this.materials.wall = new THREE.MeshStandardMaterial({
       color: 0xB89F82, // Elegant authentic Dark Beige plaster
-      roughness: 0.88,
+      roughness: 0.86,
       metalness: 0.0,
-      clearcoat: 0.05,
-      clearcoatRoughness: 0.6,
-      reflectivity: 0.25,
+      envMapIntensity: 0.55,
       bumpMap: wallBump,
       bumpScale: 0.035
     });
 
     // Wall Core (Cutaway section interior)
-    this.materials.wallCore = new MatClass({
+    this.materials.wallCore = new THREE.MeshStandardMaterial({
       color: 0x9E836A, // Dark beige plaster core
       roughness: 0.9,
       metalness: 0.0
@@ -1176,24 +1166,22 @@
     this.materials.floorTile = this.createFloorMaterial(this.selectedFloorType);
     this.materials.floorWood = this.createFloorMaterial('wooden');
 
-    // Skirting Board: Dynamically inherits exact chosen floor tile texture, color, and PBR clearcoat
+    // Skirting Board: Dynamically inherits exact chosen floor tile texture & color
     var skirtingTileColor = ArchitecturalRenderer.getFloorTileColor(this.selectedFloorType);
     var floorMat = this.materials.floorTile;
     var isWood = (this.selectedFloorType === 'wooden' || this.selectedFloorType === 'tile_3' || this.selectedFloorType === 'designer_tile_3' || this.selectedFloorType === 'floor_tile_3');
-    this.materials.skirting = new MatClass({
+    this.materials.skirting = new THREE.MeshStandardMaterial({
       color: (floorMat && floorMat.color) ? floorMat.color : skirtingTileColor,
       map: (floorMat && floorMat.map) ? floorMat.map : null,
       roughness: isWood ? 0.78 : 0.72,
-      metalness: 0.01,
-      clearcoat: 0.0,
-      clearcoatRoughness: 0.8
+      metalness: 0.01
     });
 
     // Dado Tile Wall Finish (Backsplash)
     this.materials.dadoTile = this.createDadoTileMaterial();
 
     // Ceiling & False Ceiling (FrontSide facing downward -Y so bird's-eye camera looks inside cleanly)
-    this.materials.ceiling = new MatClass({
+    this.materials.ceiling = new THREE.MeshStandardMaterial({
       color: 0xF8FAFC,
       roughness: 0.92,
       metalness: 0.0,
@@ -2926,15 +2914,14 @@
       return dMat;
     }
 
-    // PBR Photorealistic Physical Material (Mode 2: Realistic & Mode 3: Client Presentation)
-    var MatClass = (typeof THREE.MeshPhysicalMaterial === 'function') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
-
     var matOpts = {
       color: threeCol
     };
+    var usePhysicalMat = false;
 
     if (isGloss) {
-      // Luxury High Gloss Acrylic / PU Finish
+      // Luxury High Gloss Acrylic / PU Finish (needs MeshPhysicalMaterial for real clearcoat highlight)
+      usePhysicalMat = (typeof THREE.MeshPhysicalMaterial === 'function');
       matOpts.roughness = 0.04;
       matOpts.metalness = 0.05;
       matOpts.clearcoat = 1.0;
@@ -2942,13 +2929,10 @@
       matOpts.reflectivity = 0.92;
       matOpts.envMapIntensity = 1.40;
     } else if (isWood) {
-      // Natural Timber Grain with Micro Bump & Roughness Variation
-      matOpts.roughness = 0.52;
+      // Natural Timber Grain with Micro Bump & Roughness Variation (fast MeshStandardMaterial shader)
+      matOpts.roughness = 0.50;
       matOpts.metalness = 0.02;
-      matOpts.clearcoat = 0.16;
-      matOpts.clearcoatRoughness = 0.28;
-      matOpts.reflectivity = 0.48;
-      matOpts.envMapIntensity = 0.98;
+      matOpts.envMapIntensity = 0.92;
 
       var woodTex = ArchitecturalRenderer.createWoodLaminateTexture(threeCol, str);
       var woodBump = ArchitecturalRenderer.createWoodGrainBumpTexture();
@@ -2959,21 +2943,18 @@
         matOpts.roughnessMap = woodBump;
       }
     } else {
-      // Velvety Architectural Matte Laminate (MDF 7707, MDF 6601, Suede/SF)
+      // Velvety Architectural Matte Laminate (fast MeshStandardMaterial shader with micro-texture)
       var matteBump = ArchitecturalRenderer.createMatteMicroTexture ? ArchitecturalRenderer.createMatteMicroTexture() : null;
-      matOpts.roughness = 0.58;
-      matOpts.metalness = 0.01;
-      matOpts.clearcoat = 0.12;
-      matOpts.clearcoatRoughness = 0.38;
-      matOpts.reflectivity = 0.38;
-      matOpts.envMapIntensity = 0.92;
+      matOpts.roughness = 0.56;
+      matOpts.metalness = 0.02;
+      matOpts.envMapIntensity = 0.88;
       if (matteBump) {
         matOpts.bumpMap = matteBump;
         matOpts.bumpScale = 0.008;
       }
     }
 
-    var pbrMat = new MatClass(matOpts);
+    var pbrMat = usePhysicalMat ? new THREE.MeshPhysicalMaterial(matOpts) : new THREE.MeshStandardMaterial(matOpts);
     pbrMat.userData = pbrMat.userData || {};
     pbrMat.userData.isSharedCachedMaterial = true;
     ArchitecturalRenderer._laminateMatCache[cacheKey] = pbrMat;

@@ -100,7 +100,7 @@ console.log('✓ Test 1 Passed: Static PBR micro-textures and tile grout maps ar
 const tileMat = ar.createFloorMaterial('white_tile');
 const woodFloorMat = ar.createFloorMaterial('wooden');
 assert(tileMat.bumpMap && tileMat.roughnessMap, 'Tile floor material must use paired grout bumpMap + roughnessMap');
-assert(tileMat.clearcoat > 0.15, 'Tile floor material must include subtle glazed clearcoat');
+assert(tileMat.roughness <= 0.55 && tileMat.envMapIntensity >= 0.8, 'Tile floor material must have satin light bounce');
 assert(woodFloorMat.bumpMap, 'Wooden floor material must include wood grain bumpMap');
 console.log('✓ Test 2 Passed: Floor tile & wood PBR properties verified');
 

@@ -1669,7 +1669,7 @@
   var GL = (function () {
     var ok = false, renderer, scene, camera, root, floor, pmrem, matCache = {}, texCache3 = {}, target, dist = 3000, keyL = null;
     var composer = null, ssao = null, smaa = null;
-    var highDpr = Math.min(1.25, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+    var highDpr = Math.min(1.2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
     var dprRestoreTimer = null;
     var interactiveDprActive = false;
     var shadowDebounceTimer = null;
@@ -1694,30 +1694,9 @@
       }, delayMs || 90);
     }
     function setInteractiveMode(active) {
-      if (!renderer || !renderer.setPixelRatio) return;
-      var lowDpr = Math.min(1.0, highDpr);
-      if (active) {
-        if (dprRestoreTimer) {
-          clearTimeout(dprRestoreTimer);
-          dprRestoreTimer = null;
-        }
-        interactiveDprActive = true;
-        if (highDpr > 1 && renderer.getPixelRatio && renderer.getPixelRatio() !== lowDpr) {
-          renderer.setPixelRatio(lowDpr);
-          var rLive = stage ? stage.getBoundingClientRect() : null;
-          if (rLive && rLive.width > 0 && rLive.height > 0) {
-            renderer.setSize(Math.floor(rLive.width), Math.floor(rLive.height), false);
-            if (typeof fxResize === 'function') fxResize();
-          }
-        }
-      } else {
-        if (dprRestoreTimer) clearTimeout(dprRestoreTimer);
-        dprRestoreTimer = setTimeout(function () {
-          dprRestoreTimer = null;
-          interactiveDprActive = false;
-          if (ok) apply(false, true);
-        }, 120);
-      }
+      // Avoid calling renderer.setPixelRatio / renderer.setSize during orbit/wheel bursts,
+      // which reallocates GPU framebuffers and causes a visible scroll/drag hitch.
+      interactiveDprActive = !!active;
     }
     function render() {
       if (typeof document !== 'undefined') {
@@ -3278,6 +3257,9 @@
     }
 
     var lastCutState = { yaw: -9999, pitch: -9999, zoom: -9999, tx: -9999, tz: -9999, cx: -9999, cy: -9999, cz: -9999, mode: '', homeUuid: '' };
+    var lastWallVisibility = {};
+    var lastCutModeForFurn = '';
+    var lastCutHomeUuid = '';
     function updateWallCutaway(force) {
       var homeObj = scene ? scene.getObjectByName('OrbixHome3D') : null;
       if (!homeObj) return;
@@ -3542,9 +3524,33 @@
         return bestWallId;
       }
 
+      // Fast skip: if wall visibility & mode haven't changed since last cutaway pass, skip O(F * W) furniture resolution during orbit
+      var shouldHideCutWallUnits = (mode !== 'all' && mode !== 'hidden');
+      var visUnchanged = !force && lastCutHomeUuid === homeObj.uuid && lastCutModeForFurn === mode;
+      if (visUnchanged) {
+        var curKeys = Object.keys(wallVisibility);
+        var prevKeys = Object.keys(lastWallVisibility);
+        if (curKeys.length !== prevKeys.length) {
+          visUnchanged = false;
+        } else {
+          for (var vk = 0; vk < curKeys.length; vk++) {
+            var wKey = curKeys[vk];
+            if (wallVisibility[wKey] !== lastWallVisibility[wKey]) {
+              visUnchanged = false;
+              break;
+            }
+          }
+        }
+      }
+      if (visUnchanged) {
+        return;
+      }
+      lastWallVisibility = wallVisibility;
+      lastCutModeForFurn = mode;
+      lastCutHomeUuid = homeObj.uuid;
+
       // Hide ALL units (base, wall, tall, wardrobe, loft, TV/crockery, appliances) along any cut wall.
       // In 'all' and 'hidden' (All Walls Hidden) modes, keep units visible so the room layout remains inspectable.
-      var shouldHideCutWallUnits = (mode !== 'all' && mode !== 'hidden');
       var hiddenUnitBoxes = [];
 
       furnMeshes.forEach(function (fMesh) {
@@ -3552,7 +3558,9 @@
           fMesh.visible = true;
           return;
         }
-        var attachedWallId = resolveUnitWallId(fMesh);
+        var attachedWallId = (!force && fMesh.userData && fMesh.userData.wallId !== undefined)
+          ? fMesh.userData.wallId
+          : resolveUnitWallId(fMesh);
         if (attachedWallId && wallVisibility[attachedWallId] === false) {
           fMesh.visible = false;
           // Record 2D footprint so small countertop decors resting on this unit also hide cleanly
@@ -3619,11 +3627,9 @@
 
     function apply(forceSync, renderNow) {
       if (!ok) return;
-      // Keep interactive DPR while actively dragging/orbiting; restore crisp highDpr when idle
-      var targetPr = interactiveDprActive ? Math.min(1.0, highDpr) : highDpr;
-      if (renderer && renderer.setPixelRatio) {
-        if (renderer.getPixelRatio && renderer.getPixelRatio() !== targetPr) {
-          renderer.setPixelRatio(targetPr);
+      if (renderer && renderer.setPixelRatio && highDpr > 1) {
+        if (renderer.getPixelRatio && renderer.getPixelRatio() !== highDpr) {
+          renderer.setPixelRatio(highDpr);
         }
       }
       if (forceSync || !cachedStageRect || cachedStageRect.width <= 0) {
@@ -4044,102 +4050,60 @@
     }
 
     /* ── 3D Unit Overlap & Collision Visual Feedback ── */
-
+    var _overlapRedMat = null;
     function setUnitOverlapVisual(furnGroup, isOverlapped) {
-
       if (!furnGroup) return;
-
       if (isOverlapped) {
-
         if (furnGroup.userData.isOverlapped) return;
-
         furnGroup.userData.isOverlapped = true;
-
-        var redMat = new THREE.MeshStandardMaterial({
-
-          color: 0xEF4444,
-
-          emissive: 0xDC2626,
-
-          emissiveIntensity: 0.35,
-
-          roughness: 0.35,
-
-          metalness: 0.05,
-
-          transparent: true,
-
-          opacity: 0.55,
-
-          side: THREE.DoubleSide
-
-        });
-
+        if (!_overlapRedMat) {
+          _overlapRedMat = new THREE.MeshStandardMaterial({
+            color: 0xEF4444,
+            emissive: 0xDC2626,
+            emissiveIntensity: 0.35,
+            roughness: 0.35,
+            metalness: 0.05,
+            transparent: true,
+            opacity: 0.55,
+            side: THREE.DoubleSide
+          });
+        }
         furnGroup.traverse(function (c) {
-
           if (c.isMesh && c.material && !c.userData.isGizmo) {
-
             if (!c.userData.origMat) c.userData.origMat = c.material;
-
-            c.material = redMat;
-
+            c.material = _overlapRedMat;
           }
-
         });
-
         if (gizmoGroup && gizmoGroup.userData && gizmoGroup.userData.boxLines) {
-
           gizmoGroup.userData.boxLines.material.color.setHex(0xEF4444);
-
         }
-
         if (gizmoGroup && gizmoGroup.userData && gizmoGroup.userData.topLines) {
-
           gizmoGroup.userData.topLines.material.color.setHex(0xEF4444);
-
         }
-
       } else {
-
         if (!furnGroup.userData.isOverlapped) return;
-
         furnGroup.userData.isOverlapped = false;
-
         furnGroup.traverse(function (c) {
-
           if (c.isMesh && c.userData.origMat) {
-
             c.material = c.userData.origMat;
-
             delete c.userData.origMat;
-
           }
-
         });
-
         if (gizmoGroup && gizmoGroup.userData && gizmoGroup.userData.boxLines) {
-
           gizmoGroup.userData.boxLines.material.color.setHex(0xF59E0B);
-
         }
-
         if (gizmoGroup && gizmoGroup.userData && gizmoGroup.userData.topLines) {
-
           gizmoGroup.userData.topLines.material.color.setHex(0x38BDF8);
-
         }
-
       }
-
-      render();
-
+      requestRender();
     }
 
     function gizmoMove(furnObj) {
       if (!gizmoGroup || !furnObj || !gizmoGroup.visible) return;
       gizmoGroup.position.set(furnObj.position.x, furnObj.position.y || 0, furnObj.position.z);
       gizmoGroup.rotation.y = furnObj.rotation.y || 0;
-      render();
+      requestRender();
     }
 
     function gizmoSet(furnObj, furnId) {
@@ -5141,7 +5105,7 @@
     // Hover feedback: show 'pointer' cursor over 3D furniture units when in rotate/interact mode (throttled to ~16 FPS to eliminate mouse drag lag)
     var lastHoverCheck = 0;
     stage.addEventListener("pointermove", function (e) {
-      if (furnDrag || hDrag || Object.keys(pts).length > 0) return;
+      if (gizmoDrag || furnDrag || hDrag || e.buttons || Object.keys(pts).length > 0) return;
       if (studioCamMode !== 'pan' && GL.ok && GL.pickFurniture) {
         var now = performance.now();
         if (now - lastHoverCheck < 60) return;
