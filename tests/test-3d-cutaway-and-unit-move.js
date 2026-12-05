@@ -14,7 +14,7 @@ assert(!appJs.includes('(topCand.score - activeCand.score) < 600'), 'Old 600mm h
 assert(appJs.includes('if (perpDist < 80) isCut = true;'), 'Collinear split walls along obstructing front line must cut together');
 assert(appJs.includes('ud.wallId = bestWallId || null;'), 'Stale wallId must clear when unit moves into free space');
 assert(appJs.includes('var gHit = GL.gizmoPick(e.clientX, e.clientY);') && appJs.includes('gizmoDrag = {'), 'pointerdown must start gizmoDrag');
-assert(appJs.includes('if (studioCamMode === \'interact\' && GL.pickFurniture)') && appJs.includes('furnDrag = {'), 'pointerdown must start furnDrag in Move Unit mode');
+assert((appJs.includes('studioCamMode !== \'pan\' && GL.pickFurniture') || appJs.includes('studioCamMode === \'interact\' && GL.pickFurniture')) && appJs.includes('furnDrag = {'), 'pointerdown must start furnDrag when dragging furniture');
 assert(appJs.includes('if (furnDrag) {\n        e.stopImmediatePropagation();') || appJs.includes('if (furnDrag) {\r\n        e.stopImmediatePropagation();'), 'pointermove must handle furnDrag live movement');
 assert(!appJs.includes('      furnDrag = null;\n\n      // Room boundary handle drag') && !appJs.includes('      furnDrag = null;\r\n\r\n      // Room boundary handle drag'), 'Stray furnDrag = null in pointermove must be removed');
 assert(!appJs.includes('if (GL.pick) GL.pick(e.clientX, e.clientY);'), 'Single-click must NOT open/toggle shutters');
