@@ -14,6 +14,8 @@ orbix_live_sync_path = os.path.join(here, 'orbix-live-sync.js')
 orbix_live_sync = open(orbix_live_sync_path, encoding='utf-8').read() if os.path.exists(orbix_live_sync_path) else ''
 orbix_decors_path = os.path.join(here, 'orbix-decors-catalog.js')
 orbix_decors = open(orbix_decors_path, encoding='utf-8').read() if os.path.exists(orbix_decors_path) else ''
+orbix_decors_para_path = os.path.join(here, 'orbix-decors-parametric.js')
+orbix_decors_para = open(orbix_decors_para_path, encoding='utf-8').read() if os.path.exists(orbix_decors_para_path) else ''
 orbix_core = open(os.path.join(here, 'orbix-core.js'), encoding='utf-8').read()
 orbix_plan = open(os.path.join(here, 'orbix-plan.js'), encoding='utf-8').read()
 dado_tex_path = os.path.join(here, 'orbix-dado-textures.js')
@@ -57,8 +59,8 @@ if os.path.exists(gif_journey_path):
     frag = frag.replace('src="assets/cookscape-2d-to-3d-journey.gif"', 'src="' + b64_gif + '"')
 
 frag = re.sub(r'<link rel="stylesheet" href="style\.css[^"]*">', '<style>\n' + css + '\n</style>', frag)
-all_js = '<script>\n' + orbix_unit_icons + '\n' + orbix_projects + '\n' + orbix_live_sync + '\n' + orbix_decors + '\n' + orbix_core + '\n' + orbix_plan + '\n' + orbix_dado_tex + '\n' + orbix_floor_tex + '\n' + orbix_countertop_tex + '\n' + orbix_3d + '\n' + orbix_ui + '\n' + orbix_cq + '\n' + orbix_qh + '\n' + orbix_logs + '\n' + orbix_a4 + '\n' + js + '\n' + pwa_js + '\n</script>'
-pattern = r'(?:<script src="orbix-unit-icons\.js[^"]*"></script>\s*)?<script src="orbix-projects\.js[^"]*"></script>\s*(?:<script src="orbix-live-sync\.js[^"]*"></script>\s*)?(?:<script src="orbix-decors-catalog\.js[^"]*"></script>\s*)?<script src="orbix-core\.js[^"]*"></script>\s*<script src="orbix-plan\.js[^"]*"></script>\s*(?:<script src="orbix-dado-textures\.js[^"]*"></script>\s*)?(?:<script src="orbix-floor-textures\.js[^"]*"></script>\s*)?(?:<script src="orbix-countertop-textures\.js[^"]*"></script>\s*)?<script src="orbix-3d\.js[^"]*"></script>\s*<script src="orbix-ui\.js[^"]*"></script>\s*(?:<script src="orbix-client-quote\.js[^"]*"></script>\s*)?(?:<script src="orbix-quote-history\.js[^"]*"></script>\s*)?(?:<script src="orbix-logs\.js[^"]*"></script>\s*)?(?:<script src="orbix-a4-drawings\.js[^"]*"></script>\s*)?<script src="app\.js[^"]*"></script>\s*<script src="pwa\.js[^"]*"></script>'
+all_js = '<script>\n' + orbix_unit_icons + '\n' + orbix_projects + '\n' + orbix_live_sync + '\n' + orbix_decors + '\n' + orbix_decors_para + '\n' + orbix_core + '\n' + orbix_plan + '\n' + orbix_dado_tex + '\n' + orbix_floor_tex + '\n' + orbix_countertop_tex + '\n' + orbix_3d + '\n' + orbix_ui + '\n' + orbix_cq + '\n' + orbix_qh + '\n' + orbix_logs + '\n' + orbix_a4 + '\n' + js + '\n' + pwa_js + '\n</script>'
+pattern = r'(?:<script src="orbix-unit-icons\.js[^"]*"></script>\s*)?<script src="orbix-projects\.js[^"]*"></script>\s*(?:<script src="orbix-live-sync\.js[^"]*"></script>\s*)?(?:<script src="orbix-decors-catalog\.js[^"]*"></script>\s*)?(?:<script src="orbix-decors-parametric\.js[^"]*"></script>\s*)?<script src="orbix-core\.js[^"]*"></script>\s*<script src="orbix-plan\.js[^"]*"></script>\s*(?:<script src="orbix-dado-textures\.js[^"]*"></script>\s*)?(?:<script src="orbix-floor-textures\.js[^"]*"></script>\s*)?(?:<script src="orbix-countertop-textures\.js[^"]*"></script>\s*)?<script src="orbix-3d\.js[^"]*"></script>\s*<script src="orbix-ui\.js[^"]*"></script>\s*(?:<script src="orbix-client-quote\.js[^"]*"></script>\s*)?(?:<script src="orbix-quote-history\.js[^"]*"></script>\s*)?(?:<script src="orbix-logs\.js[^"]*"></script>\s*)?(?:<script src="orbix-a4-drawings\.js[^"]*"></script>\s*)?<script src="app\.js[^"]*"></script>\s*<script src="pwa\.js[^"]*"></script>'
 frag = re.sub(pattern, lambda m: all_js, frag, flags=re.DOTALL)
 out = frag.strip() + '\n'
 dest = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, 'dist-single.html')

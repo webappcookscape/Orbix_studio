@@ -3867,14 +3867,16 @@
       decorType === 'sofa' || decorType === 'sofa_collection' || decorType === 'dining_table' ||
       decorType === 'fridge' || decorType === 'washing_machine' || decorType === 'dishwasher' ||
       decorType === 'chair' || decorType === 'stool' || decorType === 'floor_lamp' ||
+      decorType === 'tea_table' || decorType === 'carpet' || decorType === 'toilet' ||
       decorType === 'partition' || decorType === 'ice_box' ||
-      /(shoe|ottoman|pouf|bench|coffee|side[_ ]*table|nightstand|bedside|tv[_ ]*stand|pooja|mandir|planter|console|stand|rack)/i.test(name + ' ' + decorType) ||
+      /(shoe|ottoman|pouf|bench|coffee|tea[_ ]*table|carpet|rug|toilet|wc|side[_ ]*table|nightstand|bedside|tv[_ ]*stand|pooja|mandir|planter|console|stand|rack)/i.test(name + ' ' + decorType) ||
       (dims && (parseFloat(dims.H) >= 650 || parseFloat(dims.W) >= 950 || parseFloat(dims.D) >= 700))
     );
 
+    var isFloorOven = (name.indexOf('floor') !== -1 || furn.slug === 'oven_floor' || furn.id === 'para_oven_floor');
     var defDecorElev = (decorType === 'chimney' || decorType === 'hood') ? 1500 :
       (decorType === 'ro_purifier') ? 1200 :
-        (decorType === 'microwave') ? 1200 :
+        (decorType === 'microwave' && !isFloorOven) ? 1200 :
           (decorType === 'mirror') ? 800 :
             (decorType === 'sink' || decorType === 'gas_hob') ? 820 : 0;
 
@@ -3891,6 +3893,7 @@
         decorType === 'bed' || decorType === 'sofa' || decorType === 'chair' || decorType === 'stool' ||
         decorType === 'dining_table' || decorType === 'fridge' || decorType === 'washing_machine' ||
         decorType === 'dishwasher' || decorType === 'floor_lamp' || decorType === 'partition' ||
+        decorType === 'tea_table' || decorType === 'carpet' || decorType === 'toilet' ||
         (decorType === 'plant' && dims && parseFloat(dims.H) >= 650));
       if (isLegacyBadElev) elev = 0;
     }
@@ -3923,6 +3926,18 @@
       }
       if (matchedCounterTop > 0) {
         elev = matchedCounterTop;
+      }
+    }
+
+    // Parametric 2D/3D Editable Decor Builder (instant 0ms, zero .skp/.glb needed)
+    if ((!glbUrl || furn.isParametric) && typeof window !== 'undefined' && window.OrbixParametricDecors && typeof window.OrbixParametricDecors.build === 'function') {
+      var pPosX = (furn.pos && furn.pos.x) || 0;
+      var pPosY = (furn.pos && furn.pos.y) || 0;
+      fg.position.set(pPosX, elev, pPosY);
+      fg.rotation.y = -(furn.rotY || 0);
+      fg.visible = true;
+      if (window.OrbixParametricDecors.build(furn, fg, dims)) {
+        return fg;
       }
     }
 

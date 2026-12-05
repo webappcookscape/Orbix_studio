@@ -2048,6 +2048,89 @@
     "isDecor": true
   }
 ];
+  // Curated Parametric Editable 2D/3D Decors (zero external .skp/.glb needed)
+  var parametricItems = [
+    { id: 'para_hob_2b', slug: 'hob_2b', name: 'Built-in Hob (2 Burner)', decorType: 'gas_hob', subCategory: 'Kitchen Appliances', icon: '🍳', dimensions: { W: 600, H: 85, D: 520 }, elevation: 820 },
+    { id: 'para_hob_3b', slug: 'hob_3b', name: 'Built-in Hob (3 Burner)', decorType: 'gas_hob', subCategory: 'Kitchen Appliances', icon: '🍳', dimensions: { W: 760, H: 85, D: 520 }, elevation: 820 },
+    { id: 'para_hob_4b', slug: 'hob_4b', name: 'Built-in Hob (4 Burner)', decorType: 'gas_hob', subCategory: 'Kitchen Appliances', icon: '🍳', dimensions: { W: 880, H: 85, D: 520 }, elevation: 820 },
+    { id: 'para_stove_1b', slug: 'stove_1b', name: 'Gas Stove (Single Burner)', decorType: 'gas_hob', subCategory: 'Kitchen Appliances', icon: '🔥', dimensions: { W: 350, H: 110, D: 360 }, elevation: 820 },
+    { id: 'para_stove_2b', slug: 'stove_2b', name: 'Gas Stove (2 Burner)', decorType: 'gas_hob', subCategory: 'Kitchen Appliances', icon: '🔥', dimensions: { W: 600, H: 110, D: 380 }, elevation: 820 },
+    { id: 'para_stove_3b', slug: 'stove_3b', name: 'Gas Stove (3 Burner)', decorType: 'gas_hob', subCategory: 'Kitchen Appliances', icon: '🔥', dimensions: { W: 750, H: 110, D: 400 }, elevation: 820 },
+    { id: 'para_stove_4b', slug: 'stove_4b', name: 'Gas Stove (4 Burner)', decorType: 'gas_hob', subCategory: 'Kitchen Appliances', icon: '🔥', dimensions: { W: 850, H: 110, D: 500 }, elevation: 820 },
+    { id: 'para_chimney_t', slug: 'chimney_t', name: 'Chimney (T-Shape Hood)', decorType: 'chimney', subCategory: 'Kitchen Appliances', icon: '💨', dimensions: { W: 600, H: 750, D: 480 }, elevation: 1500 },
+    { id: 'para_chimney_curved', slug: 'chimney_curved', name: 'Chimney (Curved Glass)', decorType: 'chimney', subCategory: 'Kitchen Appliances', icon: '💨', dimensions: { W: 600, H: 750, D: 480 }, elevation: 1500 },
+    { id: 'para_chimney_slant', slug: 'chimney_slant', name: 'Chimney (Slant / Angular)', decorType: 'chimney', subCategory: 'Kitchen Appliances', icon: '💨', dimensions: { W: 600, H: 750, D: 420 }, elevation: 1500 },
+    { id: 'para_fridge_single', slug: 'fridge_single', name: 'Fridge (Single Door)', decorType: 'fridge', subCategory: 'Kitchen Appliances', icon: '❄️', dimensions: { W: 600, H: 1550, D: 640 }, elevation: 0 },
+    { id: 'para_fridge_double', slug: 'fridge_double', name: 'Fridge (Double Door)', decorType: 'fridge', subCategory: 'Kitchen Appliances', icon: '❄️', dimensions: { W: 900, H: 1800, D: 720 }, elevation: 0 },
+    { id: 'para_dishwasher_1', slug: 'dishwasher_builtin', name: 'Dishwasher (Built-in)', decorType: 'dishwasher', subCategory: 'Kitchen Appliances', icon: '🍽️', dimensions: { W: 600, H: 820, D: 600 }, elevation: 0 },
+    { id: 'para_dishwasher_2', slug: 'dishwasher_free', name: 'Dishwasher (Freestanding)', decorType: 'dishwasher', subCategory: 'Kitchen Appliances', icon: '🍽️', dimensions: { W: 600, H: 850, D: 600 }, elevation: 0 },
+    { id: 'para_wm_front', slug: 'wm_front', name: 'Washing Machine (Front Load)', decorType: 'washing_machine', subCategory: 'Appliances', icon: '🧺', dimensions: { W: 600, H: 850, D: 600 }, elevation: 0 },
+    { id: 'para_wm_top', slug: 'wm_top', name: 'Washing Machine (Top Load)', decorType: 'washing_machine', subCategory: 'Appliances', icon: '🧺', dimensions: { W: 580, H: 920, D: 580 }, elevation: 0 },
+    { id: 'para_sink_single', slug: 'sink_single', name: 'Kitchen Sink (Single Bowl)', decorType: 'sink', subCategory: 'Kitchen Appliances', icon: '🚰', dimensions: { W: 600, H: 220, D: 480 }, elevation: 820 },
+    { id: 'para_sink_double', slug: 'sink_double', name: 'Kitchen Sink (Double Bowl)', decorType: 'sink', subCategory: 'Kitchen Appliances', icon: '🚰', dimensions: { W: 950, H: 220, D: 500 }, elevation: 820 },
+    { id: 'para_sink_railing', slug: 'sink_railing', name: 'Kitchen Sink (Single Bowl + Railing)', decorType: 'sink', subCategory: 'Kitchen Appliances', icon: '🚰', dimensions: { W: 850, H: 220, D: 500 }, elevation: 820 },
+    { id: 'para_oven_floor', slug: 'oven_floor', name: 'Built-in Oven (Floor / Tall)', decorType: 'microwave', subCategory: 'Kitchen Appliances', icon: '🍲', dimensions: { W: 600, H: 850, D: 560 }, elevation: 0 },
+    { id: 'para_otg', slug: 'otg_counter', name: 'OTG Oven (Countertop)', decorType: 'microwave', subCategory: 'Kitchen Appliances', icon: '🍲', dimensions: { W: 560, H: 360, D: 420 }, elevation: 820 },
+    { id: 'para_spice_jars', slug: 'spice_jars', name: 'Spice Jars Set', decorType: 'kitchen_decor', subCategory: 'Kitchen Styling', icon: '🧂', dimensions: { W: 400, H: 180, D: 120 }, elevation: 820 },
+    { id: 'para_dining_2', slug: 'dining_2', name: 'Dining Table (2 Seater)', decorType: 'dining_table', subCategory: 'Dining Tables', icon: '🪑', dimensions: { W: 900, H: 760, D: 800 }, elevation: 0 },
+    { id: 'para_dining_3', slug: 'dining_3', name: 'Dining Table (3 Seater)', decorType: 'dining_table', subCategory: 'Dining Tables', icon: '🪑', dimensions: { W: 1100, H: 760, D: 800 }, elevation: 0 },
+    { id: 'para_dining_4', slug: 'dining_4', name: 'Dining Table (4 Seater)', decorType: 'dining_table', subCategory: 'Dining Tables', icon: '🪑', dimensions: { W: 1400, H: 760, D: 900 }, elevation: 0 },
+    { id: 'para_dining_6', slug: 'dining_6', name: 'Dining Table (6 Seater)', decorType: 'dining_table', subCategory: 'Dining Tables', icon: '🪑', dimensions: { W: 1800, H: 760, D: 950 }, elevation: 0 },
+    { id: 'para_sofa_1', slug: 'sofa_1', name: 'Sofa (Single Seater)', decorType: 'sofa', subCategory: 'Sofas & Seating', icon: '🛋️', dimensions: { W: 900, H: 850, D: 880 }, elevation: 0 },
+    { id: 'para_sofa_2', slug: 'sofa_2', name: 'Sofa (2 Seater)', decorType: 'sofa', subCategory: 'Sofas & Seating', icon: '🛋️', dimensions: { W: 1500, H: 850, D: 880 }, elevation: 0 },
+    { id: 'para_sofa_3', slug: 'sofa_3', name: 'Sofa (3 Seater)', decorType: 'sofa', subCategory: 'Sofas & Seating', icon: '🛋️', dimensions: { W: 2100, H: 850, D: 900 }, elevation: 0 },
+    { id: 'para_sofa_4', slug: 'sofa_4', name: 'Sofa (4 Seater)', decorType: 'sofa', subCategory: 'Sofas & Seating', icon: '🛋️', dimensions: { W: 2600, H: 850, D: 920 }, elevation: 0 },
+    { id: 'para_sofa_l', slug: 'sofa_l', name: 'Sofa (L-Shaped Sectional)', decorType: 'sofa', subCategory: 'Sofas & Seating', icon: '🛋️', dimensions: { W: 2600, H: 850, D: 1750 }, elevation: 0 },
+    { id: 'para_tv_55', slug: 'tv_55', name: 'Smart TV (55 Inch)', decorType: 'tv', subCategory: 'Electronics & TV', icon: '📺', dimensions: { W: 1230, H: 710, D: 60 }, elevation: 1000 },
+    { id: 'para_tv_65', slug: 'tv_65', name: 'Smart TV (65 Inch)', decorType: 'tv', subCategory: 'Electronics & TV', icon: '📺', dimensions: { W: 1450, H: 840, D: 65 }, elevation: 1000 },
+    { id: 'para_tv_75', slug: 'tv_75', name: 'Smart TV (75 Inch)', decorType: 'tv', subCategory: 'Electronics & TV', icon: '📺', dimensions: { W: 1680, H: 960, D: 70 }, elevation: 1000 },
+    { id: 'para_tea_table', slug: 'tea_table', name: 'Tea / Coffee Table', decorType: 'tea_table', subCategory: 'Sofas & Seating', icon: '☕', dimensions: { W: 1000, H: 420, D: 600 }, elevation: 0 },
+    { id: 'para_carpet', slug: 'carpet_rug', name: 'Living Area Carpet / Rug', decorType: 'carpet', subCategory: 'Decor & Styling', icon: '🧶', dimensions: { W: 2400, H: 15, D: 1600 }, elevation: 0 },
+    { id: 'para_lamp', slug: 'lamp_floor', name: 'Floor Lamp', decorType: 'floor_lamp', subCategory: 'Lighting', icon: '💡', dimensions: { W: 400, H: 1600, D: 400 }, elevation: 0 },
+    { id: 'para_wallpaper', slug: 'wallpaper_panel', name: 'Wallpaper Accent Panel', decorType: 'wallpaper', subCategory: 'Decor & Styling', icon: '🖼️', dimensions: { W: 2400, H: 2400, D: 12 }, elevation: 0 },
+    { id: 'para_frames', slug: 'frames_gallery', name: 'Wall Picture Frame', decorType: 'frame', subCategory: 'Decor & Styling', icon: '🖼️', dimensions: { W: 600, H: 800, D: 25 }, elevation: 1300 },
+    { id: 'para_cot_single', slug: 'cot_single', name: 'Single Cot (900 × 1900)', decorType: 'bed', subCategory: 'Beds & Bedroom', icon: '🛏️', dimensions: { W: 900, H: 950, D: 1900 }, elevation: 0 },
+    { id: 'para_cot_double', slug: 'cot_double', name: 'Double Cot (1350 × 1950)', decorType: 'bed', subCategory: 'Beds & Bedroom', icon: '🛏️', dimensions: { W: 1350, H: 1000, D: 1950 }, elevation: 0 },
+    { id: 'para_cot_queen', slug: 'cot_queen', name: 'Queen Size Cot (1525 × 2030)', decorType: 'bed', subCategory: 'Beds & Bedroom', icon: '🛏️', dimensions: { W: 1525, H: 1050, D: 2030 }, elevation: 0 },
+    { id: 'para_cot_king', slug: 'cot_king', name: 'King Size Cot (1830 × 2030)', decorType: 'bed', subCategory: 'Beds & Bedroom', icon: '🛏️', dimensions: { W: 1830, H: 1050, D: 2030 }, elevation: 0 },
+    { id: 'para_toilet', slug: 'toilet_wc', name: 'Toilet / WC Commode', decorType: 'toilet', subCategory: 'Decor & Styling', icon: '🚽', dimensions: { W: 400, H: 780, D: 650 }, elevation: 0 },
+    { id: 'para_mirror_rect', slug: 'mirror_rect', name: 'Mirror (Rectangular)', decorType: 'mirror', subCategory: 'Decor & Styling', icon: '🪞', dimensions: { W: 700, H: 1000, D: 25 }, elevation: 900 },
+    { id: 'para_mirror_round', slug: 'mirror_round', name: 'Mirror (Round)', decorType: 'mirror_round', subCategory: 'Decor & Styling', icon: '🪞', dimensions: { W: 800, H: 800, D: 25 }, elevation: 1000 },
+    { id: 'para_bar_stool', slug: 'bar_stool', name: 'Kitchen Bar Stool', decorType: 'stool', subCategory: 'Sofas & Seating', icon: '🪑', dimensions: { W: 420, H: 760, D: 420 }, elevation: 0 },
+    { id: 'para_sideboard', slug: 'sideboard', name: 'Sideboard / Console', decorType: 'sideboard', subCategory: 'Sofas & Seating', icon: '🗄️', dimensions: { W: 1400, H: 820, D: 420 }, elevation: 0 },
+    { id: 'para_bookshelf', slug: 'bookshelf', name: 'Open Bookshelf', decorType: 'bookshelf', subCategory: 'Decor & Styling', icon: '📚', dimensions: { W: 900, H: 1850, D: 340 }, elevation: 0 },
+    { id: 'para_curtain', slug: 'curtain', name: 'Window Curtains', decorType: 'curtain', subCategory: 'Decor & Styling', icon: '🪟', dimensions: { W: 1800, H: 2400, D: 140 }, elevation: 0 },
+    { id: 'para_ceiling_fan', slug: 'ceiling_fan', name: 'Ceiling Fan', decorType: 'ceiling_fan', subCategory: 'Lighting', icon: '🌀', dimensions: { W: 1200, H: 360, D: 1200 }, elevation: 2440 },
+    { id: 'para_pendant', slug: 'pendant_light', name: 'Pendant Light', decorType: 'pendant_light', subCategory: 'Lighting', icon: '💡', dimensions: { W: 360, H: 650, D: 360 }, elevation: 2150 },
+    { id: 'para_study_table', slug: 'study_table', name: 'Study Table', decorType: 'study_table', subCategory: 'Beds & Bedroom', icon: '💻', dimensions: { W: 1200, H: 750, D: 600 }, elevation: 0 },
+    { id: 'para_dressing', slug: 'dressing_table', name: 'Dressing Table', decorType: 'dressing_table', subCategory: 'Beds & Bedroom', icon: '🪞', dimensions: { W: 900, H: 760, D: 450 }, elevation: 0 },
+    { id: 'para_nightstand', slug: 'nightstand', name: 'Bedside Nightstand', decorType: 'nightstand', subCategory: 'Beds & Bedroom', icon: '🛏️', dimensions: { W: 450, H: 520, D: 400 }, elevation: 0 },
+    { id: 'para_ottoman', slug: 'ottoman', name: 'Ottoman / Pouf', decorType: 'ottoman', subCategory: 'Sofas & Seating', icon: '🛋️', dimensions: { W: 550, H: 440, D: 550 }, elevation: 0 },
+    { id: 'para_shoe_rack', slug: 'shoe_rack', name: 'Shoe Rack', decorType: 'shoe_rack', subCategory: 'Decor & Styling', icon: '👞', dimensions: { W: 900, H: 900, D: 340 }, elevation: 0 },
+    { id: 'para_pooja', slug: 'pooja_mandir', name: 'Pooja / Mandir Unit', decorType: 'pooja', subCategory: 'Decor & Styling', icon: '🛕', dimensions: { W: 900, H: 1800, D: 450 }, elevation: 0 },
+    { id: 'para_ro_purifier', slug: 'ro_purifier', name: 'Water Purifier (RO)', decorType: 'ro_purifier', subCategory: 'Kitchen Appliances', icon: '💧', dimensions: { W: 360, H: 500, D: 260 }, elevation: 1200 },
+    { id: 'para_bathtub', slug: 'bathtub', name: 'Freestanding Bathtub', decorType: 'bathtub', subCategory: 'Decor & Styling', icon: '🛁', dimensions: { W: 1700, H: 580, D: 780 }, elevation: 0 },
+    { id: 'para_shower_glass', slug: 'shower_glass', name: 'Shower Glass Partition', decorType: 'shower_glass', subCategory: 'Decor & Styling', icon: '🚿', dimensions: { W: 1000, H: 2100, D: 30 }, elevation: 0 },
+    { id: 'para_chandelier', slug: 'chandelier', name: 'Luxury Chandelier', decorType: 'chandelier', subCategory: 'Lighting', icon: '✨', dimensions: { W: 750, H: 650, D: 750 }, elevation: 2150 },
+    { id: 'para_wall_sconce', slug: 'wall_sconce', name: 'Wall Sconce Light', decorType: 'wall_sconce', subCategory: 'Lighting', icon: '💡', dimensions: { W: 180, H: 320, D: 160 }, elevation: 1650 },
+    { id: 'para_wall_clock', slug: 'wall_clock', name: 'Modern Wall Clock', decorType: 'wall_clock', subCategory: 'Decor & Styling', icon: '🕰️', dimensions: { W: 500, H: 500, D: 40 }, elevation: 1600 },
+    { id: 'para_coffee_maker', slug: 'coffee_maker', name: 'Espresso Coffee Maker', decorType: 'coffee_maker', subCategory: 'Kitchen Appliances', icon: '☕', dimensions: { W: 280, H: 360, D: 340 }, elevation: 820 },
+    { id: 'para_toaster', slug: 'toaster', name: 'Pop-up Toaster', decorType: 'toaster', subCategory: 'Kitchen Appliances', icon: '🍞', dimensions: { W: 280, H: 200, D: 180 }, elevation: 820 },
+    { id: 'para_kettle', slug: 'kettle', name: 'Electric Kettle', decorType: 'kettle', subCategory: 'Kitchen Appliances', icon: '🫖', dimensions: { W: 200, H: 260, D: 200 }, elevation: 820 },
+    { id: 'para_air_fryer', slug: 'air_fryer', name: 'Digital Air Fryer', decorType: 'air_fryer', subCategory: 'Kitchen Appliances', icon: '🍟', dimensions: { W: 300, H: 340, D: 320 }, elevation: 820 },
+    { id: 'para_tall_planter', slug: 'tall_planter', name: 'Tall Indoor Planter', decorType: 'tall_planter', subCategory: 'Plants & Pots', icon: '🪴', dimensions: { W: 450, H: 1200, D: 450 }, elevation: 0 },
+    { id: 'para_laundry_basket', slug: 'laundry_basket', name: 'Woven Laundry Basket', decorType: 'laundry_basket', subCategory: 'Decor & Styling', icon: '🧺', dimensions: { W: 420, H: 580, D: 420 }, elevation: 0 },
+    { id: 'para_bench', slug: 'lounge_bench', name: 'Entryway / Lounge Bench', decorType: 'bench', subCategory: 'Sofas & Seating', icon: '🪑', dimensions: { W: 1200, H: 460, D: 420 }, elevation: 0 },
+    { id: 'para_wine_rack', slug: 'wine_rack', name: 'Countertop Wine Rack', decorType: 'wine_rack', subCategory: 'Kitchen Styling', icon: '🍷', dimensions: { W: 450, H: 360, D: 280 }, elevation: 820 }
+  ];
+  parametricItems.forEach(function (pi) {
+    pi.category = 'decor';
+    pi.modelUrl = null;
+    pi.isParametric = true;
+    pi.excludeFromPricing = true;
+    pi.isDecor = true;
+    catalog.unshift(pi);
+  });
   if (typeof window !== 'undefined') { window.ORBIX_DECORS_CATALOG = catalog; }
   if (typeof module !== 'undefined' && module.exports) { module.exports = catalog; }
 })();
