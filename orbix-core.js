@@ -786,6 +786,11 @@
       return true;
     }
 
+    // Explicit loft units are always overhead/wall-mounted (never floor-standing base units)
+    if (cat.indexOf('loft') !== -1 || cat === 'loft_os' || nm.indexOf('loft') !== -1 || cd.indexOf('loft') !== -1) {
+      return true;
+    }
+
     // Base units (including FM floor mounted kitchen units) are never wall units
     if (nm.indexOf('base') !== -1 || cat.indexOf('base') !== -1 || cc.indexOf('base') !== -1 || cd.indexOf('base') !== -1 ||
       cat === 'kitchen_fm' || nm.indexOf('fm') !== -1 || /(^|\b|_|-)(fm|fcm|fbcm)($|\b|_|-|\d+)/i.test(nm) ||
@@ -931,6 +936,13 @@
     }
     if (isKitchenWM && !isLoft) {
       if (opts.unitConfig.shelves === undefined) opts.unitConfig.shelves = 1;
+    }
+    if (isLoft || isWallUnit || (opts.unitConfig && opts.unitConfig.mountType === 'wall')) {
+      opts.unitConfig.hasLegs = false;
+      opts.unitConfig.legs = 0;
+      opts.unitConfig.plinthH = 0;
+      opts.unitConfig.counter = 'none';
+      if (isLoft && !opts.unitConfig.mountType) opts.unitConfig.mountType = 'wall';
     }
     if (isCrockeryOnlyDoors) {
       opts.unitConfig.shelves = 0;
@@ -5852,6 +5864,10 @@
         "handle": "gprof",
         "hfinish": "black",
         "led": false,
+        "hasLegs": false,
+        "legs": 0,
+        "plinthH": 0,
+        "mountType": "wall",
         "carcass": "MDF 6601",
         "shutterCol": "MDF 7707"
       },
@@ -5902,6 +5918,10 @@
         "handle": "gprof",
         "hfinish": "black",
         "led": false,
+        "hasLegs": false,
+        "legs": 0,
+        "plinthH": 0,
+        "mountType": "wall",
         "carcass": "none",
         "shutterCol": "MDF 7707"
       },
@@ -6339,10 +6359,13 @@
         "drawers": 0,
         "loft": false,
         "loftH": 0,
-        "counter": "BLUE",
+        "counter": "none",
         "handle": "gprof",
         "hfinish": "black",
         "led": false,
+        "hasLegs": false,
+        "legs": 0,
+        "plinthH": 0,
         "carcass": "none",
         "shutterCol": "MDF 7707",
         "ctype": "kwall",
@@ -7129,6 +7152,10 @@
         "handle": "gprof",
         "hfinish": "black",
         "led": false,
+        "hasLegs": false,
+        "legs": 0,
+        "plinthH": 0,
+        "mountType": "wall",
         "carcass": "MDF 6601",
         "shutterCol": "MDF 7707"
       },
@@ -7179,6 +7206,10 @@
         "handle": "gprof",
         "hfinish": "black",
         "led": false,
+        "hasLegs": false,
+        "legs": 0,
+        "plinthH": 0,
+        "mountType": "wall",
         "carcass": "MDF 6601",
         "shutterCol": "MDF 7707"
       },

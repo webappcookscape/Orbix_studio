@@ -4811,7 +4811,7 @@
   ArchitecturalRenderer.prototype.buildLCornerCabinetMesh = function (furn, fg, dims, carcassMat, counterMat, plinthH, bodyH, counterH, getShutterMaterial, handleType, handleMat, isBase, isKitchen) {
     var catL = (furn.category || '').toLowerCase();
     var nameL = (furn.name || '').toLowerCase();
-    var isWallCorner = (!isBase && (catL.indexOf('wall') !== -1 || nameL.indexOf('wall') !== -1 || /(^|\b|_|-)(wcm|wbcm)($|\b|_|-|\d+)/i.test(nameL) || /(^|\b|_|-)(wcm|wbcm)($|\b|_|-|\d+)/i.test(furn.code || '') || /(^|\b|_|-)(wcm|wbcm)($|\b|_|-|\d+)/i.test(furn.id || ''))) || (furn.elevation >= 1000) || (furn.unitConfig && furn.unitConfig.ctype === 'kwall');
+    var isWallCorner = (catL.indexOf('loft') !== -1 || nameL.indexOf('loft') !== -1) || (!isBase && (catL.indexOf('wall') !== -1 || nameL.indexOf('wall') !== -1 || /(^|\b|_|-)(wcm|wbcm)($|\b|_|-|\d+)/i.test(nameL) || /(^|\b|_|-)(wcm|wbcm)($|\b|_|-|\d+)/i.test(furn.code || '') || /(^|\b|_|-)(wcm|wbcm)($|\b|_|-|\d+)/i.test(furn.id || ''))) || (furn.elevation >= 1000) || (furn.unitConfig && furn.unitConfig.ctype === 'kwall');
     if (isWallCorner) {
       plinthH = 0;
       counterH = 0;
@@ -5064,16 +5064,23 @@
 
     var catOS = (furn.category || '').toLowerCase();
     var nameOS = (furn.name || '').toLowerCase();
-    var isLoftOS = (catOS.indexOf('loft') !== -1 || nameOS.indexOf('loft') !== -1 || (furn.id && furn.id.indexOf('loft') !== -1));
-    var isWallOS = !isLoftOS && (catOS.indexOf('wall') !== -1 || nameOS.indexOf('wall') !== -1 || /(^|\b|_|-)(wm|wcm)($|\b|_|-|\d+)/i.test(nameOS) || (furn.id && /(wm|wcm)/i.test(furn.id)) || (furn.code && /(wm|wcm)/i.test(furn.code)));
+    var isLoftOS = (catOS.indexOf('loft') !== -1 || nameOS.indexOf('loft') !== -1 || (furn.id && String(furn.id).toLowerCase().indexOf('loft') !== -1) || (furn.catalogItemId && String(furn.catalogItemId).toLowerCase().indexOf('loft') !== -1) || (furn.code && String(furn.code).toLowerCase().indexOf('loft') !== -1));
+    var isWallOS = !isLoftOS && (
+      catOS.indexOf('wall') !== -1 || nameOS.indexOf('wall') !== -1 ||
+      /(^|\b|_|-)(wm|wcm)($|\b|_|-|\d+)/i.test(nameOS) ||
+      (furn.id && /(wm|wcm)/i.test(furn.id)) ||
+      (furn.code && /(wm|wcm)/i.test(furn.code)) ||
+      (furn.unitConfig && (furn.unitConfig.mountType === 'wall' || furn.unitConfig.ctype === 'kwall')) ||
+      (furn.elevation !== undefined && furn.elevation !== '' && parseFloat(furn.elevation) >= 1000)
+    );
     var isWrbOS = (catOS === 'wardrobe' || nameOS.indexOf('wrb') !== -1 || (furn.id && /wrb/i.test(furn.id)));
     var isTrueOnlyShutter = !!(furn.unitConfig && furn.unitConfig.isOnlyShutter) || (furn.name && /\bo\/?s\b/i.test(furn.name)) || (furn.costCategory && furn.costCategory.indexOf('O/S') !== -1);
-    var isBaseOS = !isWrbOS && (isBase || catOS === 'kitchen_base' || catOS === 'kitchen_fm' || catOS === 'kitchen_os' || catOS.indexOf('base') !== -1 || nameOS.indexOf('fm') !== -1 || (furn.id && /fm/i.test(furn.id)) || catOS === 'crockery' || (furn.costCategory && furn.costCategory.indexOf('Base') !== -1) || (!isWallOS && !isLoftOS));
+    var isBaseOS = !isWrbOS && !isWallOS && !isLoftOS && !(furn.unitConfig && (furn.unitConfig.hasLegs === false || furn.unitConfig.mountType === 'wall' || furn.unitConfig.mountType === 'floating')) && (isBase || catOS === 'kitchen_base' || catOS === 'kitchen_fm' || catOS === 'kitchen_os' || catOS.indexOf('base') !== -1 || nameOS.indexOf('fm') !== -1 || (furn.id && /fm/i.test(furn.id)) || catOS === 'crockery' || (furn.costCategory && furn.costCategory.indexOf('Base') !== -1) || true);
 
     var isFcmCornerOS = /fcm[-_ ]*(rt|lt)/i.test(furn.id || furn.catalogItemId || furn.code || furn.name || '') || (furn.unitConfig && /fcm[-_ ]*(rt|lt)/i.test(furn.unitConfig.unitType || ''));
     var baseD = (dims.D && dims.D >= 18) ? dims.D : (isWrbOS ? 18 : (isWallOS ? 350 : (isBaseOS || isLoftOS ? 550 : 350)));
-    var actualPlinthH = isBaseOS ? ((furn.unitConfig && furn.unitConfig.hasLegs === false && !isFcmCornerOS) ? 0 : ((plinthH !== undefined && plinthH > 0) ? plinthH : 100)) : 0;
-    var actualCounterH = isBaseOS ? ((furn.unitConfig && furn.unitConfig.counter === 'none' && !isFcmCornerOS) ? 0 : ((counterH !== undefined && counterH > 0) ? counterH : 20)) : 0;
+    var actualPlinthH = (isBaseOS && !isLoftOS && !isWallOS) ? ((furn.unitConfig && furn.unitConfig.hasLegs === false && !isFcmCornerOS) ? 0 : ((plinthH !== undefined && plinthH > 0) ? plinthH : 100)) : 0;
+    var actualCounterH = (isBaseOS && !isLoftOS && !isWallOS) ? ((furn.unitConfig && furn.unitConfig.counter === 'none' && !isFcmCornerOS) ? 0 : ((counterH !== undefined && counterH > 0) ? counterH : 20)) : 0;
     var bodyH;
     if (isBaseOS) {
       // Floor unit: Carcass height is 700mm. Total finished height = 100mm leg + 700mm carcass + 20mm countertop = 820mm
@@ -5961,9 +5968,10 @@
         (cat.indexOf('open') !== -1 && cat.indexOf('shutter') === -1) ||
         (furn.unitConfig && (furn.unitConfig.doorType === 'open' || furn.unitConfig.type === 'open'))
       );
-      var isElevatedUnit = (furn.elevation !== undefined && parseFloat(furn.elevation) >= 1000) ||
+      var isLoftUnitMesh = (cat.indexOf('loft') !== -1 || name.indexOf('loft') !== -1 || (furn.id && String(furn.id).toLowerCase().indexOf('loft') !== -1) || (furn.catalogItemId && String(furn.catalogItemId).toLowerCase().indexOf('loft') !== -1) || (furn.code && String(furn.code).toLowerCase().indexOf('loft') !== -1));
+      var isElevatedUnit = isLoftUnitMesh || (furn.elevation !== undefined && parseFloat(furn.elevation) >= 1000) ||
         (furn.pos && parseFloat(furn.pos.z) >= 1000) ||
-        (furn.unitConfig && (furn.unitConfig.ctype === 'kwall' || furn.unitConfig.ctype === 'wall')) ||
+        (furn.unitConfig && (furn.unitConfig.ctype === 'kwall' || furn.unitConfig.ctype === 'wall' || furn.unitConfig.mountType === 'wall')) ||
         (furn.catalogItemId && furn.catalogItemId.indexOf('-1500') !== -1) ||
         (furn.id && String(furn.id).indexOf('-1500') !== -1);
       var isWall = isElevatedUnit || ((typeof window !== 'undefined' && window.OrbixCore && window.OrbixCore.isWallUnit) ?
@@ -6022,13 +6030,13 @@
       var isTvOrVanity = (cat === 'tv_unit' || cat === 'vanity' || (name && (name.indexOf('tv') !== -1 || name.indexOf('vanity') !== -1)));
       var isWardrobeOrTall = (cat === 'wardrobe' || cat === 'kitchen_tall' || (name && (name.indexOf('wardrobe') !== -1 || name.indexOf('tall') !== -1 || name.indexOf('tbm') !== -1)));
 
-      // Legs / Plinth determination (Wardrobes/Tall units get legs; TV/Vanity configurable)
+      // Legs / Plinth determination (Loft & wall units NEVER get 100mm legs/plinth)
       var hasLegs = false;
-      if (!isWall) {
+      if (!isWall && !isLoftUnitMesh) {
         if (furn.unitConfig && furn.unitConfig.hasLegs !== undefined) {
           hasLegs = !!furn.unitConfig.hasLegs;
         } else if (furn.unitConfig && furn.unitConfig.mountType !== undefined) {
-          hasLegs = (furn.unitConfig.mountType !== 'floating');
+          hasLegs = (furn.unitConfig.mountType !== 'floating' && furn.unitConfig.mountType !== 'wall');
         } else if (isTvOrVanity) {
           var elevVal = parseFloat(furn.elevation || (furn.pos && furn.pos.z) || 0);
           hasLegs = (elevVal <= 50);
@@ -6036,8 +6044,8 @@
           hasLegs = true;
         }
       }
-      var plinthH = hasLegs ? 100 : 0;
-      var counterH = (isBase && counterColorName !== 'none') ? 20 : 0;
+      var plinthH = (hasLegs && !isLoftUnitMesh && !isWall) ? 100 : 0;
+      var counterH = (isBase && !isLoftUnitMesh && !isWall && counterColorName !== 'none') ? 20 : 0;
       var bodyH;
       if (isBase) {
         // Floor unit: Carcass height is 700mm. Total finished height = 100mm leg + 700mm carcass + 20mm countertop = 820mm

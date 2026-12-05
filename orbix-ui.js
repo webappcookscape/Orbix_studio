@@ -3327,6 +3327,9 @@
           (fn.unitConfig && (fn.unitConfig.isRollingShutter || fn.unitConfig.shutterType === 'rolling_shutter'))
         );
         var isWallInsp = !isLoftInsp && !isRollingInsp && isWall;
+        if (isLoftInsp) {
+          isWall = true;
+        }
         var defInspElev = isRollingInsp ? 820 : (isLoftInsp ? 2100 : (isOpenBoxInsp ? 1500 : (isSpiceInsp ? 1350 : (isWallInsp ? 1500 : 0))));
 
         var curElev = (fn.elevation !== undefined && fn.elevation !== null && fn.elevation !== '' && (!isWallInsp && !isLoftInsp && !isSpiceInsp && !isOpenBoxInsp && !isRollingInsp || parseFloat(fn.elevation) > 0)) ?
@@ -3334,7 +3337,7 @@
           ((fn.pos && fn.pos.z !== undefined && fn.pos.z !== null && (!isWallInsp && !isLoftInsp && !isSpiceInsp && !isOpenBoxInsp && !isRollingInsp || parseFloat(fn.pos.z) > 0)) ? parseFloat(fn.pos.z) : defInspElev);
 
         var hasLegs = false;
-        if (!isWall) {
+        if (!isWall && !isLoftInsp) {
           if (fn.unitConfig && fn.unitConfig.hasLegs !== undefined) {
             hasLegs = !!fn.unitConfig.hasLegs;
           } else if (fn.unitConfig && fn.unitConfig.mountType !== undefined) {
@@ -5352,6 +5355,10 @@
           dstyle: 'slab',
           shelves: isWall ? 1 : 3,
           drawers: 0,
+          hasLegs: (isLoft || isWall) ? false : undefined,
+          legs: (isLoft || isWall) ? 0 : undefined,
+          plinthH: (isLoft || isWall) ? 0 : undefined,
+          mountType: (isLoft || isWall) ? 'wall' : undefined,
           carcass: 'Absolute White',
           shutterCol: 'Brazilian Horizontal Walnut'
         }, preset.unitConfig || {}),
@@ -8284,7 +8291,10 @@
               category: cardData.category || (isPanelOrLedge ? 'wall_paneling' : (isWallUnit ? 'kitchen_wall' : (isLoftUnit ? 'loft' : (cat === 'base_unit' ? 'kitchen_base' : cat)))),
               dimensions: Object.assign({}, cardData.dimensions || { W: 900, H: (isLoftUnit ? 400 : (isWallUnit ? 600 : 700)), D: (isWallUnit ? 350 : 560) }),
               elevation: finalElev,
-              unitConfig: Object.assign({}, cardData.unitConfig || {})
+              unitConfig: Object.assign(
+                (isLoftUnit || isWallUnit) ? { hasLegs: false, legs: 0, plinthH: 0, counter: 'none', mountType: 'wall' } : {},
+                cardData.unitConfig || {}
+              )
             };
             if (cardData.isDecor) {
               itemToPlace.isDecor = true;
