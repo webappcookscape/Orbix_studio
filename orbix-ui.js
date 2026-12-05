@@ -7243,12 +7243,13 @@
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 apiKey: apiKey || undefined,
-                prompt: promptText.slice(0, 1000)
+                prompt: promptText.slice(0, 1000),
+                imageDataUrl: cadSnip
               })
             });
             if (srvRes.ok) {
               data = await srvRes.json();
-            } else if (apiKey) {
+            } else if (apiKey && apiKey.indexOf('sk-or-') !== 0) {
               var response = await fetch('https://api.openai.com/v1/images/generations', {
                 method: 'POST',
                 headers: {
