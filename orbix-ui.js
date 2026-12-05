@@ -3156,21 +3156,33 @@
                     var loader = new THREE.GLTFLoader();
                     loader.parse(buffer, '', function (gltf) {
                       self._lastScene = gltf.scene;
-                      if (window.ArchitecturalRenderer) {
-                        window.ArchitecturalRenderer._gltfCache[fn.id] = gltf.scene;
-                        if (blobUrl) window.ArchitecturalRenderer._gltfCache[blobUrl] = gltf.scene;
+                      var archCtor = window.Orbix3D || window.ArchitecturalRenderer;
+                      if (archCtor && archCtor._gltfCache) {
+                        archCtor._gltfCache[fn.id] = gltf.scene;
+                        if (blobUrl) archCtor._gltfCache[blobUrl] = gltf.scene;
                       }
-                      var bbox = new THREE.Box3().setFromObject(gltf.scene);
-                      var size = new THREE.Vector3();
-                      bbox.getSize(size);
-                      var maxDim = Math.max(size.x, size.y, size.z);
-                      var scale = (maxDim > 0.02 && maxDim < 15) ? 1000 : 1;
-                      var wMm = Math.round(size.x * scale);
-                      var hMm = Math.round(size.y * scale);
-                      var dMm = Math.round(size.z * scale);
-                      if (wMm > 50) fn.dimensions.W = wMm;
-                      if (hMm > 50) fn.dimensions.H = hMm;
-                      if (dMm > 50) fn.dimensions.D = dMm;
+                      var measured = (archCtor && typeof archCtor.measureCleanGLB === 'function')
+                        ? archCtor.measureCleanGLB(gltf.scene, 'auto', gltf.parser && gltf.parser.json)
+                        : null;
+                      if (measured) {
+                        fn.dimensions.W = measured.wMm;
+                        fn.dimensions.H = measured.hMm;
+                        fn.dimensions.D = measured.dMm;
+                      } else {
+                        gltf.scene.updateMatrixWorld(true);
+                        var bbox = new THREE.Box3().setFromObject(gltf.scene);
+                        var size = new THREE.Vector3();
+                        bbox.getSize(size);
+                        var maxDim = Math.max(size.x, size.y, size.z);
+                        var scale = (maxDim > 0.005 && maxDim < 12) ? 1000 : ((maxDim >= 12 && maxDim < 320) ? 10 : (maxDim > 15000 ? 0.001 : 1));
+                        var wMm = Math.max(10, Math.round(size.x * scale));
+                        var hMm = Math.max(10, Math.round(size.y * scale));
+                        var dMm = Math.max(10, Math.round(size.z * scale));
+                        fn.dimensions.W = wMm;
+                        fn.dimensions.H = hMm;
+                        fn.dimensions.D = dMm;
+                      }
+                      fn.userEditedDims = true;
 
                       fn.modelUrl = blobUrl || ('model_' + fn.id);
                       self.editor.pushHistory('Attach 3D Model');
@@ -3204,9 +3216,10 @@
           var elevInp = document.getElementById('inspDecorElev');
 
           function updateDims() {
-            if (wInp) fn.dimensions.W = parseFloat(wInp.value) || fn.dimensions.W;
-            if (hInp) fn.dimensions.H = parseFloat(hInp.value) || fn.dimensions.H;
-            if (dInp) fn.dimensions.D = parseFloat(dInp.value) || fn.dimensions.D;
+            if (wInp) fn.dimensions.W = Math.max(10, parseFloat(wInp.value) || fn.dimensions.W);
+            if (hInp) fn.dimensions.H = Math.max(10, parseFloat(hInp.value) || fn.dimensions.H);
+            if (dInp) fn.dimensions.D = Math.max(10, parseFloat(dInp.value) || fn.dimensions.D);
+            fn.userEditedDims = true;
             if (elevInp) {
               fn.elevation = parseFloat(elevInp.value) || 0;
               if (fn.pos) fn.pos.z = fn.elevation;
@@ -6565,6 +6578,49 @@
         }
 
         var statusEl = document.getElementById('customDecorFileStatus');
+        var unitSelect = document.getElementById('customDecorUnitSelect');
+
+        function applyMeasuredSceneToInputs(sceneObj, labelName, gltfJson) {
+          if (!sceneObj) return;
+          var unitMode = unitSelect ? unitSelect.value : 'auto';
+          var archCtor = window.Orbix3D || window.ArchitecturalRenderer;
+          var measured = (archCtor && typeof archCtor.measureCleanGLB === 'function')
+            ? archCtor.measureCleanGLB(sceneObj, unitMode, gltfJson || self._customDecorGltfJson)
+            : null;
+          var wMm = 600, hMm = 900, dMm = 600, unitLbl = 'auto';
+          if (measured) {
+            wMm = measured.wMm; hMm = measured.hMm; dMm = measured.dMm; unitLbl = measured.unitLabel;
+          } else {
+            sceneObj.updateMatrixWorld(true);
+            var bbox = new THREE.Box3().setFromObject(sceneObj);
+            var size = new THREE.Vector3();
+            bbox.getSize(size);
+            var maxDim = Math.max(size.x, size.y, size.z);
+            var sc = (maxDim > 0.005 && maxDim < 12) ? 1000 : ((maxDim >= 12 && maxDim < 320) ? 10 : (maxDim > 15000 ? 0.001 : 1));
+            wMm = Math.max(10, Math.round(size.x * sc));
+            hMm = Math.max(10, Math.round(size.y * sc));
+            dMm = Math.max(10, Math.round(size.z * sc));
+          }
+          if (wInput) wInput.value = wMm;
+          if (hInput) hInput.value = hMm;
+          if (dInput) dInput.value = dMm;
+          if (statusEl) {
+            statusEl.style.background = '#f0fdf4';
+            statusEl.style.borderColor = '#bbf7d0';
+            statusEl.style.color = '#166534';
+            statusEl.innerHTML = '✅ 3D Model ready: <b>' + labelName + '</b> — <b>' + wMm + ' × ' + hMm + ' × ' + dMm + ' mm</b> <span style="opacity:0.8">(' + unitLbl + ')</span>';
+            statusEl.style.display = 'block';
+          }
+        }
+
+        if (unitSelect && !unitSelect._orbixUnitBound) {
+          unitSelect._orbixUnitBound = true;
+          unitSelect.addEventListener('change', function () {
+            if (self._customDecorScene && self._customDecorFile) {
+              applyMeasuredSceneToInputs(self._customDecorScene, self._customDecorFile.name);
+            }
+          });
+        }
 
         // Parse and cache 3D Model if GLB / GLTF or pre-compiled SketchUp SKP
         if (ext === 'glb' || ext === 'gltf' || ext === 'obj' || ext === 'skp') {
@@ -6576,14 +6632,30 @@
             var slug = baseName.replace(/[\+\s\-]+/g, '_').replace(/[^\w\.]/g, '').replace(/_+/g, '_').replace(/^_|_$/g, '').toLowerCase();
             var matchedCatalog = (window.ORBIX_DECORS_CATALOG || []).find(function (it) {
               return (it.original_filename && it.original_filename.toLowerCase() === fileName.toLowerCase()) ||
-                (it.slug && (it.slug === slug || it.slug === slug + '_1' || slug === it.slug + '_1' || (slug.indexOf('chair') !== -1 && it.slug.indexOf('chair') !== -1))) ||
+                (it.slug && (it.slug === slug || it.slug === slug + '_1' || slug === it.slug + '_1')) ||
                 (it.name && it.name.toLowerCase() === baseName.toLowerCase());
             });
-            var targetModelUrl = matchedCatalog ? matchedCatalog.modelUrl : (slug.indexOf('chair') !== -1 ? 'assets/decors/chair_1.glb' : ('assets/decors/' + slug + '.glb'));
-            self._customDecorBlobUrl = targetModelUrl;
-            self._customDecorDataUrl = targetModelUrl;
-            self._customDecorModelId = targetModelUrl;
-            parseGLB(targetModelUrl);
+            if (matchedCatalog && matchedCatalog.modelUrl) {
+              self._customDecorBlobUrl = matchedCatalog.modelUrl;
+              self._customDecorDataUrl = matchedCatalog.modelUrl;
+              self._customDecorModelId = matchedCatalog.modelUrl;
+              if (matchedCatalog.dimensions) {
+                if (wInput) wInput.value = Math.round(matchedCatalog.dimensions.W || 600);
+                if (hInput) hInput.value = Math.round(matchedCatalog.dimensions.H || 800);
+                if (dInput) dInput.value = Math.round(matchedCatalog.dimensions.D || 600);
+              }
+              if (elevInput && matchedCatalog.elevation !== undefined) elevInput.value = matchedCatalog.elevation;
+              parseGLB(matchedCatalog.modelUrl, true);
+            } else {
+              // Raw .skp cannot be parsed directly in browser — guide user clearly to export as .GLB
+              if (statusEl) {
+                statusEl.style.background = '#fffbeb';
+                statusEl.style.borderColor = '#fde68a';
+                statusEl.style.color = '#92400e';
+                statusEl.innerHTML = '⚠️ <b>Raw .SKP file detected (' + fileName + '):</b> Browsers cannot read binary .skp geometry directly. Please export this model from SketchUp as <b>.GLB</b> for automatic exact W × H × D sizing &amp; 3D mesh, or enter manual W × H × D below.';
+                statusEl.style.display = 'block';
+              }
+            }
           } else {
             // Read ArrayBuffer for high-speed offline IndexedDB storage and direct GLTFLoader parsing
             var arrayReader = new FileReader();
@@ -6607,32 +6679,14 @@
                 var loader = new THREE.GLTFLoader();
                 loader.parse(buf, '', function (gltf) {
                   self._customDecorScene = gltf.scene;
-                  if (window.ArchitecturalRenderer) {
-                    window.ArchitecturalRenderer._gltfCache[mId] = gltf.scene;
-                    if (blobUrl) window.ArchitecturalRenderer._gltfCache[blobUrl] = gltf.scene;
-                    if (self._customDecorDataUrl) window.ArchitecturalRenderer._gltfCache[self._customDecorDataUrl] = gltf.scene;
+                  self._customDecorGltfJson = (gltf && gltf.parser && gltf.parser.json) || null;
+                  var archCtor = window.Orbix3D || window.ArchitecturalRenderer;
+                  if (archCtor && archCtor._gltfCache) {
+                    archCtor._gltfCache[mId] = gltf.scene;
+                    if (blobUrl) archCtor._gltfCache[blobUrl] = gltf.scene;
+                    if (self._customDecorDataUrl) archCtor._gltfCache[self._customDecorDataUrl] = gltf.scene;
                   }
-
-                  // Compute true natural bounding box
-                  gltf.scene.updateMatrixWorld(true);
-                  var bbox = new THREE.Box3().setFromObject(gltf.scene);
-                  var size = new THREE.Vector3();
-                  bbox.getSize(size);
-
-                  var maxDim = Math.max(size.x, size.y, size.z);
-                  var scale = (maxDim > 0.02 && maxDim < 15) ? 1000 : 1;
-                  var wMm = Math.round(size.x * scale);
-                  var hMm = Math.round(size.y * scale);
-                  var dMm = Math.round(size.z * scale);
-
-                  if (wMm > 50 && wInput) wInput.value = wMm;
-                  if (hMm > 50 && hInput) hInput.value = hMm;
-                  if (dMm > 50 && dInput) dInput.value = dMm;
-
-                  if (statusEl) {
-                    statusEl.innerHTML = '✅ 3D Model ready: <b>' + fileName + '</b> (' + (wMm || 600) + ' × ' + (hMm || 900) + ' × ' + (dMm || 600) + ' mm)';
-                    statusEl.style.display = 'block';
-                  }
+                  applyMeasuredSceneToInputs(gltf.scene, fileName, self._customDecorGltfJson);
                 }, function (parseErr) {
                   console.warn('[Orbix UI] GLTF buffer parse error:', parseErr);
                 });
@@ -6645,8 +6699,9 @@
             var reader = new FileReader();
             reader.onload = function (e) {
               self._customDecorDataUrl = e.target.result;
-              if (window.ArchitecturalRenderer && self._customDecorScene) {
-                window.ArchitecturalRenderer._gltfCache[self._customDecorDataUrl] = self._customDecorScene;
+              var archCtor = window.Orbix3D || window.ArchitecturalRenderer;
+              if (archCtor && archCtor._gltfCache && self._customDecorScene) {
+                archCtor._gltfCache[self._customDecorDataUrl] = self._customDecorScene;
               }
               if (self._lastPlacedDecorItem && self._lastPlacedDecorItem.id) {
                 self._lastPlacedDecorItem.modelUrl = self._customDecorDataUrl;
@@ -6656,61 +6711,44 @@
             reader.readAsDataURL(file);
           }
 
-          function parseGLB(targetUrl) {
+          function parseGLB(targetUrl, isCatalogMatch) {
             if (!window.THREE || !window.THREE.GLTFLoader) {
               if (typeof window.ensureGLTFLoader === 'function') {
-                window.ensureGLTFLoader(function () { parseGLB(targetUrl); });
+                window.ensureGLTFLoader(function () { parseGLB(targetUrl, isCatalogMatch); });
               } else {
-                setTimeout(function () { parseGLB(targetUrl); }, 80);
+                setTimeout(function () { parseGLB(targetUrl, isCatalogMatch); }, 80);
               }
               return;
             }
             var loader = new THREE.GLTFLoader();
             loader.load(targetUrl, function (gltf) {
               self._customDecorScene = gltf.scene;
-              if (window.ArchitecturalRenderer) {
-                window.ArchitecturalRenderer._gltfCache[targetUrl] = gltf.scene;
+              var archCtor = window.Orbix3D || window.ArchitecturalRenderer;
+              if (archCtor && archCtor._gltfCache) {
+                archCtor._gltfCache[targetUrl] = gltf.scene;
                 if (self._customDecorDataUrl) {
-                  window.ArchitecturalRenderer._gltfCache[self._customDecorDataUrl] = gltf.scene;
+                  archCtor._gltfCache[self._customDecorDataUrl] = gltf.scene;
                 }
               }
-
-              // Compute true natural bounding box
-              gltf.scene.updateMatrixWorld(true);
-              var bbox = new THREE.Box3().setFromObject(gltf.scene);
-              var size = new THREE.Vector3();
-              bbox.getSize(size);
-
-              // Detect units: if maximum dimension is < 15, model was designed in meters (e.g. 0.65m)
-              var maxDim = Math.max(size.x, size.y, size.z);
-              var scale = (maxDim > 0.02 && maxDim < 15) ? 1000 : 1;
-              var wMm = Math.round(size.x * scale);
-              var hMm = Math.round(size.y * scale);
-              var dMm = Math.round(size.z * scale);
-
-              if (wMm > 50 && wInput) wInput.value = wMm;
-              if (hMm > 50 && hInput) hInput.value = hMm;
-              if (dMm > 50 && dInput) dInput.value = dMm;
-
-              if (statusEl) {
-                statusEl.innerHTML = '✅ 3D Model ready: <b>' + fileName + '</b> (' + (wMm || 600) + ' × ' + (hMm || 900) + ' × ' + (dMm || 600) + ' mm)';
+              if (!isCatalogMatch) {
+                applyMeasuredSceneToInputs(gltf.scene, fileName);
+              } else if (statusEl) {
+                statusEl.style.background = '#f0fdf4';
+                statusEl.style.borderColor = '#bbf7d0';
+                statusEl.style.color = '#166534';
+                statusEl.innerHTML = '✅ Matched catalog 3D model: <b>' + fileName + '</b> (' + (wInput ? wInput.value : 600) + ' × ' + (hInput ? hInput.value : 800) + ' × ' + (dInput ? dInput.value : 600) + ' mm)';
                 statusEl.style.display = 'block';
               }
             }, undefined, function (err) {
               console.warn('[Orbix] GLTF parse error:', err);
               if (statusEl) {
-                statusEl.innerHTML = '✅ File loaded: <b>' + fileName + '</b> (' + ext.toUpperCase() + ')';
+                statusEl.style.background = '#fffbeb';
+                statusEl.style.borderColor = '#fde68a';
+                statusEl.style.color = '#92400e';
+                statusEl.innerHTML = '⚠️ Could not parse 3D geometry from <b>' + fileName + '</b>. Export as <b>.GLB</b> for exact W × H × D sizing.';
                 statusEl.style.display = 'block';
               }
             });
-          }
-
-          var targetUrlToParse = (ext === 'skp') ? self._customDecorBlobUrl : blobUrl;
-          if (targetUrlToParse && ext !== 'skp') {
-            parseGLB(targetUrlToParse);
-          } else if (statusEl && ext !== 'skp') {
-            statusEl.innerHTML = '✅ File loaded: <b>' + fileName + '</b> (' + ext.toUpperCase() + ')';
-            statusEl.style.display = 'block';
           }
         } else if (statusEl) {
           statusEl.innerHTML = '✅ Loaded <b>' + fileName + '</b> (' + (ext.toUpperCase()) + ') — Dimensions and elevation configured!';
@@ -6763,16 +6801,18 @@
 
           // Pre-cache into ArchitecturalRenderer._gltfCache BEFORE calling placeDecorItem
           // so synchronous addOrUpdateFurnitureMesh immediately finds and renders the real 3D mesh
-          if (self._customDecorScene && window.ArchitecturalRenderer) {
-            if (chosenModelUrl) window.ArchitecturalRenderer._gltfCache[chosenModelUrl] = self._customDecorScene;
-            if (chosenBlobUrl) window.ArchitecturalRenderer._gltfCache[chosenBlobUrl] = self._customDecorScene;
-            if (self._customDecorModelId) window.ArchitecturalRenderer._gltfCache[self._customDecorModelId] = self._customDecorScene;
+          var archCtorPre = window.Orbix3D || window.ArchitecturalRenderer;
+          if (self._customDecorScene && archCtorPre && archCtorPre._gltfCache) {
+            if (chosenModelUrl) archCtorPre._gltfCache[chosenModelUrl] = self._customDecorScene;
+            if (chosenBlobUrl) archCtorPre._gltfCache[chosenBlobUrl] = self._customDecorScene;
+            if (self._customDecorModelId) archCtorPre._gltfCache[self._customDecorModelId] = self._customDecorScene;
           }
 
           var placed = self.placeDecorItem({
             name: name,
             decorType: decType,
             dimensions: { W: w, H: h, D: d },
+            userEditedDims: true,
             elevation: elev,
             modelUrl: chosenModelUrl,
             blobUrl: chosenBlobUrl,
@@ -6783,13 +6823,13 @@
             if (self._customDecorBuffer && window.OrbixModelDB) {
               window.OrbixModelDB.save(placed.id, self._customDecorBuffer);
             }
-            if (self._customDecorScene && window.ArchitecturalRenderer) {
-              window.ArchitecturalRenderer._gltfCache[placed.id] = self._customDecorScene;
+            if (self._customDecorScene && archCtorPre && archCtorPre._gltfCache) {
+              archCtorPre._gltfCache[placed.id] = self._customDecorScene;
             }
           }
-          if (self._customDecorScene && window.ArchitecturalRenderer) {
-            if (chosenModelUrl) window.ArchitecturalRenderer._gltfCache[chosenModelUrl] = self._customDecorScene;
-            if (chosenBlobUrl) window.ArchitecturalRenderer._gltfCache[chosenBlobUrl] = self._customDecorScene;
+          if (self._customDecorScene && archCtorPre && archCtorPre._gltfCache) {
+            if (chosenModelUrl) archCtorPre._gltfCache[chosenModelUrl] = self._customDecorScene;
+            if (chosenBlobUrl) archCtorPre._gltfCache[chosenBlobUrl] = self._customDecorScene;
           }
           self.closeDecorModal();
         });
@@ -6814,6 +6854,13 @@
           e.preventDefault();
           e.stopPropagation();
 
+          if (ext === 'skp') {
+            if (typeof window.showToast === 'function') {
+              window.showToast('⚠️ Please export SketchUp models as .GLB before dragging in (browsers cannot parse raw .skp files).');
+            }
+            return;
+          }
+
           var fReader = new FileReader();
           fReader.onload = function (evt) {
             var buf = evt.target.result;
@@ -6832,33 +6879,32 @@
               loader.parse(dropBuf, '', function (gltf) {
                 var baseName = fName.replace(/\.[^/.]+$/, "");
                 var isChair = baseName.toLowerCase().indexOf('chair') !== -1 || baseName.toLowerCase().indexOf('seat') !== -1;
-                gltf.scene.updateMatrixWorld(true);
-                var bbox = new THREE.Box3().setFromObject(gltf.scene);
-                var sz = new THREE.Vector3();
-                bbox.getSize(sz);
-                var maxD = Math.max(sz.x, sz.y, sz.z);
-                var sc = (maxD > 0.02 && maxD < 15) ? 1000 : 1;
-                var wM = Math.round(sz.x * sc) || (isChair ? 650 : 900);
-                var hM = Math.round(sz.y * sc) || (isChair ? 980 : 850);
-                var dM = Math.round(sz.z * sc) || (isChair ? 650 : 700);
+                var archCtor = window.Orbix3D || window.ArchitecturalRenderer;
+                var measured = (archCtor && typeof archCtor.measureCleanGLB === 'function')
+                  ? archCtor.measureCleanGLB(gltf.scene, 'auto', gltf.parser && gltf.parser.json)
+                  : null;
+                var wM = measured ? measured.wMm : (isChair ? 650 : 900);
+                var hM = measured ? measured.hMm : (isChair ? 980 : 850);
+                var dM = measured ? measured.dMm : (isChair ? 650 : 700);
 
-                if (window.ArchitecturalRenderer) {
-                  window.ArchitecturalRenderer._gltfCache[mId] = gltf.scene;
+                if (archCtor && archCtor._gltfCache) {
+                  archCtor._gltfCache[mId] = gltf.scene;
                 }
                 var p = self.placeDecorItem({
                   name: baseName,
                   decorType: isChair ? 'chair' : 'general',
                   dimensions: { W: wM, H: hM, D: dM },
+                  userEditedDims: true,
                   elevation: 0,
                   modelUrl: mId,
                   modelFormat: 'glb'
                 });
                 if (p && p.id) {
                   if (window.OrbixModelDB) window.OrbixModelDB.save(p.id, dropBuf);
-                  if (window.ArchitecturalRenderer) window.ArchitecturalRenderer._gltfCache[p.id] = gltf.scene;
+                  if (archCtor && archCtor._gltfCache) archCtor._gltfCache[p.id] = gltf.scene;
                 }
                 if (typeof window.showToast === 'function') {
-                  window.showToast('🌿 Imported 3D Model: ' + baseName);
+                  window.showToast('🌿 Imported 3D Model: ' + baseName + ' (' + wM + ' × ' + hM + ' × ' + dM + ' mm)');
                 }
               });
             }
@@ -8806,12 +8852,15 @@
       var html = '<div class="boq-sheet">' +
         '<div class="boq-actions no-print">' +
         '<button class="btn" id="boqXlsxBtn" style="background:#107C41;color:#fff;border-color:#107C41;font-weight:600">📊 Download Excel (.xlsx)</button>' +
+        '<button class="btn" id="boqFactoryCutlistBtn" style="background:#1e3a8a;color:#fff;border-color:#1e3a8a;font-weight:600">🏭 Factory Cutlist &amp; Rates</button>' +
+        '<button class="btn" id="boqFactoryCsvBtn" style="background:#0f766e;color:#fff;border-color:#0f766e;font-weight:600">📥 Factory BOQ (.csv)</button>' +
         '<button class="btn" id="boqShareQuoteBtn" style="background:linear-gradient(135deg,#D90429,#9F021E);color:#fff;border-color:#9F021E;font-weight:700">🔐 Share Client Quote</button>' +
         '<button class="btn" id="boqQuoteHistoryBtn" style="background:#08231B;color:#fff;border-color:#08231B;font-weight:600">📋 Quote History</button>' +
         '<button class="btn" id="boqEditDetailsBtn" style="font-weight:600;border-color:#2563EB;color:#2563EB">✏️ Edit Client Details</button>' +
         '<button class="btn" id="boqLockVersionBtn">Issue Quotation Snapshot</button>' +
         '<button class="btn" id="boqToggleRateCardBtn">Configure Company Rates</button>' +
-        '</div>';
+        '</div>' +
+        '<div id="boqFactoryCutlistPanel" class="no-print" style="display:none;margin:12px 0;padding:14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;"></div>';
 
       // ── FLOOR PRICING SCOPE & FILTER BAR ──
       var allFloors = quote.allFloorsSummary || [];
@@ -9485,20 +9534,6 @@
 
       // Commercial Charges live input bindings
       var commInputs = boqEl.querySelectorAll('.comm-input');
-      commInputs.forEach(function (inp) {
-        inp.addEventListener('input', function () {
-          var key = inp.getAttribute('data-key');
-          if (!key) return;
-          var val = parseFloat(inp.value);
-          if (isNaN(val)) val = 0;
-
-          self.project.commercialCharges = self.project.commercialCharges || {};
-          self.project.commercialCharges[key] = val;
-          refreshCommercialDom();
-          self.saveToLocalStorage();
-        });
-      });
-
       // Enable / Disable toggles for Accessories, Appliances, Freight & GST
       var commToggles = boqEl.querySelectorAll('.comm-toggle');
       commToggles.forEach(function (chk) {
@@ -9586,6 +9621,157 @@
         });
       }
 
+      function ensureBOQEngine(cb) {
+        if (window.OrbixBOQEngine && window.OrbixA4Drawings) { cb(); return; }
+        if (window.OrbixAssetLoader && typeof window.OrbixAssetLoader.loadA4Drawings === 'function') {
+          window.OrbixAssetLoader.loadA4Drawings().then(function () { cb(); });
+        }
+      }
+
+      function getBOQProjectData() {
+        var pl = (self.project && self.project.plan) ? self.project.plan : {};
+        return {
+          project: self.project,
+          walls: pl.walls || [],
+          openings: pl.openings || [],
+          rooms: pl.rooms || [],
+          furniture: pl.furniture || []
+        };
+      }
+
+      function renderFactoryCutlistPanel() {
+        var panel = document.getElementById('boqFactoryCutlistPanel');
+        var eng = window.OrbixBOQEngine;
+        if (!panel || !eng) return;
+
+        var boq = eng.generateBOQ(getBOQProjectData());
+        var cfg = eng.config;
+        var r = cfg.rates;
+        var sum = boq.summary;
+
+        var yieldHtml = Object.keys(boq.nesting).map(function (bk) {
+          var g = boq.nesting[bk];
+          return '<span style="background:#e0f2fe;color:#0369a1;padding:4px 10px;border-radius:14px;font-size:12px;font-weight:700;">' +
+            bk + ': ' + g.sheetCount + ' sheets (' + g.yieldPercent + '% yield)' +
+            '</span>';
+        }).join(' ');
+
+        var sheetsHtml = '';
+        Object.keys(boq.nesting).forEach(function (bk) {
+          var g = boq.nesting[bk];
+          (g.sheets || []).forEach(function (sh) {
+            var offcutTxt = (sh.offcuts && sh.offcuts.length) ? (' · ' + sh.offcuts.length + ' reusable offcut(s)') : '';
+            sheetsHtml += '<div style="margin-bottom:12px;background:#fff;padding:10px;border:1px solid #e2e8f0;border-radius:6px;">' +
+              '<div style="font-size:12px;font-weight:700;color:#1e3a8a;margin-bottom:6px;">' + bk + ' — Sheet #' + sh.sheetNo + ' (' + sh.placements.length + ' parts, ' + g.yieldPercent + '% yield' + offcutTxt + ')</div>' +
+              eng.renderSheetSVG(sh) +
+              '</div>';
+          });
+        });
+
+        var cutRowsHtml = (boq.groupedCutlist || []).map(function (c) {
+          return '<tr>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;font-weight:700;">' + c.unitCode + '</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;">' + c.partName + '</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;font-size:11px;color:#475569;">' + c.boardKey + '</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;text-align:center;">' + c.qty + '</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">' + c.finH + ' × ' + c.finW + '</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;color:#1e3a8a;">' + c.cutL + ' × ' + c.cutW + '</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;font-size:11px;">' + c.edgeSummary + '</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:11px;">' + (c.grainLocked ? '🔒 Lock' : '↻ Free') + '</td>' +
+            '</tr>';
+        }).join('');
+
+        var rowsHtml = boq.lineItems.map(function (li) {
+          return '<tr>' +
+            '<td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;font-weight:700;">' + li.code + '</td>' +
+            '<td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;">' + li.desc + '</td>' +
+            '<td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">' + li.qty + ' ' + li.unit + '</td>' +
+            '<td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">₹ ' + Math.round(li.rate).toLocaleString('en-IN') + '</td>' +
+            '<td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">₹ ' + Math.round(li.amount).toLocaleString('en-IN') + '</td>' +
+            '</tr>';
+        }).join('');
+
+        panel.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
+          '<div style="font-size:15px;font-weight:800;color:#0f172a;">🏭 Factory 2D Guillotine Cutlist &amp; Unified BOQ</div>' +
+          '<div style="display:flex;gap:6px;">' +
+          '<button type="button" class="btn small" id="facExportNestDxfBtn" style="background:#1e3a8a;color:#fff;border-color:#1e3a8a;">📐 Nested CNC (.dxf)</button>' +
+          '<button type="button" class="btn small" id="facExportCsvBtn" style="background:#0f766e;color:#fff;border-color:#0f766e;">📥 Factory CSV</button>' +
+          '</div></div>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:12px;">' +
+          '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;"><div style="font-size:11px;color:#64748b;">Net Cut Panels</div><div style="font-size:16px;font-weight:800;color:#0f172a;">' + sum.totalPanels + ' pcs</div></div>' +
+          '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;"><div style="font-size:11px;color:#64748b;">8×4 Boards / Yield</div><div style="font-size:16px;font-weight:800;color:#1e3a8a;">' + sum.totalBoardsUsed + ' sheets · ' + (sum.overallYieldPercent || 0) + '%</div></div>' +
+          '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;"><div style="font-size:11px;color:#64748b;">Factory Cost (incl. GST)</div><div style="font-size:16px;font-weight:800;color:#0f766e;">₹ ' + sum.grandTotal.toLocaleString('en-IN') + '</div></div>' +
+          '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;"><div style="font-size:11px;color:#64748b;">Client Quote (' + sum.clientTier + ')</div><div style="font-size:16px;font-weight:800;color:#b91c1c;">₹ ' + (sum.clientGrandTotal || 0).toLocaleString('en-IN') + '</div></div>' +
+          '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:8px 10px;"><div style="font-size:11px;color:#166534;">Estimated Margin</div><div style="font-size:16px;font-weight:800;color:#166534;">' + (sum.marginPercent || 0) + '% (₹ ' + (sum.marginAmount || 0).toLocaleString('en-IN') + ')</div></div>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px;background:#fff;padding:10px;border:1px solid #e2e8f0;border-radius:6px;">' +
+          '<label style="font-size:11px;font-weight:600;color:#475569;">18mm BWP Rate (₹)<input type="number" id="facRateBwp" value="' + r.board_18mm_bwp + '" style="width:100%;margin-top:3px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"></label>' +
+          '<label style="font-size:11px;font-weight:600;color:#475569;">18mm HDHMR Rate (₹)<input type="number" id="facRateHdhmr" value="' + r.board_18mm_hdhmr + '" style="width:100%;margin-top:3px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"></label>' +
+          '<label style="font-size:11px;font-weight:600;color:#475569;">8mm Backer Rate (₹)<input type="number" id="facRateBacker" value="' + r.board_8mm_bwp + '" style="width:100%;margin-top:3px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"></label>' +
+          '<label style="font-size:11px;font-weight:600;color:#475569;">Saw Kerf (mm)<input type="number" id="facSawKerf" value="' + cfg.sawKerf + '" min="0" max="12" style="width:100%;margin-top:3px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"></label>' +
+          '<label style="font-size:11px;font-weight:600;color:#475569;">Lam. Wastage (%)<input type="number" id="facLamWastage" value="' + Math.round((cfg.laminateWastage - 1) * 100) + '" min="0" max="40" style="width:100%;margin-top:3px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"></label>' +
+          '<label style="font-size:11px;font-weight:600;color:#475569;">GST (%)<input type="number" id="facGstPct" value="' + cfg.gstPercent + '" min="0" max="28" style="width:100%;margin-top:3px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:4px;"></label>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' + yieldHtml + '</div>' +
+          '<div style="overflow-x:auto;margin-bottom:14px;">' +
+          '<table style="width:100%;border-collapse:collapse;font-size:12px;background:#fff;border:1px solid #e2e8f0;">' +
+          '<thead><tr style="background:#0f172a;color:#fff;"><th style="padding:6px 8px;text-align:left;">Code</th><th style="padding:6px 8px;text-align:left;">Description</th><th style="padding:6px 8px;text-align:right;">Qty</th><th style="padding:6px 8px;text-align:right;">Rate</th><th style="padding:6px 8px;text-align:right;">Amount</th></tr></thead>' +
+          '<tbody>' + rowsHtml + '</tbody>' +
+          '<tfoot><tr style="background:#f0fdf4;font-weight:800;"><td colspan="4" style="padding:8px;text-align:right;">Sub-Total: ₹ ' + sum.subTotal.toLocaleString('en-IN') + ' | GST (' + sum.gstPercent + '%): ₹ ' + sum.gstAmount.toLocaleString('en-IN') + '</td><td style="padding:8px;text-align:right;">₹ ' + sum.grandTotal.toLocaleString('en-IN') + '</td></tr></tfoot>' +
+          '</table></div>' +
+          '<div style="font-size:13px;font-weight:800;color:#0f172a;margin:8px 0 6px;">📋 Exact Panel Cutlist (Per-Edge PVC Banding Deducted)</div>' +
+          '<div style="max-height:260px;overflow:auto;margin-bottom:14px;border:1px solid #e2e8f0;border-radius:6px;">' +
+          '<table style="width:100%;border-collapse:collapse;font-size:11.5px;background:#fff;">' +
+          '<thead style="position:sticky;top:0;background:#1e293b;color:#fff;"><tr><th style="padding:5px 8px;text-align:left;">Unit</th><th style="padding:5px 8px;text-align:left;">Part</th><th style="padding:5px 8px;text-align:left;">Board</th><th style="padding:5px 8px;text-align:center;">Qty</th><th style="padding:5px 8px;text-align:right;">Finished (mm)</th><th style="padding:5px 8px;text-align:right;">Net Cut (mm)</th><th style="padding:5px 8px;text-align:left;">Edge Banding</th><th style="padding:5px 8px;text-align:center;">Grain</th></tr></thead>' +
+          '<tbody>' + cutRowsHtml + '</tbody>' +
+          '</table></div>' +
+          '<div style="font-size:13px;font-weight:800;color:#0f172a;margin:8px 0 6px;">📐 2440 × 1220 mm Guillotine Sheet Layouts (Green = Reusable Offcuts)</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:10px;max-height:520px;overflow:auto;">' + sheetsHtml + '</div>';
+
+        function bindTune(id, setter) {
+          var inp = document.getElementById(id);
+          if (inp) inp.addEventListener('change', function () {
+            var v = parseFloat(inp.value);
+            if (!isNaN(v) && v >= 0) { setter(v); renderFactoryCutlistPanel(); }
+          });
+        }
+        bindTune('facRateBwp', function (v) { r.board_18mm_bwp = v; });
+        bindTune('facRateHdhmr', function (v) { r.board_18mm_hdhmr = v; });
+        bindTune('facRateBacker', function (v) { r.board_8mm_bwp = v; });
+        bindTune('facSawKerf', function (v) { cfg.sawKerf = v; });
+        bindTune('facLamWastage', function (v) { cfg.laminateWastage = 1 + (v / 100); });
+        bindTune('facGstPct', function (v) { cfg.gstPercent = v; });
+
+        var dxfBtn = document.getElementById('facExportNestDxfBtn');
+        if (dxfBtn) dxfBtn.addEventListener('click', function () { eng.exportNestedDXF(getBOQProjectData()); });
+        var csvBtn = document.getElementById('facExportCsvBtn');
+        if (csvBtn) csvBtn.addEventListener('click', function () { eng.exportCSV(getBOQProjectData()); });
+      }
+
+      var facCutBtn = document.getElementById('boqFactoryCutlistBtn');
+      if (facCutBtn) {
+        facCutBtn.addEventListener('click', function () {
+          var panel = document.getElementById('boqFactoryCutlistPanel');
+          if (!panel) return;
+          if (panel.style.display === 'none') {
+            panel.style.display = 'block';
+            ensureBOQEngine(renderFactoryCutlistPanel);
+          } else {
+            panel.style.display = 'none';
+          }
+        });
+      }
+
+      var facCsvBtnTop = document.getElementById('boqFactoryCsvBtn');
+      if (facCsvBtnTop) {
+        facCsvBtnTop.addEventListener('click', function () {
+          ensureBOQEngine(function () {
+            if (window.OrbixBOQEngine) window.OrbixBOQEngine.exportCSV(getBOQProjectData());
+          });
+        });
+      }
+
       var shareQuoteBtn = document.getElementById('boqShareQuoteBtn');
       if (shareQuoteBtn && window.OrbixClientQuote) {
         shareQuoteBtn.addEventListener('click', function () {
@@ -9607,86 +9793,13 @@
       var editDetailsBtn = document.getElementById('boqEditDetailsBtn');
       if (editDetailsBtn) {
         editDetailsBtn.addEventListener('click', function () {
-          var modal = document.getElementById('editProjectMetaModal');
-          if (!modal) return;
-          var m = self.project.meta || {};
-          var clientInput = document.getElementById('editProjClient');
-          var contactInput = document.getElementById('editProjContact');
-          var locInput = document.getElementById('editProjLocation');
-          var bhSelect = document.getElementById('editProjBhName');
-          var dtInput = document.getElementById('editProjDateTime');
-          var cpInput = document.getElementById('editProjCpCode');
-
-          if (clientInput) clientInput.value = m.clientName || '';
-          if (contactInput) contactInput.value = m.phone || m.contactNumber || '';
-          if (locInput) locInput.value = m.siteAddress || m.siteLocation || m.location || '';
-          if (bhSelect) {
-            var existingBh = m.bhName || m.designerName || '';
-            if (window.OrbixProjects && typeof window.OrbixProjects.populateBhDropdown === 'function') {
-              window.OrbixProjects.populateBhDropdown(existingBh);
-            }
-            if (existingBh) bhSelect.value = existingBh;
+          if (window.OrbixProjects && typeof window.OrbixProjects.openEditProjectModal === 'function') {
+            window.OrbixProjects.openEditProjectModal(window.OrbixProjects.activeProjectId);
+            return;
           }
-          if (dtInput) dtInput.value = m.dateTime || (m.dateCreated ? self.formatDisplayDate(m.dateCreated, true) : '');
-          if (cpInput) cpInput.value = m.cpCode || m.quoteId || '';
-
-          modal.classList.add('is-open');
+          var modal = document.getElementById('editProjectMetaModal');
+          if (modal) modal.classList.add('is-open');
         });
-      }
-
-      var editForm = document.getElementById('editProjectMetaForm');
-      if (editForm && !editForm._hasBoundListener) {
-        editForm._hasBoundListener = true;
-        editForm.onsubmit = function (e) {
-          e.preventDefault();
-          var clientVal = (document.getElementById('editProjClient').value || '').trim();
-          var contactVal = (document.getElementById('editProjContact').value || '').trim();
-          var locVal = (document.getElementById('editProjLocation').value || '').trim();
-          var bhVal = (document.getElementById('editProjBhName').value || '').trim();
-          var dtVal = (document.getElementById('editProjDateTime').value || '').trim();
-          var cpVal = (document.getElementById('editProjCpCode').value || '').trim();
-
-          self.project.meta = self.project.meta || {};
-          self.project.meta.clientName = clientVal;
-          self.project.meta.phone = contactVal;
-          self.project.meta.contactNumber = contactVal;
-          self.project.meta.siteAddress = locVal;
-          self.project.meta.siteLocation = locVal;
-          self.project.meta.location = locVal;
-          self.project.meta.bhName = bhVal;
-          self.project.meta.designerName = bhVal;
-          self.project.meta.dateTime = dtVal;
-          self.project.meta.dateCreated = dtVal;
-          self.project.meta.cpCode = cpVal;
-          self.project.meta.quoteId = cpVal || self.project.meta.quoteId || 'CP-9042';
-
-          // Sync with active project in OrbixProjects
-          if (window.OrbixProjects) {
-            var actId = window.OrbixProjects.activeProjectId;
-            var curProj = (window.OrbixProjects.projects || []).find(function (p) { return p.id === actId; });
-            if (curProj) {
-              curProj.client = clientVal;
-              curProj.contact_number = contactVal;
-              curProj.location = locVal;
-              curProj.bh_name = bhVal;
-              curProj.date_time = dtVal;
-              curProj.cp_code = cpVal;
-              curProj.data = curProj.data || {};
-            }
-            window.OrbixProjects.saveActiveProject({
-              plan: self.project,
-              units: window.S ? window.S.units : []
-            });
-          }
-
-          self.saveToLocalStorage();
-          self.renderBOQ();
-          var modal = document.getElementById('editProjectMetaModal');
-          if (modal) modal.classList.remove('is-open');
-          if (window.OrbixProjects && window.OrbixProjects.showToast) {
-            window.OrbixProjects.showToast('Client details updated & saved!', 'success');
-          }
-        };
       }
 
       var resetFilterBtn = document.getElementById('boqResetFilterBtn');

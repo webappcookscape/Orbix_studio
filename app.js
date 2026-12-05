@@ -2229,7 +2229,7 @@
         }
       }
       var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      m = new THREE.MeshPhysicalMaterial({ map: t, roughness: kind === "terrazzo" ? 0.3 : 0.18, metalness: 0, clearcoat: kind === "terrazzo" ? 0.5 : 0.8, clearcoatRoughness: 0.15, envMapIntensity: 0.9 });
+      m = new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.75, metalness: 0, clearcoat: 0.0, clearcoatRoughness: 0.8, envMapIntensity: 0.25 });
       matCache[k] = m; return m;
     }
     /* ── contact darkening where wall meets floor ── */
@@ -4988,11 +4988,11 @@
 
     stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
-    // Hover feedback: show 'pointer' cursor over 3D furniture units when in interact mode (throttled to ~16 FPS to eliminate mouse drag lag)
+    // Hover feedback: show 'pointer' cursor over 3D furniture units when in rotate/interact mode (throttled to ~16 FPS to eliminate mouse drag lag)
     var lastHoverCheck = 0;
     stage.addEventListener("pointermove", function (e) {
       if (furnDrag || hDrag || Object.keys(pts).length > 0) return;
-      if (studioCamMode === 'interact' && GL.ok && GL.pickFurniture) {
+      if (studioCamMode !== 'pan' && GL.ok && GL.pickFurniture) {
         var now = performance.now();
         if (now - lastHoverCheck < 60) return;
         lastHoverCheck = now;
@@ -5240,8 +5240,8 @@
         }
       }
 
-      // 3. In "Move Unit" mode (studioCamMode === 'interact'), left-click-drag directly on a unit moves it inside the room with wall snatch
-      if (studioCamMode === 'interact' && GL.pickFurniture) {
+      // 3. Direct unit drag: left-click-drag directly on a unit moves it inside the room with wall snatch (empty space still orbits)
+      if (studioCamMode !== 'pan' && GL.pickFurniture) {
         var fHit = GL.pickFurniture(e.clientX, e.clientY);
         if (fHit && fHit.object && fHit.id) {
           var fObj = fHit.object;
@@ -7224,12 +7224,27 @@
     return 0;
   }
 
-  $("#frontBtn").addEventListener("click", function () {
+  function applyFrontCamera() {
     var rot = getActiveUnitRotation();
     cam.yaw = -(rot * 180 / Math.PI);
     cam.pitch = -2;
     camApply();
-  });
+  }
+  function applyIsoCamera() {
+    var rot = getActiveUnitRotation();
+    cam.yaw = -(rot * 180 / Math.PI) - 28;
+    cam.pitch = -12;
+    camApply();
+  }
+  function applySideCamera() {
+    var rot = getActiveUnitRotation();
+    cam.yaw = -(rot * 180 / Math.PI) - 90;
+    cam.pitch = -2;
+    camApply();
+  }
+
+  var frontBtnEl = $("#frontBtn");
+  if (frontBtnEl) frontBtnEl.addEventListener("click", applyFrontCamera);
 
   (function () {
     var b = $("#viewFocusUnitBtn"); if (!b) return;
@@ -7326,18 +7341,10 @@
       });
     }
   })();
-  $("#isoBtn").addEventListener("click", function () {
-    var rot = getActiveUnitRotation();
-    cam.yaw = -(rot * 180 / Math.PI) - 28;
-    cam.pitch = -12;
-    camApply();
-  });
-  $("#sideBtn").addEventListener("click", function () {
-    var rot = getActiveUnitRotation();
-    cam.yaw = -(rot * 180 / Math.PI) - 90;
-    cam.pitch = -2;
-    camApply();
-  });
+  var isoBtnEl = $("#isoBtn");
+  if (isoBtnEl) isoBtnEl.addEventListener("click", applyIsoCamera);
+  var sideBtnEl = $("#sideBtn");
+  if (sideBtnEl) sideBtnEl.addEventListener("click", applySideCamera);
 
   // Floating 3D Camera & Presentation HUD Wiring
   (function () {
@@ -7357,19 +7364,19 @@
     if (hudFront) {
       hudFront.addEventListener("click", function () {
         setActiveHudCam(hudFront);
-        var b = $("#frontBtn"); if (b) b.click();
+        applyFrontCamera();
       });
     }
     if (hudIso) {
       hudIso.addEventListener("click", function () {
         setActiveHudCam(hudIso);
-        var b = $("#isoBtn"); if (b) b.click();
+        applyIsoCamera();
       });
     }
     if (hudSide) {
       hudSide.addEventListener("click", function () {
         setActiveHudCam(hudSide);
-        var b = $("#sideBtn"); if (b) b.click();
+        applySideCamera();
       });
     }
     if (hudOpen) {
@@ -7726,6 +7733,32 @@
 
   /* nested DXF — panels + drill holes, CNC ready */
   function nestDXF() {
+    if (window.OrbixBOQEngine && window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan &&
+        Array.isArray(window.OrbixUI.project.plan.furniture) && window.OrbixUI.project.plan.furniture.length > 0) {
+      var boqEng = window.OrbixBOQEngine;
+      var pData = {
+        furniture: window.OrbixUI.project.plan.furniture,
+        walls: window.OrbixUI.project.plan.walls || [],
+        rooms: window.OrbixUI.project.plan.rooms || []
+      };
+      var ext = boqEng.extractAllPanels(pData);
+      var opt = boqEng.optimizeCutlist(ext.panels);
+      var dOpt = new Draw(), swOpt = boqEng.config.sheetW, shOpt = boqEng.config.sheetH, gapOpt = 260, oyOpt = 0;
+      Object.keys(opt).forEach(function (bk) {
+        var grp = opt[bk];
+        (grp.sheets || []).forEach(function (sh) {
+          dOpt.rect(0, oyOpt, swOpt, shOpt, "SHEET");
+          dOpt.text(0, oyOpt + shOpt + 70, bk + " - SHEET #" + sh.sheetNo + " (" + grp.yieldPercent + "%)", 60, "DIM", "start");
+          (sh.placements || []).forEach(function (pl) {
+            dOpt.rect(pl.x, oyOpt + pl.y, pl.w, pl.h, "PANEL");
+            dOpt.text(pl.x + pl.w / 2, oyOpt + pl.y + pl.h / 2, pl.unitCode + " " + pl.w + "x" + pl.h, 36, "DIM");
+          });
+          oyOpt -= (shOpt + gapOpt);
+        });
+      });
+      return drawDXF(dOpt);
+    }
+
     var n = nest(), d = new Draw(), SW = RATES.sheetW, SH = RATES.sheetH, gap = 260, oy = 0;
     n.groups.forEach(function (gr) {
       gr.sheets.forEach(function (sh) {

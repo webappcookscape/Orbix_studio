@@ -199,6 +199,20 @@
       add(3, "STANDARD");
       add(0, "ENDTAB");
 
+      // DIMSTYLE Table (for native AutoCAD DIMENSION entities)
+      add(0, "TABLE");
+      add(2, "DIMSTYLE");
+      add(70, 1);
+      add(0, "DIMSTYLE");
+      add(2, "STANDARD");
+      add(70, 0);
+      add(40, "1.0");
+      add(41, "12.0"); // DIMASZ arrow size
+      add(42, "4.0");  // DIMEXO ext line offset
+      add(44, "8.0");  // DIMEXE ext line extension
+      add(140, "20.0"); // DIMTXT text height
+      add(0, "ENDTAB");
+
       add(0, "ENDSEC"); // End TABLES
 
       // ── BLOCKS SECTION ──
@@ -254,6 +268,28 @@
             add(21, ent.y.toFixed(1));
             add(31, "0.0");
           }
+        } else if (ent.type === 'DIMENSION') {
+          var dimLabel = cleanStr(ent.label || "");
+          add(0, "DIMENSION");
+          add(8, ly);
+          add(3, "STANDARD");
+          add(10, ent.defX.toFixed(1));
+          add(20, ent.defY.toFixed(1));
+          add(30, "0.0");
+          add(11, ent.textX.toFixed(1));
+          add(21, ent.textY.toFixed(1));
+          add(31, "0.0");
+          add(70, ent.dimType !== undefined ? ent.dimType : 0);
+          if (dimLabel) {
+            add(1, dimLabel);
+          }
+          add(13, ent.ext1X.toFixed(1));
+          add(23, ent.ext1Y.toFixed(1));
+          add(33, "0.0");
+          add(14, ent.ext2X.toFixed(1));
+          add(24, ent.ext2Y.toFixed(1));
+          add(34, "0.0");
+          add(50, (ent.angle || 0).toFixed(1));
         }
       }
 
@@ -272,6 +308,15 @@
       var elements = [];
       var cadEntities = [];
       var activeLayer = 'OUTLINE';
+      var dimHStagger = false;
+
+      function escapeXML(s) {
+        return String(s === undefined || s === null ? '' : s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
 
       return {
         width: w,
@@ -326,7 +371,7 @@
           fill = fill || '#0f172a';
           var rotAttr = rot ? ' transform="rotate(' + rot + ' ' + x.toFixed(1) + ' ' + y.toFixed(1) + ')"' : '';
           var textAnchor = (align === 'center' || align === 'middle') ? 'middle' : (align === 'right' || align === 'end' ? 'end' : 'start');
-          elements.push('<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" font-size="' + size + '" font-weight="' + weight + '" text-anchor="' + textAnchor + '" fill="' + fill + '" font-family="Arial, Helvetica, sans-serif"' + rotAttr + '>' + str + '</text>');
+          elements.push('<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" font-size="' + size + '" font-weight="' + weight + '" text-anchor="' + textAnchor + '" fill="' + fill + '" font-family="Arial, Helvetica, sans-serif"' + rotAttr + '>' + escapeXML(str) + '</text>');
           cadEntities.push({
             type: 'TEXT',
             x: x, y: y,
@@ -338,36 +383,84 @@
             layer: layer || (activeLayer === 'TITLEBLOCK' ? 'TITLEBLOCK' : (activeLayer === 'DIMENSIONS' ? 'DIMENSIONS' : 'TEXT'))
           });
         },
-        // Dimension Line (Horizontal) with arrowheads and text
+        // Dimension Line (Horizontal): SVG visual lines + native AutoCAD DIMENSION entity in cadEntities
         dimH: function (x1, x2, y, label, offset, isAbove) {
           offset = offset || 0;
           var dimY = y + offset;
+          var span = Math.abs(x2 - x1);
+          var textX = (x1 + x2) / 2;
           var textY = isAbove ? dimY - 10 : dimY + 22;
           var prevLy = activeLayer;
           activeLayer = 'DIMENSIONS';
-          this.line(x1, y - 8, x1, dimY + 8, '#0f172a', 1.5, null, 'DIMENSIONS');
-          this.line(x2, y - 8, x2, dimY + 8, '#0f172a', 1.5, null, 'DIMENSIONS');
-          this.line(x1, dimY, x2, dimY, '#0f172a', 1.8, null, 'DIMENSIONS');
-          // Architectural cross ticks
-          this.line(x1 - 6, dimY - 6, x1 + 6, dimY + 6, '#0f172a', 2, null, 'DIMENSIONS');
-          this.line(x2 - 6, dimY - 6, x2 + 6, dimY + 6, '#0f172a', 2, null, 'DIMENSIONS');
-          this.text((x1 + x2) / 2, textY, label, 20, 'bold', 'middle', '#0f172a', 0, 'DIMENSIONS');
+          var pushSvgLine = function (lx1, ly1, lx2, ly2, sw) {
+            elements.push('<line x1="' + lx1.toFixed(1) + '" y1="' + ly1.toFixed(1) + '" x2="' + lx2.toFixed(1) + '" y2="' + ly2.toFixed(1) + '" stroke="#0f172a" stroke-width="' + sw + '" stroke-linecap="round"/>');
+          };
+          pushSvgLine(x1, y - 8, x1, dimY + 8, 1.5);
+          pushSvgLine(x2, y - 8, x2, dimY + 8, 1.5);
+          pushSvgLine(x1, dimY, x2, dimY, 1.8);
+          pushSvgLine(x1 - 6, dimY - 6, x1 + 6, dimY + 6, 2);
+          pushSvgLine(x2 - 6, dimY - 6, x2 + 6, dimY + 6, 2);
+          if (span < 110) {
+            dimHStagger = !dimHStagger;
+            var dirY = isAbove ? -1 : 1;
+            var step = dimHStagger ? 18 : 34;
+            var leaderDx = dimHStagger ? -16 : 16;
+            var leaderDy = dirY * step;
+            pushSvgLine(textX, dimY, textX + leaderDx, dimY + leaderDy, 1.2);
+            textX = textX + leaderDx;
+            textY = dimY + leaderDy + (dirY < 0 ? -4 : 16);
+          }
+          elements.push('<text x="' + textX.toFixed(1) + '" y="' + textY.toFixed(1) + '" font-size="20" font-weight="bold" text-anchor="middle" fill="#0f172a" font-family="Arial, Helvetica, sans-serif">' + escapeXML(label) + '</text>');
+          cadEntities.push({
+            type: 'DIMENSION',
+            dimType: 0,
+            angle: 0,
+            defX: x2,
+            defY: dimY,
+            textX: textX,
+            textY: textY,
+            ext1X: x1,
+            ext1Y: y,
+            ext2X: x2,
+            ext2Y: y,
+            label: String(label),
+            layer: 'DIMENSIONS'
+          });
           activeLayer = prevLy;
         },
-        // Dimension Line (Vertical) with arrowheads and text
+        // Dimension Line (Vertical): SVG visual lines + native AutoCAD DIMENSION entity in cadEntities
         dimV: function (y1, y2, x, label, offset, isLeft) {
           offset = offset || 0;
           var dimX = x + offset;
           var textX = isLeft ? dimX - 12 : dimX + 14;
+          var textY = (y1 + y2) / 2 + 7;
           var prevLy = activeLayer;
           activeLayer = 'DIMENSIONS';
-          this.line(x - 8, y1, dimX + 8, y1, '#0f172a', 1.5, null, 'DIMENSIONS');
-          this.line(x - 8, y2, dimX + 8, y2, '#0f172a', 1.5, null, 'DIMENSIONS');
-          this.line(dimX, y1, dimX, y2, '#0f172a', 1.8, null, 'DIMENSIONS');
-          // Architectural cross ticks
-          this.line(dimX - 6, y1 - 6, dimX + 6, y1 + 6, '#0f172a', 2, null, 'DIMENSIONS');
-          this.line(dimX - 6, y2 - 6, dimX + 6, y2 + 6, '#0f172a', 2, null, 'DIMENSIONS');
-          this.text(textX, (y1 + y2) / 2 + 7, label, 20, 'bold', isLeft ? 'end' : 'start', '#0f172a', 0, 'DIMENSIONS');
+          var pushSvgLine = function (lx1, ly1, lx2, ly2, sw) {
+            elements.push('<line x1="' + lx1.toFixed(1) + '" y1="' + ly1.toFixed(1) + '" x2="' + lx2.toFixed(1) + '" y2="' + ly2.toFixed(1) + '" stroke="#0f172a" stroke-width="' + sw + '" stroke-linecap="round"/>');
+          };
+          pushSvgLine(x - 8, y1, dimX + 8, y1, 1.5);
+          pushSvgLine(x - 8, y2, dimX + 8, y2, 1.5);
+          pushSvgLine(dimX, y1, dimX, y2, 1.8);
+          pushSvgLine(dimX - 6, y1 - 6, dimX + 6, y1 + 6, 2);
+          pushSvgLine(dimX - 6, y2 - 6, dimX + 6, y2 + 6, 2);
+          var tAnchor = isLeft ? 'end' : 'start';
+          elements.push('<text x="' + textX.toFixed(1) + '" y="' + textY.toFixed(1) + '" font-size="20" font-weight="bold" text-anchor="' + tAnchor + '" fill="#0f172a" font-family="Arial, Helvetica, sans-serif">' + escapeXML(label) + '</text>');
+          cadEntities.push({
+            type: 'DIMENSION',
+            dimType: 0,
+            angle: 90,
+            defX: dimX,
+            defY: y2,
+            textX: textX,
+            textY: (y1 + y2) / 2,
+            ext1X: x,
+            ext1Y: y1,
+            ext2X: x,
+            ext2Y: y2,
+            label: String(label),
+            layer: 'DIMENSIONS'
+          });
           activeLayer = prevLy;
         },
         polygon: function (pts, stroke, strokeWidth, fill, layer) {
@@ -490,6 +583,22 @@
                 size: ent.size,
                 align: ent.align,
                 rot: ent.rot,
+                layer: ent.layer
+              });
+            } else if (ent.type === 'DIMENSION') {
+              mapped.push({
+                type: 'DIMENSION',
+                dimType: ent.dimType,
+                angle: ent.angle,
+                defX: ent.defX + offsetX,
+                defY: H - ent.defY + offsetY,
+                textX: ent.textX + offsetX,
+                textY: H - ent.textY + offsetY,
+                ext1X: ent.ext1X + offsetX,
+                ext1Y: H - ent.ext1Y + offsetY,
+                ext2X: ent.ext2X + offsetX,
+                ext2Y: H - ent.ext2Y + offsetY,
+                label: ent.label,
                 layer: ent.layer
               });
             }
@@ -975,7 +1084,7 @@
         }
       });
 
-      // Draw Placed Modular Furniture Units with Cookscape CAD Symbols
+      // Draw Placed Modular Furniture Units with Cookscape CAD Symbols (supporting fn.rotY in SVG + DXF)
       furniture.forEach(function (fn, idx) {
         var pos = fn._renderPos || fn.pos || { x: 0, y: 0 };
         var px = pos.x || 0;
@@ -987,6 +1096,14 @@
         var uTag = fn.code || ('U' + (idx < 9 ? '0' : '') + (idx + 1));
         var isSink = fn.unitConfig && (fn.unitConfig.appliance === 'sink' || fn.unitConfig.hasSink);
         var isHob = fn.unitConfig && (fn.unitConfig.appliance === 'hob' || fn.unitConfig.hasHob);
+        var rotRad = parseFloat(fn.rotY) || 0;
+        var rotDeg = rotRad * 180 / Math.PI;
+        var hasRot = Math.abs(rotRad) > 0.001;
+        var startCadIdx = canvas.cadEntities.length;
+
+        if (hasRot) {
+          canvas.add('<g transform="rotate(' + rotDeg.toFixed(2) + ' ' + scPt.x.toFixed(1) + ' ' + scPt.y.toFixed(1) + ')">');
+        }
 
         // Unit Outer Body
         canvas.rect(scPt.x - fW / 2, scPt.y - fD / 2, fW, fD, '#000000', 2, '#ffffff');
@@ -1063,6 +1180,33 @@
 
         // Unit Dimensions Annotation
         canvas.text(scPt.x, scPt.y + fD / 2 + 60, Math.round(parseFloat(wDims.W) || 600) + 'x' + Math.round(parseFloat(wDims.D) || 600), 12, 'normal', 'middle', '#0f172a');
+
+        if (hasRot) {
+          canvas.add('</g>');
+          var cosA = Math.cos(rotRad);
+          var sinA = Math.sin(rotRad);
+          function rotPt(rx, ry) {
+            var dx = rx - scPt.x;
+            var dy = ry - scPt.y;
+            return { x: scPt.x + dx * cosA - dy * sinA, y: scPt.y + dx * sinA + dy * cosA };
+          }
+          for (var ci = startCadIdx; ci < canvas.cadEntities.length; ci++) {
+            var ent = canvas.cadEntities[ci];
+            if (ent.type === 'LINE') {
+              var rp1 = rotPt(ent.x1, ent.y1);
+              var rp2 = rotPt(ent.x2, ent.y2);
+              ent.x1 = rp1.x; ent.y1 = rp1.y;
+              ent.x2 = rp2.x; ent.y2 = rp2.y;
+            } else if (ent.type === 'CIRCLE') {
+              var rpc = rotPt(ent.cx, ent.cy);
+              ent.cx = rpc.x; ent.cy = rpc.y;
+            } else if (ent.type === 'TEXT') {
+              var rpt = rotPt(ent.x, ent.y);
+              ent.x = rpt.x; ent.y = rpt.y;
+              ent.rot = (ent.rot || 0) + rotDeg;
+            }
+          }
+        }
       });
 
       // Appliance / Special Equipment Floating Callouts (Dishwasher, Fridge, Floating Ledges)
@@ -1794,51 +1938,6 @@
     // DYNAMIC LOFT RUN PAGE
     // ─────────────────────────────────────────────────────────────────────────────
 
-    buildDynamicLoftPage: function (pageNum, totalPages, loftUnits, pData) {
-      var canvas = this.createVectorCanvas();
-      this.drawA4Template(canvas, pageNum, totalPages, 'CONTINUOUS LOFT RUN (ONLY SHUTTERING)');
-      this.drawProductionDetails(canvas);
-
-      var startX = 220;
-      var startY = 820;
-      var totalSpan = 0;
-      loftUnits.forEach(function (lu) {
-        var w = (lu.dimensions && lu.dimensions.W) ? parseFloat(lu.dimensions.W) : 600;
-        totalSpan += w;
-      });
-      totalSpan = Math.max(1200, totalSpan);
-      var loftH = (loftUnits[0] && loftUnits[0].dimensions && parseFloat(loftUnits[0].dimensions.H)) || 600;
-      var scale = Math.min(1700 / totalSpan, 380 / loftH, 0.45);
-
-      var spanW = totalSpan * scale;
-      var spanH = loftH * scale;
-
-      canvas.text(startX + spanW / 2, 380, 'CONTINUOUS LOFT RUN (ONLY SHUTTERING)', 34, 'bold', 'middle');
-      canvas.line(startX + spanW / 2 - 250, 400, startX + spanW / 2 + 250, 400, '#000000', 2.5);
-
-      canvas.rect(startX, startY - spanH, spanW, spanH, '#000000', 3, '#ffffff');
-
-      var curX = startX;
-      loftUnits.forEach(function (lu) {
-        var w = ((lu.dimensions && parseFloat(lu.dimensions.W)) || 600) * scale;
-        canvas.line(curX + w, startY - spanH, curX + w, startY, '#000000', 2);
-        canvas.text(curX + w / 2, startY - spanH / 2, lu.code || 'LOFT', 18, 'bold', 'middle');
-        curX += w;
-      });
-
-      canvas.dimH(startX, startX + spanW, startY + 80, String(Math.round(totalSpan)));
-      canvas.dimV(startY - spanH, startY, startX - 70, String(Math.round(loftH)), 0, true);
-
-      return this._wrapCanvas(canvas);
-    },
-
-    // ─────────────────────────────────────────────────────────────────────────────
-    // ─────────────────────────────────────────────────────────────────────────────
-    // POINT IN POLYGON SPATIAL HELPER
-    // ─────────────────────────────────────────────────────────────────────────────
-    // POINT IN POLYGON SPATIAL HELPER
-    // ─────────────────────────────────────────────────────────────────────────────
-    // POINT IN POLYGON SPATIAL HELPER
     // ─────────────────────────────────────────────────────────────────────────────
     // POINT IN POLYGON SPATIAL HELPER
     // ─────────────────────────────────────────────────────────────────────────────
@@ -2004,6 +2103,111 @@
     // ─────────────────────────────────────────────────────────────────────────────
     // COMBINED ELEVATION RUN SHEET (EXTERNAL & INTERNAL SIDE-BY-SIDE)
     // ─────────────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────────
+    // WALL-BY-WALL UNIT GROUPING HELPER (TRUE WALL-PROJECTED ELEVATIONS)
+    // ─────────────────────────────────────────────────────────────────────────────
+    groupUnitsByWall: function (walls, units) {
+      walls = walls || [];
+      units = units || [];
+      if (!units.length) return [];
+      if (!walls.length) {
+        return [{ wall: null, wallLabel: 'MAIN RUN', baseUnits: units.filter(function (u) { return !((u.elevation || (u.pos && u.pos.z) || 0) >= 1100); }), wallUnits: units.filter(function (u) { return ((u.elevation || (u.pos && u.pos.z) || 0) >= 1100); }), units: units }];
+      }
+
+      var wallBuckets = {};
+      var wallOrder = [];
+      var unattached = [];
+
+      units.forEach(function (fn) {
+        var pos = fn._renderPos || fn.pos || { x: 0, y: 0 };
+        var px = parseFloat(pos.x) || 0;
+        var py = parseFloat(pos.y) || 0;
+        var matchedWall = null;
+        var bestT = 0;
+
+        if (fn.wallId) {
+          matchedWall = walls.find(function (w) { return w && w.id === fn.wallId; }) || null;
+          if (matchedWall && matchedWall.start && matchedWall.end) {
+            var wdx0 = matchedWall.end.x - matchedWall.start.x;
+            var wdy0 = matchedWall.end.y - matchedWall.start.y;
+            var wLen0 = Math.hypot(wdx0, wdy0) || 1;
+            bestT = ((px - matchedWall.start.x) * (wdx0 / wLen0)) + ((py - matchedWall.start.y) * (wdy0 / wLen0));
+          }
+        }
+
+        if (!matchedWall) {
+          var bestPerp = 650.001;
+          for (var wi = 0; wi < walls.length; wi++) {
+            var w = walls[wi];
+            if (!w || !w.start || !w.end) continue;
+            var wdx = w.end.x - w.start.x;
+            var wdy = w.end.y - w.start.y;
+            var wLen = Math.hypot(wdx, wdy);
+            if (wLen < 1) continue;
+            var ux = wdx / wLen, uy = wdy / wLen;
+            var tAlong = (px - w.start.x) * ux + (py - w.start.y) * uy;
+            if (tAlong < -300 || tAlong > wLen + 300) continue;
+            var clampedT = Math.max(0, Math.min(wLen, tAlong));
+            var projX = w.start.x + ux * clampedT;
+            var projY = w.start.y + uy * clampedT;
+            var perpDist = Math.hypot(px - projX, py - projY);
+            if (perpDist < bestPerp) {
+              bestPerp = perpDist;
+              matchedWall = w;
+              bestT = tAlong;
+            }
+          }
+        }
+
+        if (matchedWall) {
+          var wKey = matchedWall.id || ('wall_' + walls.indexOf(matchedWall));
+          if (!wallBuckets[wKey]) {
+            wallBuckets[wKey] = { wall: matchedWall, entries: [] };
+            wallOrder.push(wKey);
+          }
+          wallBuckets[wKey].entries.push({ unit: fn, t: bestT });
+        } else {
+          unattached.push({ unit: fn, t: px });
+        }
+      });
+
+      function isWallMountedUnit(u) {
+        var c = (u.category || '').toLowerCase();
+        var n = (u.name || '').toLowerCase();
+        var elev = parseFloat(u.elevation !== undefined ? u.elevation : (u.pos && u.pos.z) || 0) || 0;
+        return elev >= 1100 || c.indexOf('wall') !== -1 || n.indexOf('wall unit') !== -1 || /^w(fm|u)/i.test(u.code || '');
+      }
+
+      var result = [];
+      wallOrder.forEach(function (wKey, idx) {
+        var bucket = wallBuckets[wKey];
+        bucket.entries.sort(function (a, b) { return a.t - b.t; });
+        var sortedUnits = bucket.entries.map(function (e) { return e.unit; });
+        var letter = String.fromCharCode(65 + (idx % 26));
+        result.push({
+          wall: bucket.wall,
+          wallLabel: 'WALL ' + letter,
+          units: sortedUnits,
+          baseUnits: sortedUnits.filter(function (u) { return !isWallMountedUnit(u); }),
+          wallUnits: sortedUnits.filter(function (u) { return isWallMountedUnit(u); })
+        });
+      });
+
+      if (unattached.length > 0) {
+        unattached.sort(function (a, b) { return a.t - b.t; });
+        var uUnits = unattached.map(function (e) { return e.unit; });
+        result.push({
+          wall: null,
+          wallLabel: result.length > 0 ? 'ISLAND / FREESTANDING RUN' : 'MAIN RUN',
+          units: uUnits,
+          baseUnits: uUnits.filter(function (u) { return !isWallMountedUnit(u); }),
+          wallUnits: uUnits.filter(function (u) { return isWallMountedUnit(u); })
+        });
+      }
+
+      return result;
+    },
+
     buildDynamicElevationRunSheet: function (pageNum, totalPages, baseUnits, wallUnits, pData, title, runOptions) {
       baseUnits = baseUnits || [];
       wallUnits = wallUnits || [];
@@ -2041,6 +2245,24 @@
       canvas.text(extStartX + (maxSpanW * scale) / 2, 260, 'EXTERNAL VIEW', 30, 'bold', 'middle', '#000000');
       canvas.line(extStartX + (maxSpanW * scale) / 2 - 140, 274, extStartX + (maxSpanW * scale) / 2 + 140, 274, '#000000', 2);
 
+      var maxBaseH = 0;
+      baseUnits.forEach(function (u) {
+        var bh = (u.dimensions && parseFloat(u.dimensions.H)) || 720;
+        if (bh > maxBaseH) maxBaseH = bh;
+      });
+      if (maxBaseH <= 0) maxBaseH = 720;
+
+      var minWallElev = Infinity;
+      var maxWallTop = 0;
+      wallUnits.forEach(function (wu) {
+        var wElev = parseFloat(wu.elevation !== undefined ? wu.elevation : (wu.pos && wu.pos.z));
+        if (!isFinite(wElev) || wElev <= 0) wElev = 1460;
+        var wh = (wu.dimensions && parseFloat(wu.dimensions.H)) || 720;
+        if (wElev < minWallElev) minWallElev = wElev;
+        if (wElev + wh > maxWallTop) maxWallTop = wElev + wh;
+      });
+      if (!isFinite(minWallElev)) minWallElev = 1460;
+
       // Plinth
       var plinthH = 110 * scale;
       canvas.rect(extStartX, baseY, maxSpanW * scale, plinthH, '#000000', 2, '#e2e8f0');
@@ -2049,16 +2271,18 @@
       // Continuous Granite Countertop
       var granH = 40 * scale;
       var grOverhang = 20 * scale;
-      canvas.rect(extStartX - grOverhang, baseY - 720 * scale - granH, maxSpanW * scale + 2 * grOverhang, granH, '#000000', 2, '#1e293b');
-      canvas.text(extStartX + (maxSpanW * scale) / 2, baseY - 720 * scale - granH / 2 + 3, 'GRANITE TOP (40mm NOSE)', 11, 'bold', 'middle', '#ffffff');
+      canvas.rect(extStartX - grOverhang, baseY - maxBaseH * scale - granH, maxSpanW * scale + 2 * grOverhang, granH, '#000000', 2, '#1e293b');
+      canvas.text(extStartX + (maxSpanW * scale) / 2, baseY - maxBaseH * scale - granH / 2 + 3, 'GRANITE TOP (40mm NOSE)', 11, 'bold', 'middle', '#ffffff');
 
       // Base Cabinets (External)
       var curX = extStartX;
+      var applianceCenters = [];
       baseUnits.forEach(function (bu) {
         var w = ((bu.dimensions && parseFloat(bu.dimensions.W)) || 600) * scale;
         var h = ((bu.dimensions && parseFloat(bu.dimensions.H)) || 720) * scale;
         var uCfg = bu.unitConfig || {};
         var uTag = bu.code || 'BU';
+        var bNameL = (bu.name || '').toLowerCase();
 
         canvas.rect(curX, baseY - h, w, h, '#000000', 2, '#f8fafc');
 
@@ -2080,17 +2304,23 @@
           }
         }
 
-        if (uCfg.hasSink || (bu.name && bu.name.toLowerCase().indexOf('sink') !== -1)) {
+        if (uCfg.hasSink || bNameL.indexOf('sink') !== -1) {
           canvas.rect(curX + 15, baseY - h - granH - 10, w - 30, 10, '#0284c7', 1.5, '#f0f9ff');
           canvas.text(curX + w / 2, baseY - h / 2 + 5, 'SINK', 14, 'bold', 'middle', '#0369a1');
-        } else if (uCfg.hasHob || (bu.name && bu.name.toLowerCase().indexOf('hob') !== -1)) {
+          applianceCenters.push({ cx: curX + w / 2, label: 'SINK CL' });
+        } else if (uCfg.hasHob || bNameL.indexOf('hob') !== -1 || bNameL.indexOf('stove') !== -1) {
           canvas.circle(curX + w / 2 - 12, baseY - h - granH - 8, 4, '#b45309', 2, '#fffbeb');
           canvas.circle(curX + w / 2 + 12, baseY - h - granH - 8, 4, '#b45309', 2, '#fffbeb');
           canvas.text(curX + w / 2, baseY - h / 2 + 5, 'HOB', 14, 'bold', 'middle', '#b45309');
+          applianceCenters.push({ cx: curX + w / 2, label: 'HOB CL' });
+        } else if (uCfg.appliance || /dishwasher|microwave|oven|fridge|chimney/i.test(bNameL)) {
+          var appTag = /dish/i.test(bNameL) ? 'DW CL' : (/micro|oven/i.test(bNameL) ? 'OVEN CL' : 'APP CL');
+          applianceCenters.push({ cx: curX + w / 2, label: appTag });
         }
 
         canvas.text(curX + w / 2, baseY - 14, uTag, 13, 'bold', 'middle', '#64748b');
-        canvas.dimH(curX, curX + w, baseY + plinthH + 30, String(Math.round(w / scale)));
+        // Tier 1: Individual Carcass Width
+        canvas.dimH(curX, curX + w, baseY + plinthH + 28, String(Math.round(w / scale)));
         curX += w;
       });
 
@@ -2099,7 +2329,10 @@
       wallUnits.forEach(function (wu) {
         var w = ((wu.dimensions && parseFloat(wu.dimensions.W)) || 600) * scale;
         var h = ((wu.dimensions && parseFloat(wu.dimensions.H)) || 720) * scale;
-        var wallY = baseY - 1460 * scale;
+        var wElev = parseFloat(wu.elevation !== undefined ? wu.elevation : (wu.pos && wu.pos.z));
+        if (!isFinite(wElev) || wElev <= 0) wElev = 1460;
+        var wallY = baseY - (wElev - 110) * scale - h;
+        if (wElev >= 1100) wallY = baseY - wElev * scale;
         var uTag = wu.code || 'WU';
 
         canvas.rect(curWX, wallY, w, h, '#000000', 2, '#f8fafc');
@@ -2115,13 +2348,30 @@
 
       // Side Fillers
       var fillerW = 50 * scale;
-      canvas.rect(extStartX - fillerW, baseY - 720 * scale, fillerW, 720 * scale, '#000000', 1.5, '#f1f5f9');
-      canvas.text(extStartX - fillerW / 2, baseY - 360 * scale, '50BS', 12, 'bold', 'middle', '#0f172a', -90);
+      canvas.rect(extStartX - fillerW, baseY - maxBaseH * scale, fillerW, maxBaseH * scale, '#000000', 1.5, '#f1f5f9');
+      canvas.text(extStartX - fillerW / 2, baseY - (maxBaseH * scale) / 2, '50BS', 12, 'bold', 'middle', '#0f172a', -90);
 
-      // Overall External Dimensions
-      canvas.dimH(extStartX, extStartX + maxSpanW * scale, baseY + plinthH + 65, String(Math.round(maxSpanW)) + ' OVERALL');
-      canvas.dimV(baseY - 720 * scale, baseY, extStartX - 60, '720', 0, true);
-      canvas.dimV(baseY - 1460 * scale, baseY, extStartX - 100, '1460', 0, true);
+      // 3-Tier External Dimension Chains:
+      // Tier 2: Appliance / Sink / Hob Centerlines from Nearest Wall Corner (for plumbers & electricians)
+      var rightWallX = extStartX + maxSpanW * scale;
+      applianceCenters.forEach(function (ac) {
+        var distLeftMm = Math.round((ac.cx - extStartX) / scale);
+        var distRightMm = Math.round((rightWallX - ac.cx) / scale);
+        var useLeft = distLeftMm <= distRightMm;
+        var anchorX = useLeft ? extStartX : rightWallX;
+        var distMm = useLeft ? distLeftMm : distRightMm;
+        // Centerline vertical dashed reference
+        canvas.line(ac.cx, baseY - maxBaseH * scale - granH - 20, ac.cx, baseY + plinthH + 72, '#0284c7', 1.2, '6,4', 'DIMENSIONS');
+        canvas.dimH(Math.min(anchorX, ac.cx), Math.max(anchorX, ac.cx), baseY + plinthH + 72, ac.label + ' ' + distMm);
+      });
+
+      // Tier 3: Overall Wall-to-Wall Span
+      var tier3Y = applianceCenters.length > 0 ? (baseY + plinthH + 116) : (baseY + plinthH + 72);
+      canvas.dimH(extStartX, extStartX + maxSpanW * scale, tier3Y, String(Math.round(maxSpanW)) + ' OVERALL');
+      canvas.dimV(baseY - maxBaseH * scale, baseY, extStartX - 60, String(Math.round(maxBaseH)), 0, true);
+      if (wallUnits.length > 0) {
+        canvas.dimV(baseY - minWallElev * scale, baseY, extStartX - 105, String(Math.round(minWallElev)), 0, true);
+      }
 
       // ── RIGHT: INTERNAL VIEW ──
       canvas.text(intStartX + (maxSpanW * scale) / 2, 260, 'INTERNAL VIEW', 30, 'bold', 'middle', '#000000');
@@ -2132,7 +2382,7 @@
       canvas.text(intStartX + (maxSpanW * scale) / 2, baseY + plinthH / 2 + 5, '110 RCC BASE', 14, 'bold', 'middle', '#334155');
 
       // Granite on Internal
-      canvas.rect(intStartX - grOverhang, baseY - 720 * scale - granH, maxSpanW * scale + 2 * grOverhang, granH, '#000000', 2, '#1e293b');
+      canvas.rect(intStartX - grOverhang, baseY - maxBaseH * scale - granH, maxSpanW * scale + 2 * grOverhang, granH, '#000000', 2, '#1e293b');
 
       // Base Cabinets (Internal open carcass)
       var curIX = intStartX;
@@ -2160,9 +2410,21 @@
           canvas.rect(curIX + w / 2 - 25, baseY - h + 20, 50, h - 35, '#0284c7', 1.5, '#f0f9ff');
           canvas.text(curIX + w / 2, baseY - h / 2, 'PLUMBING CUTAWAY', 12, 'bold', 'middle', '#0369a1');
         } else {
-          canvas.rect(curIX + gThk, baseY - h / 2 - gThk / 2, w - 2 * gThk, gThk, '#000000', 1, '#cbd5e1');
-          canvas.dimInternalV(curIX + w / 2, baseY - h + gThk, baseY - h / 2 - gThk / 2, '340 CLR');
-          canvas.dimInternalV(curIX + w / 2, baseY - h / 2 + gThk / 2, baseY - gThk, '340 CLR');
+          var shelves = (uCfg.shelves !== undefined && uCfg.shelves !== null) ? Math.max(0, parseInt(uCfg.shelves, 10)) : 1;
+          var hMm = (bu.dimensions && parseFloat(bu.dimensions.H)) || 720;
+          var clrMm = Math.round((hMm - (shelves + 2) * 18) / (shelves + 1));
+          var innerTop = baseY - h + gThk;
+          var innerBot = baseY - gThk;
+          var stepH = (innerBot - innerTop) / (shelves + 1);
+          for (var shIdx = 1; shIdx <= shelves; shIdx++) {
+            var shY = innerTop + shIdx * stepH;
+            canvas.rect(curIX + gThk, shY - gThk / 2, w - 2 * gThk, gThk, '#000000', 1, '#cbd5e1');
+          }
+          for (var cIdx = 0; cIdx <= shelves; cIdx++) {
+            var cTop = innerTop + cIdx * stepH + (cIdx > 0 ? gThk / 2 : 0);
+            var cBot = innerTop + (cIdx + 1) * stepH - (cIdx < shelves ? gThk / 2 : 0);
+            canvas.dimInternalV(curIX + w / 2, cTop, cBot, clrMm + ' CLR');
+          }
         }
 
         canvas.dimH(curIX, curIX + w, baseY + plinthH + 30, String(Math.round(w / scale)));
@@ -2174,20 +2436,156 @@
       wallUnits.forEach(function (wu) {
         var w = ((wu.dimensions && parseFloat(wu.dimensions.W)) || 600) * scale;
         var h = ((wu.dimensions && parseFloat(wu.dimensions.H)) || 720) * scale;
-        var wallY = baseY - 1460 * scale;
+        var wElev = parseFloat(wu.elevation !== undefined ? wu.elevation : (wu.pos && wu.pos.z));
+        if (!isFinite(wElev) || wElev <= 0) wElev = 1460;
+        var wallY = baseY - wElev * scale;
         var gThk = Math.max(3, 18 * scale);
+        var wShelves = (wu.unitConfig && wu.unitConfig.shelves !== undefined) ? Math.max(0, parseInt(wu.unitConfig.shelves, 10)) : 1;
+        var whMm = (wu.dimensions && parseFloat(wu.dimensions.H)) || 720;
+        var wClrMm = Math.round((whMm - (wShelves + 2) * 18) / (wShelves + 1));
 
         canvas.rect(curIWX, wallY, w, h, '#000000', 2, '#ffffff');
         canvas.rect(curIWX, wallY, gThk, h, '#000000', 1, '#f1f5f9');
         canvas.rect(curIWX + w - gThk, wallY, gThk, h, '#000000', 1, '#f1f5f9');
         canvas.rect(curIWX + gThk, wallY + h - gThk, w - 2 * gThk, gThk, '#000000', 1, '#f1f5f9');
-        canvas.rect(curIWX + gThk, wallY + h / 2 - gThk / 2, w - 2 * gThk, gThk, '#000000', 1, '#cbd5e1');
-        canvas.text(curIWX + w / 2, wallY + h / 2 + 5, wu.code || 'WU', 14, 'bold', 'middle', '#334155');
+        var wStepH = (h - 2 * gThk) / (wShelves + 1);
+        for (var wsIdx = 1; wsIdx <= wShelves; wsIdx++) {
+          canvas.rect(curIWX + gThk, wallY + gThk + wsIdx * wStepH - gThk / 2, w - 2 * gThk, gThk, '#000000', 1, '#cbd5e1');
+        }
+        canvas.text(curIWX + w / 2, wallY + h / 2 + 5, (wu.code || 'WU') + ' (' + wClrMm + ' CLR)', 12, 'bold', 'middle', '#334155');
         canvas.dimH(curIWX, curIWX + w, wallY - 25, String(Math.round(w / scale)));
         curIWX += w;
       });
 
       canvas.dimH(intStartX, intStartX + maxSpanW * scale, baseY + plinthH + 65, String(Math.round(maxSpanW)) + ' OVERALL');
+
+      return this._wrapCanvas(canvas);
+    },
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // CROSS-SECTION VIEW SHEET (SECTION A-A' & SECTION B-B' SIDE-PROFILE CUT)
+    // Shows 20mm countertop overhang, 600mm backsplash, 350mm vs 600mm depth setback, & 20mm plinth toe-kick
+    // ─────────────────────────────────────────────────────────────────────────────
+    buildCrossSectionSheet: function (pageNum, totalPages, baseUnits, wallUnits, pData) {
+      baseUnits = baseUnits || [];
+      wallUnits = wallUnits || [];
+      var canvas = this.createVectorCanvas();
+      var m = this.meta;
+      this.drawA4Template(canvas, pageNum, totalPages, (m.dwgTitle || 'KITCHEN') + " — CROSS-SECTION A-A' & B-B' (SIDE PROFILE)");
+
+      var baseD = 600;
+      var baseH = 720;
+      var wallD = 350;
+      var wallH = 720;
+      var wallElev = 1460;
+      if (baseUnits.length > 0 && baseUnits[0].dimensions) {
+        baseD = parseFloat(baseUnits[0].dimensions.D) || 600;
+        baseH = parseFloat(baseUnits[0].dimensions.H) || 720;
+      }
+      if (wallUnits.length > 0 && wallUnits[0].dimensions) {
+        wallD = parseFloat(wallUnits[0].dimensions.D) || 350;
+        wallH = parseFloat(wallUnits[0].dimensions.H) || 720;
+        var we = parseFloat(wallUnits[0].elevation !== undefined ? wallUnits[0].elevation : (wallUnits[0].pos && wallUnits[0].pos.z));
+        if (isFinite(we) && we > 0) wallElev = we;
+      }
+
+      var plinthMm = 110;
+      var granMm = 40;
+      var overhangMm = 20;
+      var toeKickMm = 20;
+      var backsplashMm = Math.max(450, Math.round(wallElev - (plinthMm + baseH + granMm)));
+      var setbackMm = Math.max(0, Math.round(baseD - wallD));
+
+      var specs = [
+        { label: 'SECTION CUT', val: "A-A' COUNTER & WALL / B-B' SERVICE" },
+        { label: 'BASE DEPTH', val: baseD + ' mm (incl. 18mm Shutter)' },
+        { label: 'WALL DEPTH', val: wallD + ' mm (' + setbackMm + ' mm Setback)' },
+        { label: 'OVERHANG', val: overhangMm + ' mm Countertop Nose' },
+        { label: 'BACKSPLASH', val: backsplashMm + ' mm Dado Clearance' },
+        { label: 'PLINTH', val: plinthMm + ' mm RCC / ' + toeKickMm + ' mm Toe-Kick' }
+      ];
+      this.drawProductionDetails(canvas, specs);
+
+      var sc = 0.38;
+      var floorY = 1480;
+      var wallBackX = 420;
+      var wallThk = 150 * sc;
+
+      function drawSectionCut(originX, secTitle, includeLoft) {
+        var wFaceX = originX + wallThk;
+        var totalH = (wallElev + wallH + (includeLoft ? 600 : 120)) * sc;
+
+        canvas.text(originX + 180, 260, secTitle, 28, 'bold', 'middle', '#000000');
+        canvas.line(originX + 40, 274, originX + 320, 274, '#000000', 2);
+
+        // Floor & Masonry Wall Cut
+        canvas.line(originX - 40, floorY, originX + (baseD + 220) * sc, floorY, '#0f172a', 3);
+        canvas.rect(originX, floorY - totalH, wallThk, totalH, '#000000', 2, '#e2e8f0');
+        for (var hy = floorY - totalH + 14; hy < floorY; hy += 18) {
+          canvas.line(originX, hy, originX + wallThk, hy - 12, '#94a3b8', 1);
+        }
+        canvas.text(originX + wallThk / 2, floorY - totalH / 2, '150 WALL', 12, 'bold', 'middle', '#475569', -90);
+
+        // 1. Plinth with 20mm Toe-Kick Setback
+        var plH = plinthMm * sc;
+        var plD = (baseD - toeKickMm) * sc;
+        var baseTopY = floorY - plH - baseH * sc;
+        canvas.rect(wFaceX, floorY - plH, plD, plH, '#000000', 2, '#cbd5e1');
+        canvas.text(wFaceX + plD / 2, floorY - plH / 2 + 4, 'PLINTH', 11, 'bold', 'middle', '#334155');
+
+        // 2. Base Carcass + 18mm Shutter
+        var bW = baseD * sc;
+        var bH = baseH * sc;
+        var shThk = Math.max(4, 18 * sc);
+        canvas.rect(wFaceX, baseTopY, bW - shThk, bH, '#000000', 2, '#ffffff');
+        canvas.rect(wFaceX + bW - shThk, baseTopY, shThk, bH, '#000000', 1.8, '#f1f5f9');
+        canvas.rect(wFaceX + shThk, baseTopY + bH / 2 - 3, bW - 2 * shThk, 6, '#000000', 1, '#cbd5e1');
+        canvas.text(wFaceX + (bW - shThk) / 2, baseTopY + bH / 4, 'BASE CARCASS', 12, 'bold', 'middle', '#475569');
+
+        // 3. Granite Countertop with 20mm Front Overhang
+        var grH = granMm * sc;
+        var ovW = overhangMm * sc;
+        canvas.rect(wFaceX, baseTopY - grH, bW + ovW, grH, '#000000', 2, '#1e293b');
+        canvas.text(wFaceX + (bW + ovW) / 2, baseTopY - grH / 2 + 3, 'GRANITE', 10, 'bold', 'middle', '#ffffff');
+
+        // 4. Backsplash / Dado Zone
+        var wallUnitBotY = floorY - wallElev * sc;
+        var wallUnitTopY = wallUnitBotY - wallH * sc;
+        canvas.rect(wFaceX, wallUnitBotY, 8 * sc, (baseTopY - grH) - wallUnitBotY, '#0284c7', 1.5, '#e0f2fe');
+        canvas.text(wFaceX + 42, (wallUnitBotY + baseTopY - grH) / 2, 'DADO ' + backsplashMm, 12, 'bold', 'start', '#0369a1');
+
+        // 5. Wall Unit (350mm Depth Setback vs 600mm Base)
+        var wuD = wallD * sc;
+        canvas.rect(wFaceX, wallUnitTopY, wuD - shThk, wallH * sc, '#000000', 2, '#ffffff');
+        canvas.rect(wFaceX + wuD - shThk, wallUnitTopY, shThk, wallH * sc, '#000000', 1.8, '#f1f5f9');
+        canvas.rect(wFaceX + shThk, (wallUnitTopY + wallUnitBotY) / 2 - 3, wuD - 2 * shThk, 6, '#000000', 1, '#cbd5e1');
+        canvas.text(wFaceX + (wuD - shThk) / 2, (wallUnitTopY + wallUnitBotY) / 2 - 22, 'WALL UNIT', 11, 'bold', 'middle', '#475569');
+
+        // 6. Optional Loft Unit in Section B-B'
+        if (includeLoft) {
+          var loftH = 600 * sc;
+          var loftD = baseD * sc;
+          canvas.rect(wFaceX, wallUnitTopY - loftH, loftD - shThk, loftH, '#000000', 2, '#f8fafc');
+          canvas.rect(wFaceX + loftD - shThk, wallUnitTopY - loftH, shThk, loftH, '#000000', 1.8, '#e2e8f0');
+          canvas.text(wFaceX + loftD / 2, wallUnitTopY - loftH / 2 + 4, 'LOFT (' + baseD + 'D)', 12, 'bold', 'middle', '#334155');
+        }
+
+        // Key Section Dimensions (Native DXF DIMENSION + SVG)
+        canvas.dimH(wFaceX, wFaceX + wuD, wallUnitTopY - 35, String(Math.round(wallD)), 0, true);
+        canvas.dimH(wFaceX + wuD, wFaceX + bW, wallUnitBotY + 35, String(setbackMm) + ' SETBACK');
+        canvas.dimH(wFaceX + bW, wFaceX + bW + ovW, baseTopY - grH - 25, String(overhangMm) + ' OH', 0, true);
+        canvas.dimH(wFaceX + plD, wFaceX + bW, floorY + 25, String(toeKickMm) + ' TK');
+        canvas.dimH(wFaceX, wFaceX + bW, floorY + 68, String(Math.round(baseD)) + ' BASE');
+
+        var dimRightX = wFaceX + bW + ovW + 45;
+        canvas.dimV(floorY - plH, floorY, dimRightX, String(plinthMm));
+        canvas.dimV(baseTopY, floorY - plH, dimRightX, String(Math.round(baseH)));
+        canvas.dimV(wallUnitBotY, baseTopY - grH, dimRightX, String(backsplashMm));
+        canvas.dimV(wallUnitTopY, wallUnitBotY, dimRightX, String(Math.round(wallH)));
+      }
+
+      drawSectionCut(wallBackX, "SECTION A-A' (BASE & WALL)", false);
+      drawSectionCut(1280, "SECTION B-B' (FULL HEIGHT / LOFT)", true);
 
       return this._wrapCanvas(canvas);
     },
@@ -2614,13 +3012,19 @@
         hcX += c.w;
       });
 
+      var hwSched = MaterialEngine.generateHardwareSchedule(furniture.length ? furniture : items);
+      var hasPooja = items.some(function (u) {
+        return (u.unitConfig && u.unitConfig.isPooja) || /pooja/i.test(u.name || '') || /^pu/i.test(u.code || '');
+      });
       var hardwareRows = [
-        ['Concealed Soft-Close Hinges', 'EBCO 110° Soft-Closing (Crank 0/8)', '24 Pairs', 'VERIFIED READY'],
-        ['Tandem Drawer Runners', 'EBCO Soft-Close Tandem (30kg / 50kg)', '6 Sets', 'VERIFIED READY'],
-        ['Full-Length Shutter Handles', 'Extended Shutter Edge / G-Profile (20mm)', '18 Pieces', 'VERIFIED READY'],
-        ['Plinth Support Legs', '100mm PVC Heavy-Duty Leveling Legs', '20 Units', 'VERIFIED READY'],
-        ['Pooja CNC Cut Screen', '12mm CNC Routed MDF Mandala with Sacred ॐ', '1 Set', 'VERIFIED READY']
+        ['Concealed Soft-Close Hinges', hwSched.hinges.brand + ' (Crank 0/8)', hwSched.hinges.count + ' Pieces (' + Math.ceil(hwSched.hinges.count / 2) + ' Pairs)', 'VERIFIED READY'],
+        ['Tandem Drawer Runners', hwSched.runners.brand + ' (30kg / 50kg)', hwSched.runners.count + ' Sets', 'VERIFIED READY'],
+        ['Full-Length Shutter Handles', hwSched.handles.brand, hwSched.handles.count + ' Pieces', 'VERIFIED READY'],
+        ['Plinth Support Legs', hwSched.legs.brand, hwSched.legs.count + ' Units', 'VERIFIED READY']
       ];
+      if (hasPooja) {
+        hardwareRows.push(['Pooja CNC Cut Screen', '12mm CNC Routed MDF Mandala with Sacred OM', '1 Set', 'VERIFIED READY']);
+      }
 
       hardwareRows.forEach(function (hr, hrIdx) {
         var hry = tab2Y + (hrIdx + 1) * rowH;
@@ -2631,6 +3035,124 @@
           cx += hCols[cIdx].w;
         });
       });
+
+      return this._wrapCanvas(canvas);
+    },
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // OPTIMIZED 2D CUTLIST & FACTORY BOQ SHEET (2440x1220mm NESTING + COSTING)
+    // ─────────────────────────────────────────────────────────────────────────────
+    buildOptimizedCutlistAndBOQSheet: function (pageNum, totalPages, pData) {
+      pData = pData || this.getProjectData();
+      var canvas = this.createVectorCanvas();
+      this.drawA4Template(canvas, pageNum, totalPages, 'OPTIMIZED 2D SHEET CUTLIST & FACTORY BOQ');
+
+      var boqEng = (typeof window !== 'undefined' && window.OrbixBOQEngine) ? window.OrbixBOQEngine : this.BOQEngine;
+      if (!boqEng || typeof boqEng.generateBOQ !== 'function') {
+        this.drawProductionDetails(canvas, [{ label: 'STATUS', val: 'BOQ Engine loading...' }]);
+        canvas.text(1100, 800, 'OrbixBOQEngine not loaded', 24, 'bold', 'middle', '#64748b');
+        return this._wrapCanvas(canvas);
+      }
+
+      var boq = boqEng.generateBOQ(pData);
+      var sum = boq.summary || {};
+      var nesting = boq.nesting || {};
+
+      var specs = [
+        { label: 'BOARD SPEC', val: '2440 x 1220 mm (8x4 ft) / 10mm Trim' },
+        { label: 'SAW KERF', val: String(boqEng.config.sawKerf || 4) + ' mm Beam Saw / CNC Router' },
+        { label: 'TOTAL PANELS', val: String(sum.totalPanels || 0) + ' Net Cut Parts (' + (sum.overallYieldPercent || 0) + '% Yield)' },
+        { label: 'BOARDS USED', val: String(sum.totalBoardsUsed || 0) + ' Sheets (8x4 ft)' },
+        { label: 'FACTORY COST', val: 'Rs. ' + Number(sum.grandTotal || 0).toLocaleString('en-IN') + ' (incl. GST)' },
+        { label: 'CLIENT QUOTE', val: 'Rs. ' + Number(sum.clientGrandTotal || sum.grandTotal || 0).toLocaleString('en-IN') + ' (' + (sum.marginPercent || 0) + '% Margin)' }
+      ];
+      this.drawProductionDetails(canvas, specs);
+
+      // Left Column: Up to 3 Optimized 2440x1220 Sheet Maps (Vector SVG + DXF)
+      var allSheets = [];
+      Object.keys(nesting).forEach(function (bk) {
+        var grp = nesting[bk];
+        if (grp && grp.sheets) {
+          grp.sheets.forEach(function (sh) {
+            allSheets.push({ sheet: sh, yieldPct: grp.yieldPercent });
+          });
+        }
+      });
+
+      var mapX = 200;
+      var mapY = 260;
+      var mapScale = 0.22; // 2440x1220 -> ~537 x 268 canvas units
+      canvas.text(mapX, mapY - 14, '2D GUILLOTINE SHEET NESTING MAPS (2440 x 1220 mm)', 17, 'bold', 'start', '#0f172a');
+
+      allSheets.slice(0, 4).forEach(function (entry, idx) {
+        var sh = entry.sheet;
+        var col = idx % 2;
+        var row = Math.floor(idx / 2);
+        var ox = mapX + col * 580;
+        var oy = mapY + 28 + row * 330;
+        var sw = sh.width * mapScale;
+        var shH = sh.height * mapScale;
+
+        canvas.text(ox, oy - 8, sh.boardKey + ' — SHEET #' + sh.sheetNo + ' (Yield ' + entry.yieldPct + '%)', 12, 'bold', 'start', '#1e3a8a');
+        canvas.rect(ox, oy, sw, shH, '#0f172a', 1.8, '#e2e8f0');
+        canvas.rect(ox + 10 * mapScale, oy + 10 * mapScale, (sh.width - 20) * mapScale, (sh.height - 20) * mapScale, '#94a3b8', 0.8, '#ffffff');
+
+        (sh.placements || []).forEach(function (pl) {
+          var px = ox + pl.x * mapScale;
+          var py = oy + pl.y * mapScale;
+          var pw = pl.w * mapScale;
+          var ph = pl.h * mapScale;
+          canvas.rect(px, py, pw, ph, '#1e3a8a', 1, '#dbeafe');
+          if (pw > 38 && ph > 18) {
+            canvas.text(px + pw / 2, py + ph / 2 - 2, pl.unitCode, 8.5, 'bold', 'middle', '#0f172a');
+            canvas.text(px + pw / 2, py + ph / 2 + 8, pl.w + 'x' + pl.h + (pl.rotated ? ' (R)' : ''), 7.5, 'normal', 'middle', '#334155');
+          }
+        });
+      });
+
+      // Right / Bottom: Factory BOQ Costing Summary Table
+      var boqX = 1380;
+      var boqY = 260;
+      var rowH = 34;
+      canvas.text(boqX, boqY - 14, 'COMMERCIAL & FACTORY BOQ SUMMARY (INR)', 17, 'bold', 'start', '#0f172a');
+
+      var bCols = [
+        { label: 'CODE', w: 90 },
+        { label: 'DESCRIPTION', w: 420 },
+        { label: 'QTY', w: 90 },
+        { label: 'RATE', w: 110 },
+        { label: 'AMOUNT', w: 130 }
+      ];
+      var bTableW = 840;
+      var bx = boqX;
+      canvas.rect(boqX, boqY, bTableW, rowH, '#000000', 1.5, '#0f172a');
+      bCols.forEach(function (c) {
+        canvas.text(bx + c.w / 2, boqY + rowH / 2 + 5, c.label, 12, 'bold', 'middle', '#ffffff');
+        bx += c.w;
+      });
+
+      var bItems = (boq.lineItems || []).slice(0, 14);
+      bItems.forEach(function (li, idx) {
+        var ry = boqY + (idx + 1) * rowH;
+        canvas.rect(boqX, ry, bTableW, rowH, '#000000', 0.9, (idx % 2 === 0 ? '#f8fafc' : '#ffffff'));
+        var vals = [
+          li.code,
+          (li.desc || '').slice(0, 44),
+          li.qty + ' ' + li.unit,
+          'Rs.' + Math.round(li.rate),
+          'Rs.' + Number(li.amount || 0).toLocaleString('en-IN')
+        ];
+        var cx = boqX;
+        vals.forEach(function (v, ci) {
+          canvas.text(cx + bCols[ci].w / 2, ry + rowH / 2 + 5, v, 11, (ci === 0 || ci === 4 ? 'bold' : 'normal'), 'middle', '#1e293b');
+          cx += bCols[ci].w;
+        });
+      });
+
+      var totY = boqY + (bItems.length + 1) * rowH + 14;
+      canvas.rect(boqX, totY, bTableW, rowH + 6, '#0f172a', 1.5, '#f0fdf4');
+      canvas.text(boqX + 20, totY + 24, 'SUB-TOTAL: Rs. ' + Number(sum.subTotal || 0).toLocaleString('en-IN') + '  |  GST (' + (sum.gstPercent || 18) + '%): Rs. ' + Number(sum.gstAmount || 0).toLocaleString('en-IN'), 12, 'bold', 'start', '#166534');
+      canvas.text(boqX + bTableW - 18, totY + 24, 'GRAND TOTAL: Rs. ' + Number(sum.grandTotal || 0).toLocaleString('en-IN'), 13, 'bold', 'end', '#0f172a');
 
       return this._wrapCanvas(canvas);
     },
@@ -2686,16 +3208,29 @@
         // KITCHEN DRAWING SEQUENCE
         // ═════════════════════════════════════════════════════════════════════
         if (groups.kitchen.allUnits.length > 0 || (rooms.some(function (r) { return (r.name || '').toLowerCase().indexOf('kitchen') !== -1; }))) {
-          // Sheet 03 – Kitchen Elevation(s) (Connected External & Internal view)
-          var baseRun = groups.kitchen.baseUnits;
-          var wallRun = groups.kitchen.wallUnits;
+          // Sheet 03+ – Wall-by-Wall Kitchen Elevations (Connected External & Internal view per active wall)
+          var kitchenRunUnits = [].concat(groups.kitchen.baseUnits, groups.kitchen.wallUnits, groups.kitchen.tallUnits);
+          var wallGroups = self.groupUnitsByWall(walls, kitchenRunUnits);
 
-          if (baseRun.length > 0 || wallRun.length > 0) {
+          wallGroups.forEach(function (wg, wgIdx) {
+            if (wg.baseUnits.length === 0 && wg.wallUnits.length === 0) return;
+            var wgTitle = (self.meta.dwgTitle || 'KITCHEN') + ' — ' + wg.wallLabel + ' ELEVATION (EXTERNAL & INTERNAL)';
             pageDescriptors.push({
-              type: 'kitchen_elevation_main',
-              title: (this.meta.dwgTitle || 'KITCHEN') + ' — MAIN ELEVATION (EXTERNAL & INTERNAL)',
+              type: 'kitchen_elevation_' + (wgIdx + 1),
+              title: wgTitle,
               build: function (pNum, tPages) {
-                return self.buildDynamicElevationRunSheet(pNum, tPages, baseRun, wallRun, pData, (self.meta.dwgTitle || 'KITCHEN') + ' — L-SHAPED EXTERNAL & INTERNAL ELEVATION');
+                return self.buildDynamicElevationRunSheet(pNum, tPages, wg.baseUnits, wg.wallUnits, pData, wgTitle, { elevationType: wg.wallLabel + ' RUN' });
+              }
+            });
+          });
+
+          // Sheet 03b – Cross-Section A-A' & B-B' (Side Profile Cut)
+          if (groups.kitchen.baseUnits.length > 0 || groups.kitchen.wallUnits.length > 0) {
+            pageDescriptors.push({
+              type: 'kitchen_cross_section',
+              title: (this.meta.dwgTitle || 'KITCHEN') + " — CROSS-SECTION A-A' & B-B'",
+              build: function (pNum, tPages) {
+                return self.buildCrossSectionSheet(pNum, tPages, groups.kitchen.baseUnits, groups.kitchen.wallUnits, pData);
               }
             });
           }
@@ -2812,6 +3347,17 @@
           title: 'MANUFACTURING APPENDIX — COMPONENT CUTLIST & HARDWARE',
           build: function (pNum, tPages) { return self.buildManufacturingAppendixSheet(pNum, tPages, pData); }
         });
+
+        // ═════════════════════════════════════════════════════════════════════
+        // OPTIMIZED 2D CUTLIST & COMMERCIAL BOQ SHEET
+        // ═════════════════════════════════════════════════════════════════════
+        if ((typeof window !== 'undefined' && window.OrbixBOQEngine) || self.BOQEngine) {
+          pageDescriptors.push({
+            type: 'optimized_cutlist_boq',
+            title: 'OPTIMIZED 2D SHEET CUTLIST & FACTORY BOQ',
+            build: function (pNum, tPages) { return self.buildOptimizedCutlistAndBOQSheet(pNum, tPages, pData); }
+          });
+        }
 
       } else {
         // ═════════════════════════════════════════════════════════════════════
@@ -3358,35 +3904,129 @@
       var H = parseFloat((rawUnit.dimensions && rawUnit.dimensions.H) || rawUnit.H || 720);
       var D = parseFloat((rawUnit.dimensions && rawUnit.dimensions.D) || rawUnit.D || 560);
       var uConfig = rawUnit.unitConfig || {};
-      var isBase = (rawUnit.category || '').indexOf('base') !== -1 || H <= 900;
-      var isWall = (rawUnit.category || '').indexOf('wall') !== -1;
-      var isTall = (rawUnit.category || '').indexOf('tall') !== -1;
-      var isLoft = (rawUnit.category || '').indexOf('loft') !== -1 || !!uConfig.loft;
+      var catL = (rawUnit.category || '').toLowerCase();
+      var nameL = (rawUnit.name || '').toLowerCase();
+      var codeL = (rawUnit.code || rawUnit.id || '').toLowerCase();
+
+      var isDecor = !!(rawUnit.isDecor || rawUnit.excludeFromPricing || catL === 'decor' || catL === 'appliance_decor' || rawUnit.decorType);
+      var isBase = catL.indexOf('base') !== -1 || catL.indexOf('kitchen_fm') !== -1 || catL.indexOf('drawer') !== -1 || (H <= 900 && catL.indexOf('wall') === -1 && catL.indexOf('loft') === -1);
+      var isWall = catL.indexOf('wall') !== -1 || /^w(fm|u)/i.test(codeL);
+      var isTall = catL.indexOf('tall') !== -1 || catL.indexOf('pantry') !== -1 || H >= 1700;
+      var isLoft = catL.indexOf('loft') !== -1 || !!uConfig.loft || nameL.indexOf('loft') !== -1;
+      var isOnlyShutter = !!(uConfig.isOnlyShutter || /\bo\/?s\b/i.test(nameL) || (isLoft && D <= 120));
+      var isLCorner = !!(
+        uConfig.geometryType === 'l_shaped_corner' || uConfig.unitType === 'fbcm' || uConfig.unitType === 'wbcm' ||
+        (uConfig.corner && uConfig.corner.enabled) || /fbcm|wbcm/i.test(codeL) || /l[-_ ]*corner/i.test(nameL)
+      );
+
       var drawers = parseInt(uConfig.drawers, 10) || 0;
-      var shutters = parseInt(uConfig.shutters, 10) || (drawers > 0 ? 0 : 2);
-      var shelves = parseInt(uConfig.shelves, 10) || (isBase ? 1 : 2);
-      var hasCenterDivider = (shutters > 1 && W >= 900) || (rawUnit.category === 'wardrobe');
+      var shutters = (uConfig.shutters !== undefined && uConfig.shutters !== null) ? parseInt(uConfig.shutters, 10) : (drawers > 0 ? 0 : (W >= 550 ? 2 : 1));
+      var shelves = (uConfig.shelves !== undefined && uConfig.shelves !== null) ? parseInt(uConfig.shelves, 10) : (isBase ? 1 : (isTall ? 4 : 2));
+      var sections = Math.max(1, parseInt(uConfig.sections, 10) || ((shutters > 1 && W >= 900) || catL === 'wardrobe' ? 2 : 1));
+      var hasCenterDivider = sections > 1;
 
       var carcassFin = (rawUnit.materials && rawUnit.materials.carcass && rawUnit.materials.carcass.finish) || uConfig.carcass || '18mm BWP Marine Ply (Half White)';
       var shutterFin = (rawUnit.materials && rawUnit.materials.shutter && rawUnit.materials.shutter.finish) || uConfig.shutterCol || 'Surabhi Teak Laminate';
 
-      var gableL = isBase ? Math.round(H - 20) : Math.round(H);
-      var bottomL = Math.round(W - 36);
-      var shelfL = hasCenterDivider ? Math.round((W - 36 - 18) / 2) : Math.round(W - 36);
-      var backL = Math.round(H - 36), backW = Math.round(W - 18);
-      var shutterL = drawers > 0 ? Math.round((H - (drawers * 3)) / drawers) : Math.round(H - 4);
-      var shutterW = drawers > 0 ? Math.round(W - 4) : Math.round((W - (shutters * 3)) / shutters);
+      var panels = [];
+      function pushPanel(name, width, height, thickness, qty, mat, ebLabel, ebThick, edges) {
+        width = Math.round(width);
+        height = Math.round(height);
+        if (qty <= 0 || width <= 0 || height <= 0) return;
+        panels.push({
+          panelName: name,
+          width: width,
+          height: height,
+          thickness: thickness,
+          quantity: qty,
+          material: mat,
+          edgeBanding: ebLabel,
+          ebThickness: ebThick,
+          ebEdges: edges || { L: false, R: false, T: false, B: false }
+        });
+      }
 
-      var panels = [
-        { panelName: 'Left Gable (Side Panel)', width: Math.round(D), height: gableL, thickness: 18, quantity: 1, material: carcassFin, edgeBanding: '0.8mm PVC' },
-        { panelName: 'Right Gable (Side Panel)', width: Math.round(D), height: gableL, thickness: 18, quantity: 1, material: carcassFin, edgeBanding: '0.8mm PVC' },
-        { panelName: 'Bottom Panel', width: Math.round(D), height: bottomL, thickness: 18, quantity: 1, material: carcassFin, edgeBanding: '0.8mm PVC' },
-        { panelName: 'Top Stretchers / Rails', width: 100, height: bottomL, thickness: 18, quantity: 2, material: carcassFin, edgeBanding: '0.8mm PVC' },
-        { panelName: hasCenterDivider ? 'Center Partition' : 'Internal Shelves', width: Math.round(D - 20), height: hasCenterDivider ? Math.round(H - 56) : shelfL, thickness: 18, quantity: hasCenterDivider ? 1 : shelves, material: carcassFin, edgeBanding: '0.8mm PVC' },
-        { panelName: hasCenterDivider ? 'Internal Shelves' : 'Back Panel (Rebate)', width: hasCenterDivider ? Math.round(D - 20) : backW, height: hasCenterDivider ? shelfL : backL, thickness: hasCenterDivider ? 18 : 8, quantity: hasCenterDivider ? (shelves * 2) : 1, material: hasCenterDivider ? carcassFin : '8mm BWP Marine Ply', edgeBanding: hasCenterDivider ? '0.8mm PVC' : 'None' },
-        { panelName: hasCenterDivider ? 'Back Panel (Rebate)' : 'Front Shutter / Drawers', width: hasCenterDivider ? backW : shutterW, height: hasCenterDivider ? backL : shutterL, thickness: hasCenterDivider ? 8 : 18, quantity: hasCenterDivider ? 1 : (drawers > 0 ? drawers : shutters), material: hasCenterDivider ? '8mm BWP Marine Ply' : shutterFin, edgeBanding: hasCenterDivider ? 'None' : '2mm PVC Match' },
-        { panelName: hasCenterDivider ? 'Front Shutter / Drawers' : 'Skirting / Plinth Fascia', width: hasCenterDivider ? shutterW : Math.round(W), height: hasCenterDivider ? shutterL : 100, thickness: 18, quantity: hasCenterDivider ? (drawers > 0 ? drawers : shutters) : 1, material: hasCenterDivider ? shutterFin : 'PVC Waterproof', edgeBanding: '2mm PVC Match' }
-      ];
+      var frontOnly08 = { L: false, R: false, T: true, B: false };
+      var allFour20 = { L: true, R: true, T: true, B: true };
+      var noEdges = { L: false, R: false, T: false, B: false };
+
+      if (!isDecor) {
+        if (isOnlyShutter) {
+          var osShutterW = Math.round((W - (shutters + 1) * 3) / Math.max(1, shutters));
+          var osShutterH = Math.round(H - 6);
+          pushPanel('Loft / Blank Frame Rail', 100, Math.round(W), 18, 2, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          pushPanel('Loft / Blank Shutter', osShutterW, osShutterH, 18, Math.max(1, shutters), shutterFin, '2mm PVC (4E)', 2, allFour20);
+        } else if (isLCorner) {
+          var legW = parseFloat((uConfig.corner && uConfig.corner.legW) || W || 900);
+          var legD = parseFloat((uConfig.corner && uConfig.corner.legD) || D || 900);
+          var legDepth = parseFloat((uConfig.corner && uConfig.corner.depth) || 560);
+          var cH = Math.round(H);
+          var legBW = Math.max(250, Math.round(legD - legDepth));
+
+          // Leg A box
+          pushPanel('L-Corner Leg A Gables', legDepth, cH, 18, 2, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          pushPanel('L-Corner Leg A Bottom/Top', legDepth, Math.round(legW - 36), 18, isBase ? 1 : 2, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          if (isBase) pushPanel('L-Corner Leg A Top Stretchers', 100, Math.round(legW - 36), 18, 2, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          pushPanel('L-Corner Leg A Back (8mm)', Math.round(legW - 18), Math.round(cH - 36), 8, 1, '8mm BWP Marine Ply', 'None', 0, noEdges);
+
+          // Leg B box
+          pushPanel('L-Corner Leg B End Gable', legDepth, cH, 18, 1, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          pushPanel('L-Corner Leg B Bottom/Top', legDepth, legBW, 18, isBase ? 1 : 2, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          pushPanel('L-Corner Leg B Back (8mm)', legBW, Math.round(cH - 36), 8, 1, '8mm BWP Marine Ply', 'None', 0, noEdges);
+
+          // Corner post + shelves + L-shutters
+          pushPanel('L-Corner Center Post', 100, cH, 18, 1, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          if (shelves > 0) {
+            pushPanel('L-Corner Internal Shelf A', Math.round(legDepth - 20), Math.round(legW - 36), 18, shelves, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+            pushPanel('L-Corner Internal Shelf B', Math.round(legDepth - 20), legBW, 18, shelves, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          }
+          var lShutW1 = Math.max(200, Math.round(legW - legDepth - 6));
+          var lShutW2 = Math.max(200, Math.round(legD - legDepth - 6));
+          pushPanel('L-Corner Shutter Wing A', lShutW1, Math.round(cH - 6), 18, 1, shutterFin, '2mm PVC (4E)', 2, allFour20);
+          pushPanel('L-Corner Shutter Wing B', lShutW2, Math.round(cH - 6), 18, 1, shutterFin, '2mm PVC (4E)', 2, allFour20);
+        } else {
+          var gableL = Math.round(H);
+          var innerW = Math.round(W - 36);
+          var innerH = Math.round(H - 36);
+          var innerD = Math.max(180, Math.round(D - 25));
+          var shelfL = hasCenterDivider ? Math.round((innerW - (sections - 1) * 18) / sections) : innerW;
+          var backL = Math.round(H - 24);
+          var backW = Math.round(W - 24);
+
+          pushPanel('Left Gable (Side Panel)', Math.round(D), gableL, 18, 1, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          pushPanel('Right Gable (Side Panel)', Math.round(D), gableL, 18, 1, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          pushPanel('Bottom Panel', Math.round(D), innerW, 18, 1, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          if (isBase && !isTall) {
+            pushPanel('Top Stretchers / Rails', 100, innerW, 18, 2, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          } else {
+            pushPanel('Top Panel', Math.round(D), innerW, 18, 1, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          }
+          if (hasCenterDivider) {
+            pushPanel('Center Partition(s)', innerD, innerH, 18, sections - 1, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          }
+          if (shelves > 0 && drawers === 0) {
+            pushPanel('Internal Shelves', innerD, shelfL, 18, shelves * sections, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+          }
+          pushPanel('Back Panel (8mm Rebate)', backW, backL, 8, 1, '8mm BWP Marine Ply', 'None', 0, noEdges);
+
+          if (drawers > 0) {
+            var drwFaciaH = Math.round((H - (drawers + 1) * 3) / drawers);
+            var drwFaciaW = Math.round(W - 6);
+            var drwBoxD = Math.min(500, Math.max(250, Math.round(D - 60)));
+            var drwSideH = Math.max(80, Math.min(180, drwFaciaH - 40));
+            var drwInnerW = Math.max(150, Math.round(innerW - 76));
+
+            pushPanel('Drawer Front Facia', drwFaciaW, drwFaciaH, 18, drawers, shutterFin, '2mm PVC (4E)', 2, allFour20);
+            pushPanel('Drawer Side Panels', drwBoxD, drwSideH, 18, drawers * 2, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+            pushPanel('Drawer Back Panel', drwInnerW, drwSideH, 18, drawers, carcassFin, '0.8mm PVC (1E)', 0.8, frontOnly08);
+            pushPanel('Drawer Bottom (8mm)', drwInnerW, drwBoxD, 8, drawers, '8mm BWP Marine Ply', 'None', 0, noEdges);
+          } else if (shutters > 0) {
+            var sW = Math.round((W - (shutters + 1) * 3) / shutters);
+            var sH = Math.round(H - 6);
+            pushPanel('Front Shutter', sW, sH, 18, shutters, shutterFin, '2mm PVC (4E)', 2, allFour20);
+          }
+        }
+      }
 
       var hingeCount = (H > 2100 ? 5 : (H > 1600 ? 4 : (H > 900 ? 3 : 2))) * shutters;
 
@@ -3478,16 +4118,89 @@
     },
 
     renderExternalView: function (canvas, techObj, extX, baseY, scale) {
-      // Wrapper around vector canvas drawing routines
+      if (!canvas || !techObj) return false;
+      scale = scale || 0.35;
+      var dims = techObj.dimensions || { W: 600, H: 720, D: 600 };
+      var w = (parseFloat(dims.W) || 600) * scale;
+      var h = (parseFloat(dims.H) || 720) * scale;
+      var drawers = (techObj.drawers && techObj.drawers.count) || 0;
+      var shutters = (techObj.shutter && techObj.shutter.count) || (dims.W > 600 ? 2 : 1);
+
+      canvas.rect(extX, baseY - h, w, h, '#000000', 2, '#f8fafc');
+      if (drawers > 0) {
+        var dH = h / drawers;
+        for (var d = 0; d < drawers; d++) {
+          canvas.rect(extX + 4, baseY - h + d * dH + 3, w - 8, dH - 6, '#0f172a', 1.5, '#ffffff');
+          canvas.line(extX + w / 2 - 20, baseY - h + d * dH + dH / 2, extX + w / 2 + 20, baseY - h + d * dH + dH / 2, '#0f172a', 2.5);
+        }
+      } else {
+        var sW = w / shutters;
+        for (var s = 1; s < shutters; s++) {
+          canvas.line(extX + s * sW, baseY - h, extX + s * sW, baseY, '#000000', 1.5);
+        }
+        for (var sh = 0; sh < shutters; sh++) {
+          var hx = (sh % 2 === 0) ? (extX + (sh + 1) * sW - 10) : (extX + sh * sW + 10);
+          canvas.line(hx, baseY - h + 18, hx, baseY - h + 60, '#0f172a', 2.5);
+        }
+      }
+      canvas.text(extX + w / 2, baseY - 14, techObj.unitCode || 'UNIT', 13, 'bold', 'middle', '#475569');
       return true;
     },
 
     renderInternalView: function (canvas, techObj, intX, baseY, scale) {
-      // Wrapper around internal open carcass routines
+      if (!canvas || !techObj) return false;
+      scale = scale || 0.35;
+      var dims = techObj.dimensions || { W: 600, H: 720, D: 600 };
+      var w = (parseFloat(dims.W) || 600) * scale;
+      var h = (parseFloat(dims.H) || 720) * scale;
+      var gThk = Math.max(3, 18 * scale);
+      var drawers = (techObj.drawers && techObj.drawers.count) || 0;
+
+      canvas.rect(intX, baseY - h, w, h, '#000000', 2, '#ffffff');
+      canvas.rect(intX, baseY - h, gThk, h, '#000000', 1, '#f1f5f9');
+      canvas.rect(intX + w - gThk, baseY - h, gThk, h, '#000000', 1, '#f1f5f9');
+      canvas.rect(intX + gThk, baseY - gThk, w - 2 * gThk, gThk, '#000000', 1, '#f1f5f9');
+
+      if (drawers > 0) {
+        var dH = (h - gThk) / drawers;
+        for (var d = 0; d < drawers; d++) {
+          canvas.rect(intX + gThk + 4, baseY - h + d * dH + 8, w - 2 * gThk - 8, dH - 14, '#0f172a', 1.2, '#ffffff');
+        }
+      } else {
+        var clr = DimensionEngine.computeInternalClearances(techObj);
+        canvas.rect(intX + gThk, baseY - h / 2 - gThk / 2, w - 2 * gThk, gThk, '#000000', 1, '#cbd5e1');
+        canvas.dimInternalV(intX + w / 2, baseY - h + gThk, baseY - h / 2 - gThk / 2, (clr.shelfClearHeight || Math.round((dims.H - 54) / 2)) + ' CLR');
+      }
       return true;
     },
 
     renderAxonometricProjection: function (canvas, techObj, x, y, scale) {
+      if (!canvas || !techObj) return false;
+      scale = scale || 0.25;
+      var dims = techObj.dimensions || { W: 600, H: 720, D: 600 };
+      var w = (parseFloat(dims.W) || 600) * scale;
+      var h = (parseFloat(dims.H) || 720) * scale;
+      var d = (parseFloat(dims.D) || 600) * scale;
+      var isoDx = d * 0.5 * Math.cos(Math.PI / 6);
+      var isoDy = d * 0.5 * Math.sin(Math.PI / 6);
+
+      // Front face
+      canvas.rect(x, y - h, w, h, '#0f172a', 2, '#f8fafc');
+      // Top face
+      canvas.polygon([
+        { x: x, y: y - h },
+        { x: x + isoDx, y: y - h - isoDy },
+        { x: x + w + isoDx, y: y - h - isoDy },
+        { x: x + w, y: y - h }
+      ], '#0f172a', 1.8, '#e2e8f0');
+      // Right side face
+      canvas.polygon([
+        { x: x + w, y: y - h },
+        { x: x + w + isoDx, y: y - h - isoDy },
+        { x: x + w + isoDx, y: y - isoDy },
+        { x: x + w, y: y }
+      ], '#0f172a', 1.8, '#cbd5e1');
+      canvas.text(x + w / 2, y - h / 2, techObj.unitCode || 'UNIT', 13, 'bold', 'middle', '#0f172a');
       return true;
     }
   };
@@ -3623,12 +4336,12 @@
           matMissing++;
         }
 
-        totalPanels += 8;
-        var sCount = (fn.unitConfig && fn.unitConfig.shutters !== undefined) ? parseInt(fn.unitConfig.shutters, 10) : 2;
-        var drwCount = (fn.unitConfig && fn.unitConfig.drawers !== undefined) ? parseInt(fn.unitConfig.drawers, 10) : 0;
-        var hingeCount = (h > 2100 ? 5 : (h > 1600 ? 4 : (h > 900 ? 3 : 2))) * sCount;
-        totalHardware += hingeCount + (drwCount * 2) + sCount + 4;
+        var tech = ModelDataEngine.buildTechnicalObject(fn, idx + 1);
+        totalPanels += (tech && tech.panels) ? tech.panels.length : 8;
       });
+
+      var hwAuditSched = MaterialEngine.generateHardwareSchedule(furniture);
+      totalHardware = hwAuditSched.hinges.count + hwAuditSched.runners.count + hwAuditSched.handles.count + hwAuditSched.legs.count;
 
       if (dimErrors === 0) {
         findings.push({
@@ -3694,6 +4407,16 @@
       else if (score < 90) status = 'PASS WITH WARNINGS';
 
       var totalSheets = 2 + furniture.length;
+      if (!ValidationEngine._computingSheets && typeof A4Engine.generateAllPages === 'function') {
+        try {
+          ValidationEngine._computingSheets = true;
+          var actualPages = A4Engine.generateAllPages();
+          if (actualPages && actualPages.length > 0) totalSheets = actualPages.length;
+        } catch (_) {
+        } finally {
+          ValidationEngine._computingSheets = false;
+        }
+      }
 
       return {
         readinessScore: score,

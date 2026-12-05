@@ -251,8 +251,23 @@ class SimplePdfBuilder:
         self.images[asset_filename] = {'name': im_name, 'data': raw, 'w': w, 'h': h, 'obj_id': None}
         return im_name
 
-    def add_page(self, stream_ops, used_assets):
-        self.pages.append({'stream': '\n'.join(stream_ops), 'assets': list(used_assets)})
+    def add_page(self, stream_ops, used_assets, add_watermark=False):
+        ops = list(stream_ops)
+        if add_watermark:
+            # Subtle single-line slanted watermark centered on Quotation pages only
+            wm_text = 'Valid till December 21'
+            wm_size = 34.0
+            import math
+            rad = math.radians(32.0)
+            c, s = math.cos(rad), math.sin(rad)
+            half_len = (len(wm_text) * wm_size * 0.50) * 0.5
+            cx = (PAGE_W * 0.5) - half_len * c
+            cy = (PAGE_H * 0.5) - half_len * s
+            ops.append('q')
+            ops.append('0.66 0.66 0.66 rg')
+            ops.append(f'BT /F2 {wm_size:.1f} Tf {c:.4f} {s:.4f} {-s:.4f} {c:.4f} {cx:.2f} {cy:.2f} Tm ({pdf_safe_text(wm_text)}) Tj ET')
+            ops.append('Q')
+        self.pages.append({'stream': '\n'.join(ops), 'assets': list(used_assets)})
 
     def write(self, out_path):
         objects = []  # 1-indexed list of bytes
@@ -877,7 +892,7 @@ def build_pdf(payload, out_path):
         needed_addon_h = len(addon_rows) * 18.5 + 16.0
         if y + needed_addon_h > PAGE_H - 42:
             add_footer(ops, footer_text, page_counter, True)
-            pdf.add_page(ops, used)
+            pdf.add_page(ops, used, add_watermark=True)
             page_counter += 1
             ops = []
             used = set()

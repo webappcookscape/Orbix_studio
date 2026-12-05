@@ -924,17 +924,17 @@
     var MatClass = (!isDesignMode && typeof THREE.MeshPhysicalMaterial === 'function') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
     var matOpts = {
       map: tex,
-      roughness: isWood ? 0.38 : (isCustomTile ? 0.16 : (isWhite ? 0.18 : 0.22)),
-      metalness: 0.02,
+      roughness: isWood ? 0.78 : 0.72,
+      metalness: 0.01,
       polygonOffset: true,
       polygonOffsetFactor: -1.0,
       polygonOffsetUnits: -1.0,
       side: THREE.DoubleSide
     };
     if (!isDesignMode && MatClass === THREE.MeshPhysicalMaterial) {
-      matOpts.clearcoat = isWood ? 0.15 : 0.72;
-      matOpts.clearcoatRoughness = 0.06;
-      matOpts.reflectivity = isWood ? 0.45 : 0.85;
+      matOpts.clearcoat = 0.0;
+      matOpts.clearcoatRoughness = 0.8;
+      matOpts.reflectivity = 0.2;
     }
     var fMat = new MatClass(matOpts);
     fMat.userData = fMat.userData || {};
@@ -968,10 +968,10 @@
     this.materials.skirting = new MatClass({
       color: (floorMat && floorMat.color) ? floorMat.color : skirtingTileColor,
       map: (floorMat && floorMat.map) ? floorMat.map : null,
-      roughness: isWood ? 0.38 : 0.18,
-      metalness: 0.02,
-      clearcoat: isWood ? 0.20 : 0.70,
-      clearcoatRoughness: 0.06
+      roughness: isWood ? 0.78 : 0.72,
+      metalness: 0.01,
+      clearcoat: 0.0,
+      clearcoatRoughness: 0.8
     });
 
     if (this.group) {
@@ -1053,10 +1053,10 @@
     this.materials.skirting = new MatClass({
       color: (floorMat && floorMat.color) ? floorMat.color : skirtingTileColor,
       map: (floorMat && floorMat.map) ? floorMat.map : null,
-      roughness: isWood ? 0.38 : 0.18,
-      metalness: 0.02,
-      clearcoat: isWood ? 0.20 : 0.70,
-      clearcoatRoughness: 0.06
+      roughness: isWood ? 0.78 : 0.72,
+      metalness: 0.01,
+      clearcoat: 0.0,
+      clearcoatRoughness: 0.8
     });
 
     // Dado Tile Wall Finish (Backsplash)
@@ -3118,6 +3118,151 @@
   ArchitecturalRenderer._gltfCache = ArchitecturalRenderer._gltfCache || {};
   ArchitecturalRenderer._gltfPending = ArchitecturalRenderer._gltfPending || {};
 
+  // Strip stray SketchUp scale-figure people (even when named on parent Group nodes!), floating Image# billboards, cameras, and distant outlier components
+  ArchitecturalRenderer.cleanGLBScene = function (rootObj) {
+    if (!rootObj || typeof THREE === 'undefined') return rootObj;
+    var strayRegex = /(__|^)(derrick|steve|chris|sophie|sang|lisanne|stacy|helen|marc|laura|heather|ty|nirvana|josh|susan|bryce|marcus|lauren|niraj|tiffany|skp_camera|camera|image#\d+)(__|_|\b)/i;
+    var strayNodes = [];
+    var meshInfos = [];
+    rootObj.updateMatrixWorld(true);
+
+    function hasStrayAncestorName(node) {
+      var cur = node;
+      while (cur && cur !== rootObj) {
+        if (cur.name && strayRegex.test(cur.name)) return true;
+        cur = cur.parent;
+      }
+      return false;
+    }
+
+    rootObj.traverse(function (child) {
+      if (child.isMesh && child.geometry && child.visible !== false) {
+        if (hasStrayAncestorName(child)) {
+          strayNodes.push(child);
+        } else {
+          var mb = new THREE.Box3().setFromObject(child);
+          if (!mb.isEmpty()) {
+            var ms = new THREE.Vector3();
+            var mc = new THREE.Vector3();
+            mb.getSize(ms);
+            mb.getCenter(mc);
+            var diag = ms.length();
+            if (isFinite(diag) && diag > 1e-6) {
+              var vol = Math.max(1e-9, ms.x * ms.y * ms.z);
+              meshInfos.push({ mesh: child, box: mb, size: ms, center: mc, diag: diag, vol: vol });
+            }
+          }
+        }
+      }
+    });
+    if (meshInfos.length > 0 && strayNodes.length > 0) {
+      strayNodes.forEach(function (n) {
+        if (n.parent) n.parent.remove(n);
+      });
+    }
+    // Remove distant outlier components (e.g. stray swatch / origin marker / wall piece meters away from main furniture cluster)
+    if (meshInfos.length >= 2) {
+      var sortedByDiag = meshInfos.slice().sort(function (a, b) { return b.diag - a.diag; });
+      var primary = sortedByDiag[0];
+      var coreBox = primary.box.clone();
+      for (var pass = 0; pass < 2; pass++) {
+        var coreCenter = new THREE.Vector3();
+        var coreSize = new THREE.Vector3();
+        coreBox.getCenter(coreCenter);
+        coreBox.getSize(coreSize);
+        var coreSpan = Math.max(coreSize.x, coreSize.y, coreSize.z, primary.diag, 1e-4);
+        for (var mi = 0; mi < meshInfos.length; mi++) {
+          var inf = meshInfos[mi];
+          if (inf.center.distanceTo(coreCenter) <= coreSpan * 1.85 || inf.diag >= primary.diag * 0.35) {
+            coreBox.union(inf.box);
+          }
+        }
+      }
+      var finalCenter = new THREE.Vector3();
+      var finalSize = new THREE.Vector3();
+      coreBox.getCenter(finalCenter);
+      coreBox.getSize(finalSize);
+      var finalSpan = Math.max(finalSize.x, finalSize.y, finalSize.z, 1e-4);
+      var keptCount = 0;
+      var outliers = [];
+      meshInfos.forEach(function (info) {
+        if (info.center.distanceTo(finalCenter) > finalSpan * 1.75 && info.diag < primary.diag * 0.35) {
+          outliers.push(info.mesh);
+        } else {
+          keptCount++;
+        }
+      });
+      if (keptCount > 0 && outliers.length > 0) {
+        outliers.forEach(function (m) {
+          if (m.parent) m.parent.remove(m);
+        });
+      }
+    }
+    rootObj.updateMatrixWorld(true);
+    return rootObj;
+  };
+
+  // Measure real-world W x H x D (in mm) from a cleaned GLB scene with accurate unit detection
+  ArchitecturalRenderer.measureCleanGLB = function (sourceScene, unitOverride, gltfJson) {
+    if (!sourceScene || typeof THREE === 'undefined') return null;
+    var clone = sourceScene.clone(true);
+    ArchitecturalRenderer.cleanGLBScene(clone);
+    clone.updateMatrixWorld(true);
+    var bbox = new THREE.Box3().setFromObject(clone);
+    var size = new THREE.Vector3();
+    bbox.getSize(size);
+    var maxDim = Math.max(size.x, size.y, size.z);
+    if (!isFinite(maxDim) || maxDim <= 1e-6) return null;
+
+    var scale = 1;
+    var unitLabel = 'mm';
+    var u = String(unitOverride || 'auto').toLowerCase();
+    if (u === 'm' || u === 'meters') {
+      scale = 1000; unitLabel = 'meters';
+    } else if (u === 'cm' || u === 'centimeters') {
+      scale = 10; unitLabel = 'cm';
+    } else if (u === 'in' || u === 'inches') {
+      scale = 25.4; unitLabel = 'inches';
+    } else if (u === 'mm' || u === 'millimeters') {
+      scale = 1; unitLabel = 'mm';
+    } else {
+      var gen = (gltfJson && gltfJson.asset && String(gltfJson.asset.generator || '').toLowerCase()) || '';
+      var extrasUnit = (gltfJson && gltfJson.asset && gltfJson.asset.extras && String(gltfJson.asset.extras.units || '').toLowerCase()) || '';
+      if (extrasUnit === 'mm' || gen.indexOf('openskp') !== -1) {
+        scale = 1; unitLabel = 'mm (SketchUp)';
+      } else if (extrasUnit === 'cm') {
+        scale = 10; unitLabel = 'cm';
+      } else if (extrasUnit === 'in' || extrasUnit === 'inches') {
+        scale = 25.4; unitLabel = 'inches';
+      } else if (extrasUnit === 'm' || extrasUnit === 'meters') {
+        scale = 1000; unitLabel = 'meters';
+      } else if (maxDim > 0.005 && maxDim <= 12) {
+        // glTF 2.0 standard: 1 unit = 1 meter
+        scale = 1000; unitLabel = 'meters (glTF standard)';
+      } else if (maxDim > 12 && maxDim <= 96 && gen.indexOf('sketchup') !== -1) {
+        scale = 25.4; unitLabel = 'inches (SketchUp auto)';
+      } else if (maxDim > 12 && maxDim < 260) {
+        scale = 10; unitLabel = 'cm (auto)';
+      } else if (maxDim > 150000) {
+        scale = 0.001; unitLabel = 'scaled (µm auto)';
+      } else if (maxDim > 18000) {
+        scale = 0.1; unitLabel = 'scaled (0.1mm auto)';
+      } else {
+        scale = 1; unitLabel = 'mm (auto)';
+      }
+    }
+
+    var clampMm = function (v) { return Math.max(10, Math.min(15000, Math.round(v))); };
+    return {
+      wMm: clampMm(size.x * scale),
+      hMm: clampMm(size.y * scale),
+      dMm: clampMm(size.z * scale),
+      rawSize: { x: size.x, y: size.y, z: size.z },
+      scaleUsed: scale,
+      unitLabel: unitLabel
+    };
+  };
+
   ArchitecturalRenderer.prototype.loadAndAttachGLB = function (url, parentGroup, dims, onLoaded, furn) {
     var self = this;
     if (!url || typeof THREE === 'undefined') return;
@@ -3127,30 +3272,10 @@
       var ph = parentGroup.getObjectByName('__decor_placeholder__');
       if (ph) parentGroup.remove(ph);
 
-      // Deep clone the cached scene
+      // Deep clone the cached scene & strip stray SketchUp figures / distant specks
       var model = sourceScene.clone(true);
       model.name = '__decor_model__';
-
-      // Strip stray SketchUp scale-figure people (Derrick, Steve, etc.) and floating Image# reference billboards
-      var strayRegex = /(__|^)(derrick|steve|chris|sophie|sang|lisanne|stacy|helen|marc|laura|heather|ty|nirvana|josh|susan|bryce|marcus|lauren|niraj|tiffany|image#\d+)(__|_|\b)/i;
-      var strayNodes = [];
-      var realMeshCount = 0;
-      model.traverse(function (child) {
-        if (child.isMesh) {
-          if (child.name && strayRegex.test(child.name)) {
-            strayNodes.push(child);
-          } else {
-            realMeshCount++;
-          }
-        }
-      });
-      if (realMeshCount > 0 && strayNodes.length > 0) {
-        strayNodes.forEach(function (n) {
-          if (n.parent) n.parent.remove(n);
-        });
-      }
-
-      model.updateMatrixWorld(true);
+      ArchitecturalRenderer.cleanGLBScene(model);
 
       // Compute clean bounding box
       var bbox = new THREE.Box3().setFromObject(model);
@@ -3205,31 +3330,12 @@
         }
       });
 
-      // Smart proportional scaling so models match real-world dimensions without shrinking tiny
-      if (dims && dims.W && dims.H && dims.D && size.x > 0.001 && size.y > 0.001 && size.z > 0.001) {
+      // Exact W x H x D scaling: since outliers & scale-figures are stripped, fit directly to W x H x D so nothing shrinks inside its box
+      if (dims && dims.W > 0 && dims.H > 0 && dims.D > 0 && size.x > 0.0001 && size.y > 0.0001 && size.z > 0.0001) {
         var sx = dims.W / size.x;
         var sy = dims.H / size.y;
         var sz = dims.D / size.z;
-        var maxRatio = Math.max(sx / sy, sy / sx, sx / sz, sz / sx, sy / sz, sz / sy);
-        if (maxRatio <= 1.55) {
-          // Gentle fit directly to target W x H x D box
-          if (Math.abs(sx - 1) > 0.03 || Math.abs(sy - 1) > 0.03 || Math.abs(sz - 1) > 0.03) {
-            wrapper.scale.set(sx, sy, sz);
-          }
-        } else if (dims.D <= 120) {
-          // Thin wall-mounted items (TV, mirror, wall art): fit W and H cleanly without depth distorting scale
-          var sWall = Math.min(sx, sy);
-          wrapper.scale.set(sWall, sWall, Math.min(sz, sWall * 1.5));
-        } else if (dims.H <= 120) {
-          // Flat items (gas hob, cutlery tray, rug): fit horizontal W x D footprint cleanly
-          var sFlat = Math.min(sx, sz);
-          wrapper.scale.set(sFlat, Math.min(sy, sFlat * 1.5), sFlat);
-        } else {
-          // General furniture/decor: fit horizontal footprint W x D, cap height smoothly so nothing shrinks tiny
-          var sFoot = Math.min(sx, sz);
-          var sFinal = (size.y * sFoot > dims.H * 1.35) ? (dims.H * 1.2 / size.y) : sFoot;
-          wrapper.scale.set(sFinal, sFinal, sFinal);
-        }
+        wrapper.scale.set(sx, sy, sz);
       }
 
       wrapper.add(model);
