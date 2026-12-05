@@ -4558,8 +4558,12 @@
             else if (fType === 'tile_3' || fType === 'designer_tile_3' || fType === 'floor_tile_3') fType = 'tile_3';
             if (self.archRenderer && typeof self.archRenderer.setFloorMaterial === 'function') {
               self.archRenderer.setFloorMaterial(fType, rm.id);
+              if (window.__cc && window.__cc.gl && window.__cc.gl.apply) {
+                window.__cc.gl.apply(true);
+              }
+            } else if (self.render3DHome) {
+              self.render3DHome(true);
             }
-            if (self.render3DHome) self.render3DHome(true);
           });
         }
 
@@ -5148,11 +5152,12 @@
       if (gl.settle) gl.settle();
     },
 
-    sync3DStudioUnits: function () {
+    sync3DStudioUnits: function (changedFurnId) {
       if (!window.S || !window.S.units) return;
       var plan = this.getPlan();
       if (!plan) return;
       var furnList = plan.furniture = plan.furniture || [];
+      var changedFurnIds = [];
 
       for (var uIdx = 0; uIdx < window.S.units.length; uIdx++) {
         var u = window.S.units[uIdx];
@@ -5167,6 +5172,17 @@
         }
 
         if (match) {
+          var prevSig = JSON.stringify([
+            match.dimensions,
+            match.elevation,
+            match.unitConfig,
+            match.materials,
+            match.shutterColors,
+            match.shutterMaterials,
+            match.shutterStates,
+            match.drawerStates
+          ]);
+
           if (u.label) match.name = u.label;
           match.dimensions = { W: u.W || match.dimensions.W, H: u.H || match.dimensions.H, D: u.D || match.dimensions.D };
           match.unitConfig = match.unitConfig || {};
@@ -5218,17 +5234,46 @@
             match.materials.carcass = match.materials.carcass || {};
             match.materials.carcass.finish = u.carcass;
           }
+
+          var nextSig = JSON.stringify([
+            match.dimensions,
+            match.elevation,
+            match.unitConfig,
+            match.materials,
+            match.shutterColors,
+            match.shutterMaterials,
+            match.shutterStates,
+            match.drawerStates
+          ]);
+          if (nextSig !== prevSig || (changedFurnId && match.id === changedFurnId)) {
+            changedFurnIds.push(match.id);
+          }
         }
       }
       if (this.project) this.project.units_count = furnList.length;
-      this.queueAutoSave(400, 'sync_units');
-      if (this.editor) this.editor.render();
+      if (changedFurnIds.length > 0) {
+        this.queueAutoSave(400, 'sync_units');
+        if (this.editor) this.editor.render();
+      }
       var is3DOn = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
       if (is3DOn) {
-        if (this.render3DHome) this.render3DHome(true);
+        if (changedFurnIds.length === 1 && this.render3DHome) {
+          this.render3DHome(true, undefined, changedFurnIds[0]);
+        } else if (changedFurnIds.length > 1) {
+          if (!this._dirtyFurnIds) this._dirtyFurnIds = new Set();
+          for (var ci = 0; ci < changedFurnIds.length; ci++) {
+            this._dirtyFurnIds.add(changedFurnIds[ci]);
+          }
+          if (this.render3DHome) this.render3DHome(true);
+        }
         if (window.S && window.S.units && window.S.units[window.S.active]) {
           var curU = window.S.units[window.S.active];
           if (curU && curU._furnId) this.highlight3DFurniture(curU._furnId);
+        }
+      } else if (changedFurnIds.length > 0) {
+        if (!this._dirtyFurnIds) this._dirtyFurnIds = new Set();
+        for (var ci2 = 0; ci2 < changedFurnIds.length; ci2++) {
+          this._dirtyFurnIds.add(changedFurnIds[ci2]);
         }
       }
     },
@@ -7986,15 +8031,22 @@
         var n = name.toLowerCase();
         var id = (it.id || '').toLowerCase();
         var cd = String(code).toLowerCase();
+        var isFloorBaseCard = (
+          cat === 'kitchen_base' || cat === 'kitchen_fm' || cat === 'kitchen_corner' || cat === 'kitchen_drawers' ||
+          cat === 'wardrobe' || cat === 'kitchen_tall' || cat === 'vanity' || cat === 'tv_unit' ||
+          n.indexOf('base') !== -1 ||
+          (it.unitConfig && it.unitConfig.mountType === 'floor') ||
+          /(^|\b|_|-)(fm|fcm|fbcm|ctvb|tbm)($|\b|_|-|\d+)/i.test(n + ' ' + id + ' ' + cd)
+        );
         var isLoft = (cat.indexOf('loft') !== -1 || n.indexOf('loft') !== -1 || id.indexOf('loft') !== -1 || cd.indexOf('loft') !== -1);
-        var isOpenBox = (n.indexOf('open box') !== -1 || n.indexOf('open_box') !== -1 || id.indexOf('ob-') === 0 || id.indexOf('open-box') !== -1 || cd.indexOf('ob-') === 0);
-        var isSpice = !isOpenBox && (cat.indexOf('spice') !== -1 || n.indexOf('spice') !== -1 || id.indexOf('spice') !== -1 || id.indexOf('sr-') === 0);
-        var isWall = !isLoft && (
+        var isOpenBox = !isFloorBaseCard && (n.indexOf('open box') !== -1 || n.indexOf('open_box') !== -1 || id.indexOf('ob-') === 0 || id.indexOf('open-box') !== -1 || cd.indexOf('ob-') === 0);
+        var isSpice = !isFloorBaseCard && !isOpenBox && (cat.indexOf('spice') !== -1 || n.indexOf('spice') !== -1 || id.indexOf('spice') !== -1 || id.indexOf('sr-') === 0);
+        var isWall = !isLoft && !isFloorBaseCard && (
           cat === 'kitchen_wall' || cat === 'wall_unit' || cat.indexOf('wall') !== -1 ||
           n.indexOf('wm') !== -1 || n.indexOf('wall') !== -1 || id.indexOf('wm-') === 0 || id.indexOf('wcm-') === 0 || cd.indexOf('wm-') === 0
         );
         var defElev = isLoft ? 2100 : (isOpenBox ? 1500 : (isSpice ? 1350 : (isWall ? 1500 : 0)));
-        var elev = (it.elevation !== undefined && it.elevation !== null && parseFloat(it.elevation) > 0) ?
+        var elev = (it.elevation !== undefined && it.elevation !== null && it.elevation !== '' && (isFloorBaseCard || parseFloat(it.elevation) > 0)) ?
           parseFloat(it.elevation) : defElev;
 
         return {
@@ -8199,11 +8251,18 @@
             var cId = (cardData.id || '').toLowerCase();
             var cName = (cardData.name || '').toLowerCase();
             var cCat = (cardData.category || '').toLowerCase();
+            var isFloorBaseClick = (
+              cCat === 'kitchen_base' || cCat === 'kitchen_fm' || cCat === 'kitchen_corner' || cCat === 'kitchen_drawers' ||
+              cCat === 'wardrobe' || cCat === 'kitchen_tall' || cCat === 'vanity' || cCat === 'tv_unit' ||
+              cName.indexOf('base') !== -1 ||
+              (cardData.unitConfig && cardData.unitConfig.mountType === 'floor') ||
+              /(^|\b|_|-)(fm|fcm|fbcm|ctvb|tbm)($|\b|_|-|\d+)/i.test(cName + ' ' + cId)
+            );
             var isLoftUnit = (cCat.indexOf('loft') !== -1 || cName.indexOf('loft') !== -1 || cId.indexOf('loft') !== -1 || cat === 'loft');
-            var isOpenBoxUnit = (cName.indexOf('open box') !== -1 || cName.indexOf('open_box') !== -1 || cId.indexOf('ob-') === 0 || cId.indexOf('open-box') !== -1);
-            var isSpiceUnit = !isOpenBoxUnit && (cCat.indexOf('spice') !== -1 || cName.indexOf('spice') !== -1 || cId.indexOf('spice') !== -1 || cId.indexOf('sr-') === 0);
+            var isOpenBoxUnit = !isFloorBaseClick && (cName.indexOf('open box') !== -1 || cName.indexOf('open_box') !== -1 || cId.indexOf('ob-') === 0 || cId.indexOf('open-box') !== -1);
+            var isSpiceUnit = !isFloorBaseClick && !isOpenBoxUnit && (cCat.indexOf('spice') !== -1 || cName.indexOf('spice') !== -1 || cId.indexOf('spice') !== -1 || cId.indexOf('sr-') === 0);
             var isPanelOrLedge = (cCat === 'wall_paneling' || cCat === 'ledges' || cId === 'bs-60' || cId.indexOf('bs-') === 0 || cName.indexOf('blank shutter') !== -1 || cName.indexOf('ledge') !== -1 || cName.indexOf('panel') !== -1);
-            var isWallUnit = !isLoftUnit && !isPanelOrLedge && (
+            var isWallUnit = !isLoftUnit && !isPanelOrLedge && !isFloorBaseClick && (
               cCat === 'kitchen_wall' || cCat === 'wall_unit' || cCat.indexOf('wall') !== -1 ||
               cName.indexOf('wm') !== -1 || cName.indexOf('wall') !== -1 || cId.indexOf('wm-') === 0 || cId.indexOf('wcm-') === 0 ||
               cat === 'wall_unit' || currentTab === 'kitchen_wall_spice'
@@ -10010,13 +10069,16 @@
       if (!scene.fog && THREE.FogExp2) {
         scene.fog = new THREE.FogExp2(0xE2E8F0, 0.000008);
       }
+      var targetGroundMat = (typeof gl.makeGrassGroundMat === 'function')
+        ? gl.makeGrassGroundMat()
+        : ((typeof gl.makeNeutralGroundMat === 'function') ? gl.makeNeutralGroundMat() : null);
       scene.children.forEach(function (c) {
         if (c.isMesh && c.geometry && c.geometry.type === 'PlaneGeometry' && c.geometry.parameters && c.geometry.parameters.width >= 100000) {
           c.position.y = -105; // Safely below 100mm physical concrete slab
-          if (typeof gl.makeGrassGroundMat === 'function') {
-            c.material = gl.makeGrassGroundMat();
-          } else if (typeof gl.makeNeutralGroundMat === 'function') {
-            c.material = gl.makeNeutralGroundMat();
+          if (targetGroundMat) {
+            if (c.material !== targetGroundMat) {
+              c.material = targetGroundMat;
+            }
           } else if (c.material) {
             c.material.map = null;
             if (c.material.color) c.material.color.setHex(0x4E8A42);
@@ -10037,44 +10099,73 @@
         var flushDirtyFurniture = function (uiCtx, rSceneObj) {
           if (!uiCtx._dirtyFurnIds || uiCtx._dirtyFurnIds.size === 0) return false;
           var planP = uiCtx.getPlan();
-          uiCtx._dirtyFurnIds.forEach(function (fId) {
-            var it = planP && planP.furniture && planP.furniture.find(function (f) { return f.id === fId; });
-            if (it) {
-              if (uiCtx._dirtyFurnTransforms && uiCtx._dirtyFurnTransforms.has(fId) && typeof uiCtx.archRenderer.updateFurnitureTransform === 'function') {
-                uiCtx.archRenderer.updateFurnitureTransform(it.id, it.pos, it.rotY, it.elevation);
-              } else if (typeof uiCtx.archRenderer.addOrUpdateFurnitureMesh === 'function') {
-                uiCtx.archRenderer.addOrUpdateFurnitureMesh(it);
+          var anyUpdated = false;
+          if (typeof window !== 'undefined') window._batchUpdating3DFurniture = true;
+          try {
+            uiCtx._dirtyFurnIds.forEach(function (fId) {
+              var it = planP && planP.furniture && planP.furniture.find(function (f) { return f.id === fId; });
+              if (it) {
+                if (uiCtx._dirtyFurnTransforms && uiCtx._dirtyFurnTransforms.has(fId) && typeof uiCtx.archRenderer.updateFurnitureTransform === 'function') {
+                  uiCtx.archRenderer.updateFurnitureTransform(it.id, it.pos, it.rotY, it.elevation, { deferRender: true });
+                  anyUpdated = true;
+                } else if (typeof uiCtx.archRenderer.addOrUpdateFurnitureMesh === 'function') {
+                  uiCtx.archRenderer.addOrUpdateFurnitureMesh(it, { deferRender: true });
+                  anyUpdated = true;
+                }
+              } else if (typeof uiCtx.archRenderer.removeFurnitureMesh === 'function') {
+                uiCtx.archRenderer.removeFurnitureMesh(fId, { deferRender: true });
+                anyUpdated = true;
               }
-            } else if (typeof uiCtx.archRenderer.removeFurnitureMesh === 'function') {
-              uiCtx.archRenderer.removeFurnitureMesh(fId);
-            }
-          });
+            });
+          } finally {
+            if (typeof window !== 'undefined') window._batchUpdating3DFurniture = false;
+          }
           uiCtx._dirtyFurnIds.clear();
           if (uiCtx._dirtyFurnTransforms) uiCtx._dirtyFurnTransforms.clear();
-          return true;
+          return anyUpdated;
         };
 
         // Instant Fast-Path: Only if NOT hard-refreshing, NOT dirty, 3D home already built, and same project!
         if (!forceHardRefresh && !this._3dDirty && homeObj && this.archRenderer.group && this._lastRendered3DProjId === curProjId && isolatedRoomId === undefined && !this._structureDirty) {
-          flushDirtyFurniture(this, homeObj);
+          if (targetFurnId) {
+            if (!this._dirtyFurnIds) this._dirtyFurnIds = new Set();
+            this._dirtyFurnIds.add(targetFurnId);
+          }
+          var flushedFast = flushDirtyFurniture(this, homeObj);
           this._3dDirty = false;
-          if (!suppressImmediate) {
-            if (gl.apply) gl.apply();
+          if (flushedFast) {
+            if (gl.fitShadowBounds) gl.fitShadowBounds();
+            if (gl.invalidateShadows) gl.invalidateShadows();
+            if (typeof this.updateProjectDetailsBadges === 'function') this.updateProjectDetailsBadges();
+          }
+          if (!suppressImmediate && flushedFast) {
+            if (gl.updateWallCutaway) gl.updateWallCutaway(true);
+            if (gl.apply) gl.apply(true);
             if (gl.settle) gl.settle();
           }
           return;
         }
         // Incremental Fast-Path even if _3dDirty was toggled alongside dirty furniture IDs (structure unchanged)
-        if (!forceHardRefresh && !this._structureDirty && this._dirtyFurnIds && this._dirtyFurnIds.size > 0 && homeObj && this.archRenderer.group && this._lastRendered3DProjId === curProjId && isolatedRoomId === undefined) {
-          flushDirtyFurniture(this, homeObj);
+        if (!forceHardRefresh && !this._structureDirty && ((this._dirtyFurnIds && this._dirtyFurnIds.size > 0) || targetFurnId) && homeObj && this.archRenderer.group && this._lastRendered3DProjId === curProjId && isolatedRoomId === undefined) {
+          if (targetFurnId) {
+            if (!this._dirtyFurnIds) this._dirtyFurnIds = new Set();
+            this._dirtyFurnIds.add(targetFurnId);
+          }
+          var flushedInc = flushDirtyFurniture(this, homeObj);
           this._3dDirty = false;
-          if (!suppressImmediate) {
+          if (flushedInc) {
+            if (gl.fitShadowBounds) gl.fitShadowBounds();
             if (gl.invalidateShadows) gl.invalidateShadows();
-            if (gl.apply) gl.apply();
+            if (typeof this.updateProjectDetailsBadges === 'function') this.updateProjectDetailsBadges();
+          }
+          if (!suppressImmediate) {
+            if (gl.updateWallCutaway) gl.updateWallCutaway(true);
+            if (gl.apply) gl.apply(true);
             if (gl.settle) gl.settle();
           }
           return;
         }
+        var prevProjId = this._lastRendered3DProjId;
         this._3dDirty = false;
         this._lastRendered3DProjId = curProjId;
 
@@ -10098,11 +10189,18 @@
           this.currentIsolatedRoomId = (isolatedRoomId === 'all' || !isolatedRoomId) ? null : isolatedRoomId;
         }
         try {
-          this.archRenderer.buildHome(proj, this.currentIsolatedRoomId);
+          var canRebuildArchOnly = !forceHardRefresh && prevProjId === curProjId && homeObj && this.archRenderer.group && isolatedRoomId === undefined && this._structureDirty && typeof this.archRenderer.rebuildArchitectureOnly === 'function';
+          if (canRebuildArchOnly) {
+            this.archRenderer.rebuildArchitectureOnly(proj, this.currentIsolatedRoomId);
+            flushDirtyFurniture(this, homeObj);
+          } else {
+            this.archRenderer.buildHome(proj, this.currentIsolatedRoomId);
+          }
           this._structureDirty = false;
           this._3dDirty = false;
           if (this._dirtyFurnIds) this._dirtyFurnIds.clear();
           if (this._dirtyFurnTransforms) this._dirtyFurnTransforms.clear();
+          if (gl.fitShadowBounds) gl.fitShadowBounds();
           if (gl.invalidateShadows) gl.invalidateShadows();
         } catch (homeErr) {
           console.error('[Orbix UI] Error building 3D home:', homeErr);
