@@ -118,13 +118,13 @@
       var texMat = new MatClass({
         map: tex,
         bumpMap: tex,
-        bumpScale: 0.015,
-        roughness: 0.65,
+        bumpScale: 0.012,
+        roughness: 0.24,
         metalness: 0.02,
-        clearcoat: 0.0,
-        clearcoatRoughness: 0.0,
-        reflectivity: 0.20,
-        envMapIntensity: 0.45
+        clearcoat: 0.55,
+        clearcoatRoughness: 0.14,
+        reflectivity: 0.72,
+        envMapIntensity: 0.95
       });
       texMat.userData = texMat.userData || {};
       texMat.userData.isSharedCachedMaterial = true;
@@ -153,11 +153,13 @@
 
     var colMat = new MatClass({
       color: counterHex,
-      roughness: 0.65,
+      bumpMap: ArchitecturalRenderer.createMatteMicroTexture ? ArchitecturalRenderer.createMatteMicroTexture() : null,
+      bumpScale: 0.008,
+      roughness: 0.26,
       metalness: 0.02,
-      clearcoat: 0.0,
-      clearcoatRoughness: 0.0,
-      reflectivity: 0.20,
+      clearcoat: 0.52,
+      clearcoatRoughness: 0.16,
+      reflectivity: 0.70,
       envMapIntensity: 0.45
     });
     colMat.userData = colMat.userData || {};
@@ -634,6 +636,92 @@
     return tex;
   };
 
+  ArchitecturalRenderer.createMatteMicroTexture = function () {
+    if (ArchitecturalRenderer._matteMicroTex) return ArchitecturalRenderer._matteMicroTex;
+    if (typeof document === 'undefined' || typeof THREE === 'undefined') return null;
+    var canvas = document.createElement('canvas');
+    canvas.width = 256; canvas.height = 256;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, 256, 256);
+    for (var i = 0; i < 3200; i++) {
+      var mx = (i * 73) % 256;
+      var my = (i * 137) % 256;
+      ctx.fillStyle = (i % 2 === 0) ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.045)';
+      ctx.fillRect(mx, my, 1, 1);
+    }
+    var tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 6);
+    ArchitecturalRenderer._matteMicroTex = tex;
+    return tex;
+  };
+
+  ArchitecturalRenderer.createBrushedMetalTexture = function () {
+    if (ArchitecturalRenderer._brushedMetalTex) return ArchitecturalRenderer._brushedMetalTex;
+    if (typeof document === 'undefined' || typeof THREE === 'undefined') return null;
+    var canvas = document.createElement('canvas');
+    canvas.width = 128; canvas.height = 128;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, 128, 128);
+    for (var y = 0; y < 128; y++) {
+      var shade = ((y * 29) % 2 === 0) ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.09)';
+      ctx.fillStyle = shade;
+      ctx.fillRect(0, y, 128, 1);
+    }
+    var tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 3);
+    ArchitecturalRenderer._brushedMetalTex = tex;
+    return tex;
+  };
+
+  ArchitecturalRenderer.createTileGroutMaps = function () {
+    if (ArchitecturalRenderer._tileGroutMaps) return ArchitecturalRenderer._tileGroutMaps;
+    if (typeof document === 'undefined' || typeof THREE === 'undefined') return null;
+    var bumpCanvas = document.createElement('canvas');
+    bumpCanvas.width = 256; bumpCanvas.height = 256;
+    var bCtx = bumpCanvas.getContext('2d');
+    var roughCanvas = document.createElement('canvas');
+    roughCanvas.width = 256; roughCanvas.height = 256;
+    var rCtx = roughCanvas.getContext('2d');
+    if (!bCtx || !rCtx) return null;
+
+    // Bump: raised satin tile faces (#A8A8A8) with recessed grout channels (#484848)
+    bCtx.fillStyle = '#484848';
+    bCtx.fillRect(0, 0, 256, 256);
+    bCtx.fillStyle = '#A8A8A8';
+    for (var gx = 0; gx < 2; gx++) {
+      for (var gy = 0; gy < 2; gy++) {
+        bCtx.fillRect(gx * 128 + 3, gy * 128 + 3, 122, 122);
+      }
+    }
+
+    // Roughness: smooth glazed tile interior (#787878) + porous matte grout lines (#ECECEC)
+    rCtx.fillStyle = '#ECECEC';
+    rCtx.fillRect(0, 0, 256, 256);
+    rCtx.fillStyle = '#787878';
+    for (var rx = 0; rx < 2; rx++) {
+      for (var ry = 0; ry < 2; ry++) {
+        rCtx.fillRect(rx * 128 + 3, ry * 128 + 3, 122, 122);
+      }
+    }
+
+    var bumpTex = new THREE.CanvasTexture(bumpCanvas);
+    bumpTex.wrapS = bumpTex.wrapT = THREE.RepeatWrapping;
+    bumpTex.repeat.set(1, 1);
+
+    var roughTex = new THREE.CanvasTexture(roughCanvas);
+    roughTex.wrapS = roughTex.wrapT = THREE.RepeatWrapping;
+    roughTex.repeat.set(1, 1);
+
+    ArchitecturalRenderer._tileGroutMaps = { bumpMap: bumpTex, roughnessMap: roughTex };
+    return ArchitecturalRenderer._tileGroutMaps;
+  };
+
   ArchitecturalRenderer._dadoTextures = {};
   ArchitecturalRenderer._dadoMaterials = {};
 
@@ -741,13 +829,29 @@
     canvas.width = 128; canvas.height = 128;
     var ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    var grad = ctx.createRadialGradient(64, 64, 12, 64, 64, 62);
-    grad.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
-    grad.addColorStop(0.45, 'rgba(0, 0, 0, 0.20)');
-    grad.addColorStop(0.85, 'rgba(0, 0, 0, 0.05)');
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 128, 128);
+    // Soft rounded-rectangle ambient occlusion footprint so corners & edges ground uniformly
+    ctx.clearRect(0, 0, 128, 128);
+    var drawRounded = function (pad, radius, fillStyle) {
+      var x = pad, y = pad, w = 128 - pad * 2, h = 128 - pad * 2;
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + w - radius, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+      ctx.lineTo(x + w, y + h - radius);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      ctx.lineTo(x + radius, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+      ctx.fillStyle = fillStyle;
+      ctx.fill();
+    };
+    drawRounded(4, 18, 'rgba(0, 0, 0, 0.06)');
+    drawRounded(9, 14, 'rgba(0, 0, 0, 0.10)');
+    drawRounded(14, 10, 'rgba(0, 0, 0, 0.16)');
+    drawRounded(19, 6, 'rgba(0, 0, 0, 0.24)');
+    drawRounded(24, 4, 'rgba(0, 0, 0, 0.34)');
     var tex = new THREE.CanvasTexture(canvas);
     ArchitecturalRenderer._contactShadowTex = tex;
     return tex;
@@ -757,14 +861,23 @@
     if (typeof THREE === 'undefined' || typeof document === 'undefined') return null;
     var tex = ArchitecturalRenderer.createContactShadowTexture();
     if (!tex) return null;
-    var geo = new THREE.PlaneGeometry(Math.max(100, w + 40), Math.max(100, d + 40));
-    var mat = new THREE.MeshBasicMaterial({
-      map: tex,
-      transparent: true,
-      opacity: 0.38,
-      depthWrite: false
-    });
-    var m = new THREE.Mesh(geo, mat);
+    if (!ArchitecturalRenderer._contactShadowGeo) {
+      var uGeo = new THREE.PlaneGeometry(1, 1);
+      uGeo.userData = { isSharedCachedGeometry: true };
+      ArchitecturalRenderer._contactShadowGeo = uGeo;
+    }
+    if (!ArchitecturalRenderer._contactShadowMat) {
+      var uMat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.44,
+        depthWrite: false
+      });
+      uMat.userData = { isSharedCachedMaterial: true };
+      ArchitecturalRenderer._contactShadowMat = uMat;
+    }
+    var m = new THREE.Mesh(ArchitecturalRenderer._contactShadowGeo, ArchitecturalRenderer._contactShadowMat);
+    m.scale.set(Math.max(100, w + 48), Math.max(100, d + 48), 1);
     m.rotation.x = -Math.PI / 2;
     m.userData = { isContactShadow: true };
     return m;
@@ -920,21 +1033,38 @@
       type === 'tile_2' || type === 'designer_tile_2' || type === 'custom_tile_2' || type === 'floor_tile_2' ||
       type === 'tile_3' || type === 'designer_tile_3' || type === 'custom_tile_3' || type === 'floor_tile_3');
 
-    // Architectural PBR Physical Floor Tile Finish with calibrated specular sheen & clearcoat
+    // Architectural PBR Physical Floor Tile Finish with calibrated specular sheen, grout relief & clearcoat
     var MatClass = (!isDesignMode && typeof THREE.MeshPhysicalMaterial === 'function') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
     var matOpts = {
       map: tex,
-      roughness: isWood ? 0.78 : 0.72,
+      roughness: isWood ? 0.56 : 0.62,
       metalness: 0.01,
       polygonOffset: true,
       polygonOffsetFactor: -1.0,
       polygonOffsetUnits: -1.0,
       side: THREE.DoubleSide
     };
+    if (!isDesignMode) {
+      if (isWood) {
+        var floorWoodBump = ArchitecturalRenderer.createWoodGrainBumpTexture();
+        if (floorWoodBump) {
+          matOpts.bumpMap = floorWoodBump;
+          matOpts.bumpScale = 0.03;
+        }
+      } else {
+        var tileMaps = ArchitecturalRenderer.createTileGroutMaps ? ArchitecturalRenderer.createTileGroutMaps() : null;
+        if (tileMaps) {
+          matOpts.bumpMap = tileMaps.bumpMap;
+          matOpts.bumpScale = 0.035;
+          matOpts.roughnessMap = tileMaps.roughnessMap;
+        }
+      }
+    }
     if (!isDesignMode && MatClass === THREE.MeshPhysicalMaterial) {
-      matOpts.clearcoat = 0.0;
-      matOpts.clearcoatRoughness = 0.8;
-      matOpts.reflectivity = 0.2;
+      matOpts.clearcoat = isWood ? 0.16 : 0.24;
+      matOpts.clearcoatRoughness = isWood ? 0.36 : 0.28;
+      matOpts.reflectivity = isWood ? 0.42 : 0.58;
+      matOpts.envMapIntensity = isWood ? 0.72 : 0.82;
     }
     var fMat = new MatClass(matOpts);
     fMat.userData = fMat.userData || {};
@@ -1203,10 +1333,138 @@
   };
 
   /* ─────────────────────────────────────────────────────────────────────────────
+     Fast Architectural Rebuild: Rebuilds ONLY walls, floors, ceilings, lights & stairs
+     while preserving existing placed 3D furniture & loaded GLB meshes in GPU memory!
+     ───────────────────────────────────────────────────────────────────────────── */
+  ArchitecturalRenderer.prototype.rebuildArchitectureOnly = function (project, isolatedRoomId) {
+    if (!this.scene || typeof THREE === 'undefined' || !this.group) {
+      return this.buildHome(project, isolatedRoomId);
+    }
+    if (isolatedRoomId !== undefined) {
+      this.isolatedRoomId = (isolatedRoomId === 'all' || !isolatedRoomId) ? null : isolatedRoomId;
+    }
+    var targetIsoId = this.isolatedRoomId;
+
+    var plan = project;
+    while (plan && plan.plan && (plan.plan.walls || plan.plan.furniture || plan.plan.rooms || plan.plan.plan)) {
+      plan = plan.plan;
+    }
+    plan = plan || {};
+    this.currentProject = project;
+    this.currentPlan = plan;
+
+    // 1. Detach & preserve all existing 3D furniture groups keyed by furnitureId
+    var existingFurnById = {};
+    this.group.traverse(function (obj) {
+      if (obj && obj.userData && obj.userData.isFurnitureGroup && obj.userData.furnitureId) {
+        existingFurnById[obj.userData.furnitureId] = obj;
+      }
+    });
+    for (var fid in existingFurnById) {
+      if (Object.prototype.hasOwnProperty.call(existingFurnById, fid) && existingFurnById[fid].parent) {
+        existingFurnById[fid].parent.remove(existingFurnById[fid]);
+      }
+    }
+
+    // 2. Dispose ONLY architectural groups (walls, floors, ceilings, interior lights, stairs)
+    while (this.group.children.length > 0) {
+      var child = this.group.children[this.group.children.length - 1];
+      this.group.remove(child);
+      if (typeof this.disposeGroup === 'function') {
+        this.disposeGroup(child);
+      }
+    }
+
+    var floors = (plan.floors && plan.floors.length) ? plan.floors : [
+      { id: 'ground', name: 'Ground Floor', level: 0, elevation: 0, isDefault: true }
+    ];
+    var activeFloorId = plan.activeFloor || 'ground';
+    var floorsData = plan.floorsData || {};
+    var viewMode = this.viewFloorMode || (typeof window !== 'undefined' && window.studioFloorMode ? window.studioFloorMode : 'all');
+
+    var self = this;
+    var attachFloorFurniture = function (flData, floorGrp, isoId) {
+      var walls = flData.walls || [];
+      var rooms = flData.rooms || [];
+      var furniture = flData.furniture || [];
+      if (isoId) {
+        var targetRoom = rooms.find(function (r) { return r.id === isoId; });
+        if (targetRoom && targetRoom.polygon && targetRoom.polygon.length >= 3) {
+          furniture = furniture.filter(function (f) {
+            if (f.roomId === targetRoom.id) return true;
+            if (f.pos && Core.Vec2.pointInPolygon(f.pos, targetRoom.polygon)) return true;
+            return false;
+          });
+        }
+      }
+      for (var f = 0; f < furniture.length; f++) {
+        var furn = furniture[f];
+        if (!furn || !furn.id) continue;
+        var furnMesh = existingFurnById[furn.id];
+        if (furnMesh) {
+          delete existingFurnById[furn.id];
+          // Keep preserved transform synced with plan
+          if (furn.pos) {
+            var elev = (furn.elevation !== undefined && furn.elevation !== null && parseFloat(furn.elevation) >= 0) ?
+              parseFloat(furn.elevation) : ((furn.pos.z !== undefined) ? furn.pos.z : (furnMesh.position ? furnMesh.position.y : 0));
+            if (furnMesh.position && typeof furnMesh.position.set === 'function') {
+              furnMesh.position.set(furn.pos.x || 0, elev, furn.pos.y || 0);
+            }
+          }
+          if (furn.rotY !== undefined && furnMesh.rotation) {
+            furnMesh.rotation.y = -furn.rotY;
+          }
+        } else {
+          furnMesh = self.buildFurnitureMesh(furn);
+        }
+        if (furnMesh) {
+          if (typeof self._associateFurnitureWall === 'function') {
+            self._associateFurnitureWall(furnMesh, furn, walls);
+          }
+          floorGrp.add(furnMesh);
+        }
+      }
+    };
+
+    if (viewMode === 'all' && floors.length > 1) {
+      for (var flIdx = 0; flIdx < floors.length; flIdx++) {
+        var fl = floors[flIdx];
+        var flElev = fl.elevation !== undefined ? fl.elevation : (fl.level * 2800);
+        var flData = (fl.id === activeFloorId) ? plan : (floorsData[fl.id] || { walls: [], openings: [], rooms: [], furniture: [], stairs: [] });
+        var floorGrp = this.buildFloorGroup(flData, flElev, fl.id, null, { skipFurniture: true });
+        if (floorGrp) {
+          attachFloorFurniture(flData, floorGrp, null);
+          this.group.add(floorGrp);
+        }
+      }
+    } else {
+      var targetFlId = (viewMode === 'all' || viewMode === 'active') ? activeFloorId : viewMode;
+      var targetFl = floors.find(function (f) { return f.id === targetFlId; }) || floors[0];
+      var flData = (targetFl.id === activeFloorId) ? plan : (floorsData[targetFl.id] || { walls: [], openings: [], rooms: [], furniture: [], stairs: [] });
+      var floorGrp = this.buildFloorGroup(flData, 0, targetFl.id, targetIsoId, { skipFurniture: true });
+      if (floorGrp) {
+        attachFloorFurniture(flData, floorGrp, targetIsoId);
+        this.group.add(floorGrp);
+      }
+    }
+
+    // 3. Dispose any removed furniture units that were no longer in the plan
+    for (var orphanId in existingFurnById) {
+      if (Object.prototype.hasOwnProperty.call(existingFurnById, orphanId) && typeof this.disposeGroup === 'function') {
+        this.disposeGroup(existingFurnById[orphanId]);
+      }
+    }
+
+    this.group._cacheDirty = true;
+    return this.group;
+  };
+
+  /* ─────────────────────────────────────────────────────────────────────────────
      Build Individual Floor Geometry Group (Extruded Walls, Floors, Ceilings, Units)
      ───────────────────────────────────────────────────────────────────────────── */
-  ArchitecturalRenderer.prototype.buildFloorGroup = function (floorData, floorElevation, floorId, targetIsoId) {
+  ArchitecturalRenderer.prototype.buildFloorGroup = function (floorData, floorElevation, floorId, targetIsoId, opts) {
     floorData = floorData || {};
+    opts = opts || {};
     var floorGroup = new THREE.Group();
     floorGroup.name = 'OrbixFloor_' + (floorId || 'ground');
     floorGroup.position.y = floorElevation || 0;
@@ -1314,67 +1572,79 @@
     }
 
     // 3. Build Placed Furniture Units in 3D & associate with closest wall
-    for (var f = 0; f < furniture.length; f++) {
-      var furn = furniture[f];
-      var furnMesh = this.buildFurnitureMesh(furn);
-      if (furnMesh) {
-        var bestWall = null, bestScore = 999999;
-        if (furn.pos && walls.length > 0) {
-          var fDims = furn.dimensions || {};
-          var fW = parseFloat(fDims.W) || 600;
-          var fD = parseFloat(fDims.D) || 600;
-          var fRy = -(furn.rotY || 0);
-          var fSin = Math.sin(fRy), fCos = Math.cos(fRy);
-          var fBackX = furn.pos.x - (fD * 0.5) * fSin;
-          var fBackY = furn.pos.y - (fD * 0.5) * fCos;
-          var fUx = fCos, fUy = -fSin;
-
-          for (var wi = 0; wi < walls.length; wi++) {
-            var wObj = walls[wi];
-            if (!wObj || !wObj.start || !wObj.end) continue;
-            var p1 = wObj.start, p2 = wObj.end;
-            var dx = p2.x - p1.x, dy = p2.y - p1.y;
-            var lenSq = dx * dx + dy * dy;
-            if (lenSq < 1) continue;
-            var len = Math.sqrt(lenSq);
-            var wx = dx / len, wy = dy / len;
-            var halfW = (parseFloat(wObj.thickness) || 150) * 0.5;
-
-            var tBack = Math.max(0, Math.min(1, ((fBackX - p1.x) * dx + (fBackY - p1.y) * dy) / lenSq));
-            var backDist = Math.hypot(fBackX - (p1.x + tBack * dx), fBackY - (p1.y + tBack * dy));
-            var tCtrRaw = ((furn.pos.x - p1.x) * dx + (furn.pos.y - p1.y) * dy) / lenSq;
-            var overDist = tCtrRaw < 0 ? (-tCtrRaw * len) : (tCtrRaw > 1 ? ((tCtrRaw - 1) * len) : 0);
-            if (overDist > Math.max(260, fW * 0.45)) continue;
-
-            var align = Math.abs(fUx * wx + fUy * wy);
-            var backGap = Math.max(0, backDist - halfW);
-            var isExp = !!(furn.wallId && furn.wallId === wObj.id);
-            if ((align >= 0.65 && backGap <= 420) || (isExp && backGap <= 650)) {
-              var score = backGap + (1 - align) * 450 - (isExp ? 35 : 0);
-              if (score < bestScore) {
-                bestScore = score;
-                bestWall = { id: wObj.id, index: wi, number: wi + 1, dist: backGap };
-              }
-            }
-          }
+    if (!opts.skipFurniture) {
+      for (var f = 0; f < furniture.length; f++) {
+        var furn = furniture[f];
+        var furnMesh = this.buildFurnitureMesh(furn);
+        if (furnMesh) {
+          this._associateFurnitureWall(furnMesh, furn, walls);
+          floorGroup.add(furnMesh);
         }
-        if (!bestWall && furn.wallId) {
-          var matchedWall = walls.find(function (wItem) { return wItem.id === furn.wallId; });
-          if (matchedWall) {
-            var matchedIdx = walls.indexOf(matchedWall);
-            bestWall = { id: matchedWall.id, index: matchedIdx, number: matchedIdx + 1 };
-          }
-        }
-        if (bestWall) {
-          furnMesh.userData.wallId = bestWall.id;
-          furnMesh.userData.wallIndex = bestWall.index;
-          furnMesh.userData.wallNumber = bestWall.number;
-        }
-        floorGroup.add(furnMesh);
       }
     }
 
     return floorGroup;
+  };
+
+  ArchitecturalRenderer.prototype._associateFurnitureWall = function (furnMesh, furn, walls) {
+    if (!furnMesh || !furn) return;
+    walls = walls || [];
+    var bestWall = null, bestScore = 999999;
+    if (furn.pos && walls.length > 0) {
+      var fDims = furn.dimensions || {};
+      var fW = parseFloat(fDims.W) || 600;
+      var fD = parseFloat(fDims.D) || 600;
+      var fRy = -(furn.rotY || 0);
+      var fSin = Math.sin(fRy), fCos = Math.cos(fRy);
+      var fBackX = furn.pos.x - (fD * 0.5) * fSin;
+      var fBackY = furn.pos.y - (fD * 0.5) * fCos;
+      var fUx = fCos, fUy = -fSin;
+
+      for (var wi = 0; wi < walls.length; wi++) {
+        var wObj = walls[wi];
+        if (!wObj || !wObj.start || !wObj.end) continue;
+        var p1 = wObj.start, p2 = wObj.end;
+        var dx = p2.x - p1.x, dy = p2.y - p1.y;
+        var lenSq = dx * dx + dy * dy;
+        if (lenSq < 1) continue;
+        var len = Math.sqrt(lenSq);
+        var wx = dx / len, wy = dy / len;
+        var halfW = (parseFloat(wObj.thickness) || 150) * 0.5;
+
+        var tBack = Math.max(0, Math.min(1, ((fBackX - p1.x) * dx + (fBackY - p1.y) * dy) / lenSq));
+        var backDist = Math.hypot(fBackX - (p1.x + tBack * dx), fBackY - (p1.y + tBack * dy));
+        var tCtrRaw = ((furn.pos.x - p1.x) * dx + (furn.pos.y - p1.y) * dy) / lenSq;
+        var overDist = tCtrRaw < 0 ? (-tCtrRaw * len) : (tCtrRaw > 1 ? ((tCtrRaw - 1) * len) : 0);
+        if (overDist > Math.max(260, fW * 0.45)) continue;
+
+        var align = Math.abs(fUx * wx + fUy * wy);
+        var backGap = Math.max(0, backDist - halfW);
+        var isExp = !!(furn.wallId && furn.wallId === wObj.id);
+        if ((align >= 0.65 && backGap <= 420) || (isExp && backGap <= 650)) {
+          var score = backGap + (1 - align) * 450 - (isExp ? 35 : 0);
+          if (score < bestScore) {
+            bestScore = score;
+            bestWall = { id: wObj.id, index: wi, number: wi + 1, dist: backGap };
+          }
+        }
+      }
+    }
+    if (!bestWall && furn.wallId) {
+      var matchedWall = walls.find(function (wItem) { return wItem.id === furn.wallId; });
+      if (matchedWall) {
+        var matchedIdx = walls.indexOf(matchedWall);
+        bestWall = { id: matchedWall.id, index: matchedIdx, number: matchedIdx + 1 };
+      }
+    }
+    if (bestWall) {
+      furnMesh.userData.wallId = bestWall.id;
+      furnMesh.userData.wallIndex = bestWall.index;
+      furnMesh.userData.wallNumber = bestWall.number;
+    } else {
+      delete furnMesh.userData.wallId;
+      delete furnMesh.userData.wallIndex;
+      delete furnMesh.userData.wallNumber;
+    }
   };
 
   /* ─────────────────────────────────────────────────────────────────────────────
@@ -2672,29 +2942,35 @@
       matOpts.reflectivity = 0.92;
       matOpts.envMapIntensity = 1.40;
     } else if (isWood) {
-      // Natural Timber Grain with Micro Bump Depth
-      matOpts.roughness = 0.42;
+      // Natural Timber Grain with Micro Bump & Roughness Variation
+      matOpts.roughness = 0.52;
       matOpts.metalness = 0.02;
-      matOpts.clearcoat = 0.15;
+      matOpts.clearcoat = 0.16;
       matOpts.clearcoatRoughness = 0.28;
-      matOpts.reflectivity = 0.45;
-      matOpts.envMapIntensity = 0.95;
+      matOpts.reflectivity = 0.48;
+      matOpts.envMapIntensity = 0.98;
 
       var woodTex = ArchitecturalRenderer.createWoodLaminateTexture(threeCol, str);
       var woodBump = ArchitecturalRenderer.createWoodGrainBumpTexture();
       if (woodTex) matOpts.map = woodTex;
       if (woodBump) {
         matOpts.bumpMap = woodBump;
-        matOpts.bumpScale = 0.035;
+        matOpts.bumpScale = 0.045;
+        matOpts.roughnessMap = woodBump;
       }
     } else {
       // Velvety Architectural Matte Laminate (MDF 7707, MDF 6601, Suede/SF)
-      matOpts.roughness = 0.68;
+      var matteBump = ArchitecturalRenderer.createMatteMicroTexture ? ArchitecturalRenderer.createMatteMicroTexture() : null;
+      matOpts.roughness = 0.58;
       matOpts.metalness = 0.01;
-      matOpts.clearcoat = 0.08;
-      matOpts.clearcoatRoughness = 0.45;
-      matOpts.reflectivity = 0.35;
-      matOpts.envMapIntensity = 0.85;
+      matOpts.clearcoat = 0.12;
+      matOpts.clearcoatRoughness = 0.38;
+      matOpts.reflectivity = 0.38;
+      matOpts.envMapIntensity = 0.92;
+      if (matteBump) {
+        matOpts.bumpMap = matteBump;
+        matOpts.bumpScale = 0.008;
+      }
     }
 
     var pbrMat = new MatClass(matOpts);
@@ -2724,14 +3000,17 @@
         envMapIntensity: 1.5
       });
     } else if (fin.indexOf('nickel') !== -1 || fin.indexOf('silver') !== -1 || fin.indexOf('steel') !== -1 || fin.indexOf('stainless') !== -1 || fin === 'ss') {
+      var brushedTex = ArchitecturalRenderer.createBrushedMetalTexture ? ArchitecturalRenderer.createBrushedMetalTexture() : null;
       hMat = new MatClass({
         color: 0xCBD5E1,
-        roughness: 0.32,
-        metalness: 0.88,
-        clearcoat: 0.35,
-        clearcoatRoughness: 0.22,
-        reflectivity: 0.80,
-        envMapIntensity: 1.2
+        roughness: 0.30,
+        metalness: 0.90,
+        bumpMap: brushedTex,
+        bumpScale: 0.015,
+        clearcoat: 0.38,
+        clearcoatRoughness: 0.20,
+        reflectivity: 0.84,
+        envMapIntensity: 1.25
       });
     } else if (fin.indexOf('brass') !== -1 || fin.indexOf('gold') !== -1 || fin.indexOf('champagne') !== -1) {
       hMat = new MatClass({
@@ -3608,6 +3887,7 @@
       decorType === 'fridge' || decorType === 'washing_machine' || decorType === 'dishwasher' ||
       decorType === 'chair' || decorType === 'stool' || decorType === 'floor_lamp' ||
       decorType === 'partition' || decorType === 'ice_box' ||
+      /(shoe|ottoman|pouf|bench|coffee|side[_ ]*table|nightstand|bedside|tv[_ ]*stand|pooja|mandir|planter|console|stand|rack)/i.test(name + ' ' + decorType) ||
       (dims && (parseFloat(dims.H) >= 650 || parseFloat(dims.W) >= 950 || parseFloat(dims.D) >= 700))
     );
 
@@ -5693,6 +5973,13 @@
           cat.indexOf('loft') !== -1 || name.indexOf('wall') !== -1 || name.indexOf('overhead') !== -1 ||
           name.indexOf('spice rack') !== -1 || name.indexOf('loft') !== -1 ||
           /(^|\b|_|-)(wm|wcm)($|\b|_|-|\d+)/i.test(name)));
+      var isExplicitFloorBase = !isWall && (
+        cat === 'kitchen_base' || cat === 'kitchen_fm' || cat === 'kitchen_corner' || cat === 'kitchen_drawers' ||
+        cat === 'kitchen_os' || cat === 'wardrobe' || cat === 'kitchen_tall' || cat === 'vanity' || cat === 'tv_unit' ||
+        name.indexOf('base') !== -1 ||
+        (furn.unitConfig && furn.unitConfig.mountType === 'floor') ||
+        /(^|\b|_|-)(fm|fcm|fbcm|ctvb|tbm)($|\b|_|-|\d+)/i.test(name + ' ' + (furn.id || '') + ' ' + (furn.catalogItemId || '') + ' ' + (furn.code || ''))
+      ) && !/(wall|overhead|loft|ctvw|wcm|wbcm)/i.test(cat + ' ' + name + ' ' + (furn.id || ''));
       var isKitchenBase = !isWall && (
         cat === 'kitchen_base' || cat === 'kitchen_fm' || cat === 'kitchen_corner' || cat === 'kitchen_drawers' ||
         cat === 'kitchen_os' ||
@@ -6070,12 +6357,16 @@
         });
       }
 
-      // Plinth Base (for base units)
+      // Plinth Base (for base units — recessed dark shadow toe-kick)
       if (plinthH > 0) {
-        var pGeo = new THREE.BoxGeometry(dims.W - 30, plinthH, dims.D - 50);
-        var pMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.8 });
-        var pMesh = new THREE.Mesh(pGeo, pMat);
-        pMesh.position.set(0, plinthH / 2, -15);
+        if (!ArchitecturalRenderer._plinthShadowMat) {
+          var pMatShared = new THREE.MeshStandardMaterial({ color: 0x1D2126, roughness: 0.88, metalness: 0.04 });
+          pMatShared.userData = { isSharedCachedMaterial: true };
+          ArchitecturalRenderer._plinthShadowMat = pMatShared;
+        }
+        var pGeo = new THREE.BoxGeometry(Math.max(60, dims.W - 24), plinthH, Math.max(60, dims.D - 65));
+        var pMesh = new THREE.Mesh(pGeo, ArchitecturalRenderer._plinthShadowMat);
+        pMesh.position.set(0, plinthH / 2, -27.5);
         pMesh.castShadow = true; pMesh.receiveShadow = true;
         pMesh.userData = { isFurniturePart: true, parentGroup: fg, furnitureId: furn.id };
         fg.add(pMesh);
@@ -6430,6 +6721,28 @@
           var shH = Math.max(150, bodyH - (isInternalDrawers ? 0 : totalDrawersH) - 6);
           var hingeY = shutterBaseY + shH / 2;
 
+          // Hairline architectural shadow-reveal backing strip behind vertical shutter seams
+          if (dstyle !== 'glass' && numShutters > 1) {
+            if (!ArchitecturalRenderer._shutterRevealGeo) {
+              var rvGeo = new THREE.BoxGeometry(1, 1, 1);
+              rvGeo.userData = { isSharedCachedGeometry: true };
+              ArchitecturalRenderer._shutterRevealGeo = rvGeo;
+            }
+            if (!ArchitecturalRenderer._shutterRevealMat) {
+              var rvMat = new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.94, metalness: 0.0 });
+              rvMat.userData = { isSharedCachedMaterial: true };
+              ArchitecturalRenderer._shutterRevealMat = rvMat;
+            }
+            for (var sv = 1; sv < numShutters; sv++) {
+              var seamX = -dims.W / 2 + 1.5 + sv * (shW + 3);
+              var revealStrip = new THREE.Mesh(ArchitecturalRenderer._shutterRevealGeo, ArchitecturalRenderer._shutterRevealMat);
+              revealStrip.scale.set(3.2, Math.max(40, shH - 4), 10);
+              revealStrip.position.set(seamX, hingeY, dims.D / 2 - 19);
+              revealStrip.userData = { isFurniturePart: true, isRevealSeam: true, parentGroup: fg, furnitureId: furn.id };
+              fg.add(revealStrip);
+            }
+          }
+
           for (var s = 0; s < numShutters; s++) {
             var hingeLeft = (s % 2 === 0);
             var sLeftX = -dims.W / 2 + 3 + s * (shW + 3);
@@ -6479,13 +6792,15 @@
 
       // Position and rotate unit (with elevation from finished floor level!)
       var isLoftUnit = (cat.indexOf('loft') !== -1 || name.indexOf('loft') !== -1 || (furn.id && String(furn.id).indexOf('loft') !== -1) || (furn.code && String(furn.code).indexOf('loft') !== -1));
-      var isOpenBoxUnit = isOpenBox || (name.indexOf('open box') !== -1 || (furn.id && /^(ob-|open-box|ctvw-open|ctvw-obs)/i.test(furn.id)));
-      var isSpiceUnit = !isOpenBoxUnit && (cat.indexOf('spice') !== -1 || name.indexOf('spice') !== -1 || (furn.id && String(furn.id).indexOf('spice') !== -1) || (furn.id && String(furn.id).indexOf('sr-') === 0));
+      var isOpenBoxUnit = !isExplicitFloorBase && (isOpenBox || (name.indexOf('open box') !== -1 || (furn.id && /^(ob-|open-box|ctvw-open|ctvw-obs)/i.test(furn.id))));
+      var isSpiceUnit = !isExplicitFloorBase && !isOpenBoxUnit && (cat.indexOf('spice') !== -1 || name.indexOf('spice') !== -1 || (furn.id && String(furn.id).indexOf('spice') !== -1) || (furn.id && String(furn.id).indexOf('sr-') === 0));
       var defElevUnit = isLoftUnit ? 2100 : (isOpenBoxUnit ? 1500 : (isSpiceUnit ? 1350 : (isWall ? 1500 : 0)));
-      var isElevatedTypeUnit = isWall || isLoftUnit || isSpiceUnit || isOpenBoxUnit;
-      var elev = (furn.elevation !== undefined && furn.elevation !== null && furn.elevation !== '' && (!isElevatedTypeUnit || parseFloat(furn.elevation) > 0)) ?
+      var isElevatedTypeUnit = !isExplicitFloorBase && (isWall || isLoftUnit || isSpiceUnit || isOpenBoxUnit);
+      var hasExplicitFurnElev = (furn.elevation !== undefined && furn.elevation !== null && furn.elevation !== '' && isFinite(parseFloat(furn.elevation)));
+      var hasExplicitPosZ = (furn.pos && furn.pos.z !== undefined && furn.pos.z !== null && furn.pos.z !== '' && isFinite(parseFloat(furn.pos.z)));
+      var elev = (hasExplicitFurnElev && (!isElevatedTypeUnit || parseFloat(furn.elevation) > 0)) ?
         parseFloat(furn.elevation) :
-        ((furn.pos && furn.pos.z !== undefined && furn.pos.z !== null && (!isElevatedTypeUnit || parseFloat(furn.pos.z) > 0)) ?
+        ((hasExplicitPosZ && (!isElevatedTypeUnit || parseFloat(furn.pos.z) > 0)) ?
           parseFloat(furn.pos.z) :
           defElevUnit);
 
@@ -6498,8 +6813,8 @@
         }
       }
 
-      // Photorealistic Under-Cabinet LED Task Lighting for kitchen wall units & overhead storage
-      if (isWall || isKitchen || name.indexOf('fcm') !== -1 || name.indexOf('fm') !== -1) {
+      // Photorealistic Under-Cabinet LED Task Lighting (strictly for overhead / wall / spice / loft units)
+      if (isWall || isLoftUnit || isSpiceUnit || isOpenBoxUnit || elev >= 900) {
         var ledStrip = ArchitecturalRenderer.createUnderCabinetLight(dims.W, dims.D);
         if (ledStrip) {
           ledStrip.position.set(0, 2, 0);
@@ -6564,22 +6879,37 @@
      Fast Incremental 3D Unit & Decor Placement / Update / Removal
      Eliminates full scene teardowns and rebuilds (< 1ms instant single-frame execution)
      ───────────────────────────────────────────────────────────────────────────── */
-  ArchitecturalRenderer.prototype.addOrUpdateFurnitureMesh = function (furn) {
+  ArchitecturalRenderer.prototype.addOrUpdateFurnitureMesh = function (furn, opts) {
     if (!this.scene || typeof THREE === 'undefined') return null;
     if (!this.group || !this.scene.getObjectByName('OrbixHome3D')) {
       return this.buildHome(this.currentProject || (window.OrbixUI && window.OrbixUI.project));
     }
     if (!furn || !furn.id) return null;
+    opts = opts || {};
+    var deferRender = !!(opts.deferRender || (typeof window !== 'undefined' && (window._inSetViewDesign || window._batchUpdating3DFurniture)));
 
-    // 1. Remove existing mesh for this furniture unit if present
-    for (var i = this.group.children.length - 1; i >= 0; i--) {
-      var c = this.group.children[i];
+    // 1. Find & remove existing mesh for this furniture unit anywhere inside this.group (including OrbixFloor_*)
+    var targetParent = null;
+    var existingMeshes = [];
+    this.group.traverse(function (c) {
       if (c && c.userData && c.userData.isFurnitureGroup && c.userData.furnitureId === furn.id) {
-        this.group.remove(c);
-        if (typeof this.disposeGroup === 'function') {
-          this.disposeGroup(c);
-        }
-        break;
+        existingMeshes.push(c);
+      }
+    });
+    for (var i = 0; i < existingMeshes.length; i++) {
+      var em = existingMeshes[i];
+      if (!targetParent && em.parent) targetParent = em.parent;
+      if (em.parent) em.parent.remove(em);
+      if (typeof this.disposeGroup === 'function') {
+        this.disposeGroup(em);
+      }
+    }
+    if (!targetParent) {
+      var actFlId = (this.currentPlan && this.currentPlan.activeFloor) || 'ground';
+      if (typeof this.group.getObjectByName === 'function') {
+        targetParent = this.group.getObjectByName('OrbixFloor_' + actFlId) || this.group;
+      } else {
+        targetParent = this.group;
       }
     }
 
@@ -6589,92 +6919,63 @@
 
     // 3. Fast back-face & alignment wall association
     var walls = (this.currentPlan && this.currentPlan.walls) || [];
-    var bestWall = null, bestScore = 999999;
-    if (furn.pos && walls.length > 0) {
-      var fDims = furn.dimensions || {};
-      var fW = parseFloat(fDims.W) || 600;
-      var fD = parseFloat(fDims.D) || 600;
-      var fRy = -(furn.rotY || 0);
-      var fSin = Math.sin(fRy), fCos = Math.cos(fRy);
-      var fBackX = furn.pos.x - (fD * 0.5) * fSin;
-      var fBackY = furn.pos.y - (fD * 0.5) * fCos;
-      var fUx = fCos, fUy = -fSin;
-
-      for (var wi = 0; wi < walls.length; wi++) {
-        var wObj = walls[wi];
-        if (!wObj || !wObj.start || !wObj.end) continue;
-        var p1 = wObj.start, p2 = wObj.end;
-        var dx = p2.x - p1.x, dy = p2.y - p1.y;
-        var lenSq = dx * dx + dy * dy;
-        if (lenSq < 1) continue;
-        var len = Math.sqrt(lenSq);
-        var wx = dx / len, wy = dy / len;
-        var halfW = (parseFloat(wObj.thickness) || 150) * 0.5;
-
-        var tBack = Math.max(0, Math.min(1, ((fBackX - p1.x) * dx + (fBackY - p1.y) * dy) / lenSq));
-        var backDist = Math.hypot(fBackX - (p1.x + tBack * dx), fBackY - (p1.y + tBack * dy));
-        var tCtrRaw = ((furn.pos.x - p1.x) * dx + (furn.pos.y - p1.y) * dy) / lenSq;
-        var overDist = tCtrRaw < 0 ? (-tCtrRaw * len) : (tCtrRaw > 1 ? ((tCtrRaw - 1) * len) : 0);
-        if (overDist > Math.max(260, fW * 0.45)) continue;
-
-        var align = Math.abs(fUx * wx + fUy * wy);
-        var backGap = Math.max(0, backDist - halfW);
-        var isExp = !!(furn.wallId && furn.wallId === wObj.id);
-        if ((align >= 0.65 && backGap <= 420) || (isExp && backGap <= 650)) {
-          var score = backGap + (1 - align) * 450 - (isExp ? 35 : 0);
-          if (score < bestScore) {
-            bestScore = score;
-            bestWall = { id: wObj.id, index: wi, number: wi + 1, dist: backGap };
-          }
-        }
-      }
-    }
-    if (!bestWall && furn.wallId) {
-      var matchedWall = walls.find(function (wItem) { return wItem.id === furn.wallId; });
-      if (matchedWall) {
-        var matchedIdx = walls.indexOf(matchedWall);
-        bestWall = { id: matchedWall.id, index: matchedIdx, number: matchedIdx + 1 };
-      }
-    }
-    if (bestWall) {
-      newMesh.userData.wallId = bestWall.id;
-      newMesh.userData.wallIndex = bestWall.index;
-      newMesh.userData.wallNumber = bestWall.number;
+    if (typeof this._associateFurnitureWall === 'function') {
+      this._associateFurnitureWall(newMesh, furn, walls);
     }
 
-    this.group.add(newMesh);
+    targetParent.add(newMesh);
     this.group._cacheDirty = true;
 
-    // 4. Trigger render & cutaway update
+    // 4. Keep gizmo attached & trigger render/cutaway only when not inside a batch flush
     if (window.__cc && window.__cc.gl) {
-      if (window.__cc.gl.updateWallCutaway) window.__cc.gl.updateWallCutaway(true);
-      if (window.__cc.gl.apply) window.__cc.gl.apply();
-      if (window.__cc.gl.settle) window.__cc.gl.settle();
+      var gl = window.__cc.gl;
+      if (gl.getGizmoFurnId && gl.getGizmoFurnId() === furn.id && gl.gizmoSet) {
+        gl.gizmoSet(newMesh, furn.id);
+      }
+      if (!deferRender) {
+        if (gl.updateWallCutaway) gl.updateWallCutaway(true);
+        if (gl.apply) gl.apply();
+        if (gl.settle) gl.settle();
+      }
     }
     return newMesh;
   };
 
-  ArchitecturalRenderer.prototype.removeFurnitureMesh = function (furnId) {
+  ArchitecturalRenderer.prototype.removeFurnitureMesh = function (furnId, opts) {
     if (!this.group || !furnId) return;
-    for (var i = this.group.children.length - 1; i >= 0; i--) {
-      var c = this.group.children[i];
+    opts = opts || {};
+    var deferRender = !!(opts.deferRender || (typeof window !== 'undefined' && (window._inSetViewDesign || window._batchUpdating3DFurniture)));
+    var toRemove = [];
+    this.group.traverse(function (c) {
       if (c && c.userData && c.userData.isFurnitureGroup && c.userData.furnitureId === furnId) {
-        this.group.remove(c);
-        if (typeof this.disposeGroup === 'function') {
-          this.disposeGroup(c);
-        }
-        break;
+        toRemove.push(c);
+      }
+    });
+    for (var i = 0; i < toRemove.length; i++) {
+      var rm = toRemove[i];
+      if (rm.parent) rm.parent.remove(rm);
+      if (typeof this.disposeGroup === 'function') {
+        this.disposeGroup(rm);
       }
     }
+    this.group._cacheDirty = true;
     if (window.__cc && window.__cc.gl) {
-      if (window.__cc.gl.apply) window.__cc.gl.apply();
-      if (window.__cc.gl.settle) window.__cc.gl.settle();
+      var gl = window.__cc.gl;
+      if (gl.getGizmoFurnId && gl.getGizmoFurnId() === furnId && gl.gizmoSet) {
+        gl.gizmoSet(null);
+      }
+      if (!deferRender) {
+        if (gl.apply) gl.apply();
+        if (gl.settle) gl.settle();
+      }
     }
   };
 
   /* Incremental GPU delta transform update: zero allocation, direct 4x4 matrix update */
-  ArchitecturalRenderer.prototype.updateFurnitureTransform = function (furnId, pos, rotY, elevation) {
+  ArchitecturalRenderer.prototype.updateFurnitureTransform = function (furnId, pos, rotY, elevation, opts) {
     if (!this.group || !furnId) return null;
+    opts = opts || {};
+    var deferRender = !!(opts.deferRender || (typeof window !== 'undefined' && (window._inSetViewDesign || window._batchUpdating3DFurniture)));
     var mesh = null;
     if (typeof this.group.getObjectByName === 'function') {
       mesh = this.group.getObjectByName('Furniture_' + furnId);
@@ -6692,7 +6993,7 @@
       var proj = this.currentProject || (window.OrbixUI && window.OrbixUI.project);
       var plan = proj && proj.plan;
       var furn = plan && plan.furniture && plan.furniture.find(function (f) { return f.id === furnId; });
-      if (furn) return this.addOrUpdateFurnitureMesh(furn);
+      if (furn) return this.addOrUpdateFurnitureMesh(furn, opts);
       return null;
     }
 
@@ -6714,7 +7015,7 @@
       if (gl.getGizmoFurnId && gl.getGizmoFurnId() === furnId && gl.gizmoSet) {
         gl.gizmoSet(mesh, furnId);
       }
-      if (gl.apply) gl.apply(true);
+      if (!deferRender && gl.apply) gl.apply(true);
     }
     return mesh;
   };

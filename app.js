@@ -1671,9 +1671,52 @@
     var composer = null, ssao = null, smaa = null;
     var highDpr = Math.min(1.25, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
     var dprRestoreTimer = null;
+    var interactiveDprActive = false;
+    var shadowDebounceTimer = null;
     function invalidateShadows() {
+      if (shadowDebounceTimer) {
+        clearTimeout(shadowDebounceTimer);
+        shadowDebounceTimer = null;
+      }
       if (renderer && renderer.shadowMap) {
         renderer.shadowMap.needsUpdate = true;
+      }
+    }
+    function invalidateShadowsDebounced(delayMs) {
+      if (!renderer || !renderer.shadowMap) return;
+      if (shadowDebounceTimer) clearTimeout(shadowDebounceTimer);
+      shadowDebounceTimer = setTimeout(function () {
+        shadowDebounceTimer = null;
+        if (renderer && renderer.shadowMap) {
+          renderer.shadowMap.needsUpdate = true;
+        }
+        requestRender();
+      }, delayMs || 90);
+    }
+    function setInteractiveMode(active) {
+      if (!renderer || !renderer.setPixelRatio) return;
+      var lowDpr = Math.min(1.0, highDpr);
+      if (active) {
+        if (dprRestoreTimer) {
+          clearTimeout(dprRestoreTimer);
+          dprRestoreTimer = null;
+        }
+        interactiveDprActive = true;
+        if (highDpr > 1 && renderer.getPixelRatio && renderer.getPixelRatio() !== lowDpr) {
+          renderer.setPixelRatio(lowDpr);
+          var rLive = stage ? stage.getBoundingClientRect() : null;
+          if (rLive && rLive.width > 0 && rLive.height > 0) {
+            renderer.setSize(Math.floor(rLive.width), Math.floor(rLive.height), false);
+            if (typeof fxResize === 'function') fxResize();
+          }
+        }
+      } else {
+        if (dprRestoreTimer) clearTimeout(dprRestoreTimer);
+        dprRestoreTimer = setTimeout(function () {
+          dprRestoreTimer = null;
+          interactiveDprActive = false;
+          if (ok) apply(false, true);
+        }, 120);
       }
     }
     function render() {
@@ -1703,20 +1746,34 @@
     }
     function fxToggle(o) { if (ssao && o.ssao != null) ssao.enabled = !!o.ssao; if (smaa && o.smaa != null) smaa.enabled = !!o.smaa; if (ssao && o.radius) ssao.kernelRadius = o.radius; render(); }
     function fxResize() { if (!composer) return; var s = renderer.getDrawingBufferSize(new THREE.Vector2()); composer.setSize(s.x, s.y); if (ssao) ssao.setSize(s.x, s.y); if (smaa) smaa.setSize(s.x, s.y); }
-    /* ── the light room every product photo is shot in: a box with softboxes and a warm window,
-       baked to a PMREM so every laminate and glass reflects it ── */
+    /* ── the architectural light room every interior photo is shot in:
+       horizon contrast, skylight softboxes, daylight window & warm oak bounce
+       baked to a PMREM so glass, metal, quartz and acrylic reflect naturally ── */
     function makeRoomScene() {
       var s = new THREE.Scene(), geo = new THREE.BoxGeometry(1, 1, 1);
-      var room = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ side: THREE.BackSide, color: 0xffffff, roughness: 0.92, metalness: 0 }));
+      var room = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ side: THREE.BackSide, color: 0xECEEF2, roughness: 0.9, metalness: 0 }));
       room.scale.set(9000, 9000, 9000); s.add(room);
-      var pl = new THREE.PointLight(0xffffff, 1.1, 30000, 2); pl.position.set(0, 4000, 0); s.add(pl);
-      function box(x, y, z, sx, sy, sz, k, col) { var m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col || 0xffffff })); m.material.color.multiplyScalar(k); m.position.set(x, y, z); m.scale.set(sx, sy, sz); s.add(m); }
-      box(-2600, 4400, 1900, 1500, 80, 1500, 6.5);
-      box(2300, 4400, -1300, 1200, 80, 1200, 4);
-      box(-4490, 1900, 300, 80, 2400, 3000, 5, 0xfff1dd);
-      box(4490, 1600, -900, 80, 1500, 1800, 2.5, 0xdce6f7);
-      box(0, 4490, -3200, 2800, 80, 900, 3);
-      box(0, -4490, 0, 6000, 80, 6000, 0.7, 0xe9e3d8);
+      var pl = new THREE.PointLight(0xffffff, 1.25, 30000, 2); pl.position.set(0, 4100, 0); s.add(pl);
+      function box(x, y, z, sx, sy, sz, k, col) {
+        var m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col || 0xffffff }));
+        m.material.color.multiplyScalar(k);
+        m.position.set(x, y, z);
+        m.scale.set(sx, sy, sz);
+        s.add(m);
+      }
+      // Overhead skylight softboxes (crisp specular highlights on tops & countertops)
+      box(-2600, 4420, 1900, 1700, 80, 1700, 7.2, 0xffffff);
+      box(2300, 4420, -1300, 1400, 80, 1400, 4.6, 0xfff8ef);
+      box(0, 4480, -3200, 3200, 80, 1100, 3.4, 0xf8fafc);
+      // Warm architectural window + mullion sky glow on left wall
+      box(-4490, 1950, 300, 80, 2500, 3200, 5.4, 0xfff4e2);
+      // Cool sky bounce window on right wall
+      box(4490, 1650, -900, 80, 1700, 2100, 3.0, 0xdbeafe);
+      // Horizon architectural contrast bands (prevents washed-out flat grey reflections on vertical gloss shutters)
+      box(0, 200, -4480, 8600, 1400, 80, 0.45, 0xCBD5E1);
+      box(0, 200, 4480, 8600, 1400, 80, 0.55, 0xCBD5E1);
+      // Warm stone/timber floor bounce underneath
+      box(0, -4490, 0, 7500, 80, 7500, 0.85, 0xE7DFD2);
       return s;
     }
     function makeFloorMat(type) {
@@ -1976,11 +2033,12 @@
       window.sunlightIntensity = (window.sunlightIntensity !== undefined) ? parseFloat(window.sunlightIntensity) : -1.5;
       window.spotlightIntensity = (window.spotlightIntensity !== undefined) ? parseFloat(window.spotlightIntensity) : -1.5;
       var posInitSun = Math.max(0, window.sunlightIntensity || 0);
+      var initShadowRes = (window.orbixRenderMode === 'design') ? 1024 : 2048;
       keyL = new THREE.DirectionalLight(0xfffbf2, posInitSun);
-      keyL.position.set(-3800, 7200, 5600); keyL.castShadow = true;
-      keyL.shadow.mapSize.set(1024, 1024);
+      keyL.position.set(-3800, 7200, 5600); keyL.castShadow = (window.orbixRenderMode !== 'design');
+      keyL.shadow.mapSize.set(initShadowRes, initShadowRes);
       var sc = keyL.shadow.camera; sc.left = -9500; sc.right = 9500; sc.top = 9500; sc.bottom = -9500; sc.near = 200; sc.far = 30000;
-      keyL.shadow.bias = -0.0001; keyL.shadow.normalBias = 1.2; keyL.shadow.radius = 2.4;
+      keyL.shadow.bias = -0.0002; keyL.shadow.normalBias = 0.85; keyL.shadow.radius = 2.0;
       scene.add(keyL); scene.add(keyL.target);
       /* fill: lifts interiors and shaded faces */
       var fill = new THREE.DirectionalLight(0xedf4fc, posInitSun * 0.38); fill.position.set(2800, 2100, 5000); scene.add(fill);
@@ -2491,13 +2549,22 @@
       if (s.kind === "hinge") d.g.rotation.y = s.sign * s.angle * e;
       else { if (s.dx) d.g.position.x = d.base.x + s.dx * e; if (s.dz) d.g.position.z = d.base.z + s.dz * e; }
     }
+    var lastTickShadowAt = 0;
     function tick() {
       var busy = false;
       for (var id in doors) {
         var d = doors[id];
         if (Math.abs(d.t - d.target) > 0.001) { d.t += (d.target - d.t) * 0.16; if (Math.abs(d.t - d.target) < 0.004) d.t = d.target; applyDoor(d); busy = true; }
       }
-      if (busy) invalidateShadows();
+      var now = Date.now();
+      if (busy) {
+        if (now - lastTickShadowAt > 75) {
+          invalidateShadows();
+          lastTickShadowAt = now;
+        }
+      } else {
+        invalidateShadows();
+      }
       render();
       if (busy) requestAnimationFrame(tick); else anim = false;
     }
@@ -2532,10 +2599,13 @@
         doors[id].req = allOpen ? 1 : 0;
       }
 
-      // Also toggle all shutters and drawers in placed 3D furniture (OrbixHome3D)
+      // Also toggle all shutters and drawers in placed 3D furniture (OrbixHome3D) incrementally
       var plan = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function') ? window.OrbixUI.getPlan() : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
       if (plan && plan.furniture && plan.furniture.length > 0) {
+        var homeObj = scene ? scene.getObjectByName('OrbixHome3D') : null;
+        var furnById = {};
         plan.furniture.forEach(function (fn) {
+          furnById[fn.id] = fn;
           var isFcm = !!(
             (fn.unitConfig && fn.unitConfig.fixedPanel && fn.unitConfig.fixedPanel.enabled) ||
             (fn.unitConfig && (fn.unitConfig.unitType === 'fcm-rt' || fn.unitConfig.unitType === 'fcm-lt' || fn.unitConfig.unitType === 'wcm-rt' || fn.unitConfig.unitType === 'wcm-lt')) ||
@@ -2560,7 +2630,39 @@
           fn.drawerStates = fn.drawerStates || [];
           for (var d = 0; d < numDrawers; d++) fn.drawerStates[d] = allOpen;
         });
-        if (window.OrbixUI && typeof window.OrbixUI.render3DHome === 'function') {
+
+        var updatedInline = false;
+        if (homeObj && homeObj.children && homeObj.children.length > 0) {
+          homeObj.traverse(function (obj) {
+            if (!obj || !obj.userData) return;
+            if (obj.userData.isRollingShutter) {
+              if (typeof obj.userData.setOpen === 'function') {
+                obj.userData.setOpen(allOpen);
+                updatedInline = true;
+              } else if (obj.userData.openY !== undefined) {
+                obj.position.y = allOpen ? obj.userData.openY : obj.userData.closedY;
+                updatedInline = true;
+              }
+            } else if (obj.userData.isSliding && obj.userData.openX !== undefined && obj.userData.shutterIdx !== undefined) {
+              obj.position.x = allOpen ? obj.userData.openX : obj.userData.closedX;
+              updatedInline = true;
+            } else if (obj.userData.isShutterHinge && obj.userData.shutterIdx !== undefined) {
+              var sIdx = obj.userData.shutterIdx;
+              var hingeLeft = (obj.name === "ShutterHinge_Right" || obj.name === "ShutterHinge_1") ? false : (obj.name === "ShutterHinge_Left" || obj.name === "ShutterHinge_0" ? true : (sIdx % 2 === 0));
+              obj.rotation.y = allOpen ? (hingeLeft ? -Math.PI * 0.6 : Math.PI * 0.55) : 0;
+              updatedInline = true;
+            } else if (obj.userData.isDrawerGroup && obj.userData.drawerIdx !== undefined) {
+              obj.position.z = allOpen ? 350 : 0;
+              updatedInline = true;
+            }
+          });
+        }
+
+        if (updatedInline) {
+          invalidateShadows();
+          render();
+        } else if (window.OrbixUI && typeof window.OrbixUI.render3DHome === 'function') {
+          window.OrbixUI._3dDirty = true;
           window.OrbixUI.render3DHome(true);
         }
         if (window.OrbixUI && window.OrbixUI.editor && window.OrbixUI.editor.selected && typeof window.OrbixUI.renderInspector === 'function') {
@@ -2763,7 +2865,7 @@
                     rGroup.position.y = isOpen ? rGroup.userData.openY : rGroup.userData.closedY;
                     render();
                   } else if (window.OrbixUI && window.OrbixUI.render3DHome) {
-                    window.OrbixUI.render3DHome(true);
+                    window.OrbixUI.render3DHome(true, undefined, fId);
                   }
                 } else if (actionPart.userData.isSliding) {
                   var sGroup = actionPart.userData.shutterGroup || (actionPart.parent && actionPart.parent.userData && actionPart.parent.userData.isSliding ? actionPart.parent : null);
@@ -2771,7 +2873,7 @@
                     sGroup.position.x = isOpen ? sGroup.userData.openX : sGroup.userData.closedX;
                     render();
                   } else if (window.OrbixUI && window.OrbixUI.render3DHome) {
-                    window.OrbixUI.render3DHome(true);
+                    window.OrbixUI.render3DHome(true, undefined, fId);
                   }
                 } else {
                   var hingeGroup = actionPart.userData.hingeGroup || (actionPart.parent && actionPart.parent.userData && actionPart.parent.userData.isShutterHinge ? actionPart.parent : null);
@@ -2780,7 +2882,7 @@
                     hingeGroup.rotation.y = isOpen ? (hingeLeft ? -Math.PI * 0.6 : Math.PI * 0.55) : 0;
                     render();
                   } else if (window.OrbixUI && window.OrbixUI.render3DHome) {
-                    window.OrbixUI.render3DHome(true);
+                    window.OrbixUI.render3DHome(true, undefined, fId);
                   }
                 }
                 if (window.OrbixUI && window.OrbixUI.editor) {
@@ -2800,7 +2902,7 @@
                   drawerGroup.position.z = isDOpen ? 350 : 0;
                   render();
                 } else if (window.OrbixUI && window.OrbixUI.render3DHome) {
-                  window.OrbixUI.render3DHome(true);
+                  window.OrbixUI.render3DHome(true, undefined, fId);
                 }
                 if (window.OrbixUI && window.OrbixUI.editor) {
                   window.OrbixUI.editor.selected = [{ type: 'furniture', id: fId }];
@@ -2942,6 +3044,49 @@
       }
       return null;
     }
+    function fitShadowBounds(targetGroup) {
+      if (!keyL || !scene || typeof THREE === 'undefined') return false;
+      var homeObj = targetGroup || (scene.getObjectByName ? scene.getObjectByName('OrbixHome3D') : null);
+      if (!homeObj && root && root.children && root.children.length > 0) homeObj = root;
+      if (!homeObj) return false;
+
+      var sBox = new THREE.Box3();
+      homeObj.updateMatrixWorld(true);
+      homeObj.traverse(function (o) {
+        if (!o || !o.isMesh || !o.visible || !o.geometry) return;
+        if (o.userData && (o.userData.isContactShadow || o.userData.isGizmo || o.userData.noFrame)) return;
+        if (o.geometry.type === 'PlaneGeometry' && o.geometry.parameters && o.geometry.parameters.width >= 50000) return;
+        sBox.expandByObject(o);
+      });
+      if (sBox.isEmpty()) return false;
+
+      var size = sBox.getSize(new THREE.Vector3());
+      var center = sBox.getCenter(new THREE.Vector3());
+      var half = Math.max(1200, Math.min(14000, Math.max(size.x, size.z, size.y) * 0.62 + 350));
+      var scm = keyL.shadow.camera;
+      var tod = (window.current3DTimeOfDay || 'day').toLowerCase();
+      var sunDir = (tod === 'evening')
+        ? new THREE.Vector3(-5800, 2400, 4800)
+        : ((tod === 'night') ? new THREE.Vector3(-2000, 4500, 2000) : new THREE.Vector3(-3800, 7200, 5600));
+      var distScale = Math.max(1.0, half / 4200);
+
+      keyL.target.position.copy(center);
+      keyL.position.set(
+        center.x + sunDir.x * distScale,
+        center.y + sunDir.y * distScale,
+        center.z + sunDir.z * distScale
+      );
+      scm.left = -half;
+      scm.right = half;
+      scm.top = half;
+      scm.bottom = -half;
+      scm.near = 200;
+      scm.far = half * 2 + sunDir.length() * distScale + 3000;
+      scm.updateProjectionMatrix();
+      keyL.target.updateMatrixWorld();
+      return true;
+    }
+
     function frame(forceMode) {
       if (!ok) return;
       var mode = forceMode || window.Orbix3DViewMode || 'unit';
@@ -2995,10 +3140,12 @@
       var size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
       target.copy(c);
       if (keyL) {
-        var half = Math.max(size.x, size.z, size.y) * 0.72 + 400, scm = keyL.shadow.camera;
-        keyL.target.position.copy(c); keyL.position.set(c.x - 1700, c.y + 3400, c.z + 2700);
-        scm.left = -half; scm.right = half; scm.top = half; scm.bottom = -half; scm.near = 200; scm.far = half * 2 + 6000;
-        scm.updateProjectionMatrix(); keyL.target.updateMatrixWorld();
+        if (!fitShadowBounds(homeObj)) {
+          var half = Math.max(size.x, size.z, size.y) * 0.72 + 400, scm = keyL.shadow.camera;
+          keyL.target.position.copy(c); keyL.position.set(c.x - 1700, c.y + 3400, c.z + 2700);
+          scm.left = -half; scm.right = half; scm.top = half; scm.bottom = -half; scm.near = 200; scm.far = half * 2 + 6000;
+          scm.updateProjectionMatrix(); keyL.target.updateMatrixWorld();
+        }
       }
       cachedStageRect = stage.getBoundingClientRect();
       var r = cachedStageRect, aspect = (r.width && r.height) ? r.width / r.height : 1.6;
@@ -3472,10 +3619,11 @@
 
     function apply(forceSync, renderNow) {
       if (!ok) return;
-      // Stable DPR: keep consistent pixel ratio without thrashing GPU buffers during orbit
-      if (renderer && renderer.setPixelRatio && highDpr > 1) {
-        if (renderer.getPixelRatio && renderer.getPixelRatio() !== highDpr) {
-          renderer.setPixelRatio(highDpr);
+      // Keep interactive DPR while actively dragging/orbiting; restore crisp highDpr when idle
+      var targetPr = interactiveDprActive ? Math.min(1.0, highDpr) : highDpr;
+      if (renderer && renderer.setPixelRatio) {
+        if (renderer.getPixelRatio && renderer.getPixelRatio() !== targetPr) {
+          renderer.setPixelRatio(targetPr);
         }
       }
       if (forceSync || !cachedStageRect || cachedStageRect.width <= 0) {
@@ -4225,7 +4373,7 @@
       }
       if (doRender) render();
     }
-    return { init: init, show: show, frame: frame, apply: apply, invalidateShadows: invalidateShadows, updateWallCutaway: updateWallCutaway, debug: debug, toggleAll: toggleAll, settle: settle, pick: pick, pickFurniture: pickFurniture, pickWall: pickWall, pickPanel: pickPanel, clearSelect: function () { clearSelect(); render(); }, fxInit: fxInit, fxToggle: fxToggle, setDoors: function (t) { for (var id in doors) { var d = doors[id]; d.t = Math.max(0, Math.min(1, t)) * (d.target || 1); if (!d.target) { d.req = 1; resolve(); d.t = Math.max(0, Math.min(1, t)) * d.target; } applyDoor(d); } invalidateShadows(); render(); }, setExplode: function (t) { if (!xItems) explodeSetup(); xT = t; xSet(t); invalidateShadows(); }, handlesSet: handlesSet, plateSet: plateSet, handleAt: handleAt, floorPoint: floorPoint, thumb: thumb, snapshot: snapshot, explode: explode, assemble: assemble, get exploded() { return xT > 0.5; }, get fx() { return !!composer; }, lights: function () { var n = []; if (scene) scene.traverse(function (o) { if (o.isLight) n.push(o.type + ":" + o.intensity); }); return n; }, get ok() { return ok; }, getScene: function () { return scene; }, getCamera: function () { return camera; }, getTarget: function () { return target; }, setTarget: function (x, y, z) { if (target) target.set(x, y, z); }, gizmoSet: gizmoSet, gizmoMove: gizmoMove, gizmoPick: gizmoPick, setUnitOverlapVisual: setUnitOverlapVisual, getGizmoTarget: function () { return gizmoGroup ? gizmoGroup.userData.targetObj : null; }, getGizmoFurnId: function () { return gizmoGroup ? gizmoGroup.userData.furnId : null; }, setSunlightIntensity: function (val) {
+    return { init: init, show: show, frame: frame, fitShadowBounds: fitShadowBounds, apply: apply, invalidateShadows: invalidateShadows, invalidateShadowsDebounced: invalidateShadowsDebounced, setInteractiveMode: setInteractiveMode, updateWallCutaway: updateWallCutaway, debug: debug, toggleAll: toggleAll, settle: settle, pick: pick, pickFurniture: pickFurniture, pickWall: pickWall, pickPanel: pickPanel, clearSelect: function () { clearSelect(); render(); }, fxInit: fxInit, fxToggle: fxToggle, setDoors: function (t) { for (var id in doors) { var d = doors[id]; d.t = Math.max(0, Math.min(1, t)) * (d.target || 1); if (!d.target) { d.req = 1; resolve(); d.t = Math.max(0, Math.min(1, t)) * d.target; } applyDoor(d); } invalidateShadows(); render(); }, setExplode: function (t) { if (!xItems) explodeSetup(); xT = t; xSet(t); invalidateShadows(); }, handlesSet: handlesSet, plateSet: plateSet, handleAt: handleAt, floorPoint: floorPoint, thumb: thumb, snapshot: snapshot, explode: explode, assemble: assemble, get exploded() { return xT > 0.5; }, get fx() { return !!composer; }, lights: function () { var n = []; if (scene) scene.traverse(function (o) { if (o.isLight) n.push(o.type + ":" + o.intensity); }); return n; }, get ok() { return ok; }, getScene: function () { return scene; }, getCamera: function () { return camera; }, getTarget: function () { return target; }, setTarget: function (x, y, z) { if (target) target.set(x, y, z); }, gizmoSet: gizmoSet, gizmoMove: gizmoMove, gizmoPick: gizmoPick, setUnitOverlapVisual: setUnitOverlapVisual, getGizmoTarget: function () { return gizmoGroup ? gizmoGroup.userData.targetObj : null; }, getGizmoFurnId: function () { return gizmoGroup ? gizmoGroup.userData.furnId : null; }, setSunlightIntensity: function (val) {
       val = parseFloat(val);
       if (!isFinite(val)) return;
       window.sunlightIntensity = val;
@@ -4355,9 +4503,11 @@
 
       // Realistic and Client Ultra share the same scene geometry, so avoid tearing down and rebuilding the kitchen
       if (!sharingGeometry && window.OrbixUI && typeof window.OrbixUI.render3DHome === 'function') {
+        fitShadowBounds();
         invalidateShadows();
         window.OrbixUI.render3DHome(true);
       } else {
+        fitShadowBounds();
         invalidateShadows();
       }
       apply(true);
@@ -5236,6 +5386,7 @@
           e.preventDefault();
           stage.setPointerCapture(e.pointerId);
           stage.classList.add("grab");
+          if (GL && GL.setInteractiveMode) GL.setInteractiveMode(true);
           return;
         }
       }
@@ -5263,6 +5414,7 @@
           e.preventDefault();
           stage.setPointerCapture(e.pointerId);
           stage.classList.add("grab");
+          if (GL && GL.setInteractiveMode) GL.setInteractiveMode(true);
           return;
         }
       }
@@ -5382,8 +5534,8 @@
         return;
       }
 
-      // Interactive cursor feedback on hovering Gizmo arrows
-      if (!hDrag && !furnDrag && GL.ok && GL.gizmoPick) {
+      // Interactive cursor feedback on hovering Gizmo arrows (skip raycast while mouse buttons held for orbit/pan)
+      if (!hDrag && !furnDrag && !e.buttons && GL.ok && GL.gizmoPick) {
         var hoverHit = GL.gizmoPick(e.clientX, e.clientY);
         if (hoverHit) {
           if (hoverHit.axis === 'y') stage.style.cursor = "ns-resize";
@@ -5416,6 +5568,7 @@
         e.stopImmediatePropagation();
         stage.classList.remove("grab");
         stage.style.cursor = "";
+        if (GL && GL.setInteractiveMode) GL.setInteractiveMode(false);
         try { stage.releasePointerCapture(e.pointerId); } catch (err) { }
 
         var plan = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function') ? window.OrbixUI.getPlan() : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
@@ -5466,6 +5619,7 @@
         e.stopImmediatePropagation();
         stage.classList.remove("grab");
         stage.style.cursor = "";
+        if (GL && GL.setInteractiveMode) GL.setInteractiveMode(false);
         try { stage.releasePointerCapture(e.pointerId); } catch (err) { }
 
         if (fd.moved) {
@@ -5541,6 +5695,7 @@
       pts[e.pointerId] = { clientX: e.clientX, clientY: e.clientY, button: e.button, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey };
       stage.setPointerCapture(e.pointerId);
       stage.classList.add("grab");
+      if (GL && GL.setInteractiveMode) GL.setInteractiveMode(true);
     });
 
     stage.addEventListener("pointermove", function (e) {
@@ -5594,7 +5749,10 @@
       }
       delete pts[e.pointerId];
       lastD = 0;
-      if (!Object.keys(pts).length) stage.classList.remove("grab");
+      if (!Object.keys(pts).length) {
+        stage.classList.remove("grab");
+        if (GL && GL.setInteractiveMode) GL.setInteractiveMode(false);
+      }
       if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && Date.now() - downAt.t < 500) {
         // 1. First priority: Check if a 3D furniture unit was clicked!
         var fHit = (GL.ok && GL.pickFurniture) ? GL.pickFurniture(e.clientX, e.clientY) : null;
@@ -5660,8 +5818,10 @@
         }
       }
 
+      if (GL && GL.setInteractiveMode) GL.setInteractiveMode(true);
       cam.zoom = Math.max(-0.82, Math.min(25.0, cam.zoom + step));
       scheduleCamApply();
+      if (GL && GL.setInteractiveMode) GL.setInteractiveMode(false);
     }, { passive: false });
 
     // Wire 3D Camera Controls: Rotate View, Move Centre, Move Unit, Re-Centre, Zoom to Selection
@@ -6093,8 +6253,15 @@
                   if (window.OrbixUI && window.OrbixUI.saveToLocalStorage) window.OrbixUI.saveToLocalStorage();
                   if (window.OrbixProjects && window.OrbixProjects.saveActiveProject) window.OrbixProjects.saveActiveProject();
                   if (window.OrbixUI && window.OrbixUI.editor) window.OrbixUI.editor.render();
-                  if (window.OrbixUI && window.OrbixUI.render3DHome) window.OrbixUI.render3DHome(true);
-                  if (typeof buildScene === 'function') buildScene();
+                  if (window.OrbixUI && typeof window.OrbixUI.syncFurnitureTransform === 'function') {
+                    window.OrbixUI.syncFurnitureTransform(f.id, f.pos, f.rotY, f.elevation);
+                    if (GL && GL.invalidateShadows) GL.invalidateShadows();
+                    if (GL && GL.apply) GL.apply(true);
+                  } else if (window.OrbixUI && window.OrbixUI.render3DHome) {
+                    window.OrbixUI.render3DHome(true, undefined, f.id);
+                  } else if (typeof buildScene === 'function') {
+                    buildScene();
+                  }
                   if (typeof toast === 'function') toast("↻ Rotated to " + Math.round(f.rotY * 180 / Math.PI) + "° (Spacebar)");
                 }
               }
@@ -6154,14 +6321,19 @@
       var c = el("uchip" + (i === S.active ? " is-on" : ""), uw, "button");
       c.textContent = u.label || ("Unit " + (i + 1));
       c.addEventListener("click", function () {
-        if (window.OrbixUI && typeof window.OrbixUI.sync3DStudioUnits === 'function') {
-          window.OrbixUI.sync3DStudioUnits();
-        }
+        var sceneObj = (GL && GL.getScene) ? GL.getScene() : null;
+        var hasHomeObj = !!(sceneObj && sceneObj.getObjectByName && sceneObj.getObjectByName('OrbixHome3D'));
         S.active = i;
-        renderRail();
-        renderAll();
-        if (window.OrbixUI && typeof window.OrbixUI.render3DHome === 'function') {
-          window.OrbixUI.render3DHome(true);
+        if (hasHomeObj) {
+          renderRail();
+          renderLegend();
+          renderFoot();
+        } else {
+          if (window.OrbixUI && typeof window.OrbixUI.sync3DStudioUnits === 'function') {
+            window.OrbixUI.sync3DStudioUnits();
+          }
+          renderRail();
+          renderAll();
         }
         var plan = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function') ? window.OrbixUI.getPlan() : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
         var rot = 0;
@@ -6248,7 +6420,13 @@
           }
           S.units.splice(S.active, 1);
           S.active = Math.max(0, S.active - 1);
-          if (window.OrbixUI && window.OrbixUI.render3DHome) window.OrbixUI.render3DHome(true);
+          if (remU && remU._furnId && window.OrbixUI && typeof window.OrbixUI.syncFurnitureDelta === 'function') {
+            window.OrbixUI.syncFurnitureDelta(remU._furnId, true);
+            if (GL && GL.invalidateShadows) GL.invalidateShadows();
+            if (GL && GL.apply) GL.apply(true);
+          } else if (window.OrbixUI && window.OrbixUI.render3DHome) {
+            window.OrbixUI.render3DHome(true);
+          }
           renderRail();
           renderAll();
         });
@@ -6489,7 +6667,13 @@
           if (window.OrbixUI && window.OrbixUI.saveToLocalStorage) window.OrbixUI.saveToLocalStorage();
           if (window.OrbixProjects && window.OrbixProjects.saveActiveProject) window.OrbixProjects.saveActiveProject();
           if (window.OrbixUI && window.OrbixUI.editor) window.OrbixUI.editor.render();
-          if (window.OrbixUI && window.OrbixUI.render3DHome) window.OrbixUI.render3DHome(true);
+          if (window.OrbixUI && typeof window.OrbixUI.syncFurnitureTransform === 'function') {
+            window.OrbixUI.syncFurnitureTransform(f.id, f.pos, f.rotY, f.elevation);
+            if (GL && GL.invalidateShadows) GL.invalidateShadows();
+            if (GL && GL.apply) GL.apply(true);
+          } else if (window.OrbixUI && window.OrbixUI.render3DHome) {
+            window.OrbixUI.render3DHome(true, undefined, f.id);
+          }
           toast("Rotated to " + Math.round(f.rotY * 180 / Math.PI) + "°");
           return;
         }
@@ -6537,7 +6721,7 @@
         if (window.OrbixUI && window.OrbixUI.saveToLocalStorage) window.OrbixUI.saveToLocalStorage();
         if (window.OrbixProjects && window.OrbixProjects.saveActiveProject) window.OrbixProjects.saveActiveProject();
         if (window.OrbixUI && window.OrbixUI.editor) window.OrbixUI.editor.render();
-        if (window.OrbixUI && window.OrbixUI.render3DHome) window.OrbixUI.render3DHome(true);
+        if (window.OrbixUI && window.OrbixUI.render3DHome) window.OrbixUI.render3DHome(true, undefined, newId);
       }
       S.units.push(c); S.active = S.units.length - 1; renderRail(); renderAll();
     });
@@ -6554,7 +6738,13 @@
           if (window.OrbixUI && window.OrbixUI.editor) window.OrbixUI.editor.render();
         }
         S.units.splice(S.active, 1); S.active = Math.max(0, S.active - 1);
-        if (window.OrbixUI && window.OrbixUI.render3DHome) window.OrbixUI.render3DHome(true);
+        if (remU && remU._furnId && window.OrbixUI && typeof window.OrbixUI.syncFurnitureDelta === 'function') {
+          window.OrbixUI.syncFurnitureDelta(remU._furnId, true);
+          if (GL && GL.invalidateShadows) GL.invalidateShadows();
+          if (GL && GL.apply) GL.apply(true);
+        } else if (window.OrbixUI && window.OrbixUI.render3DHome) {
+          window.OrbixUI.render3DHome(true);
+        }
         renderRail(); renderAll();
         toast("Unit removed");
       });
@@ -7084,8 +7274,9 @@
       var homeObj = sceneObj && sceneObj.getObjectByName ? sceneObj.getObjectByName("OrbixHome3D") : null;
       var curProj = window.OrbixUI && (window.OrbixUI.project || (window.OrbixUI.editor && window.OrbixUI.editor.project));
       var curProjId = curProj ? String(curProj.id || curProj._projectId || "") : "";
-      var is3DWarm = !!(homeObj && window.OrbixUI && window.OrbixUI.archRenderer && window.OrbixUI.archRenderer.group &&
-                        window.OrbixUI._lastRendered3DProjId === curProjId && !window.OrbixUI._structureDirty);
+      var hasWarmHomeForProject = !!(homeObj && window.OrbixUI && window.OrbixUI.archRenderer && window.OrbixUI.archRenderer.group &&
+                        window.OrbixUI._lastRendered3DProjId === curProjId);
+      var is3DWarm = !!(hasWarmHomeForProject && !window.OrbixUI._structureDirty);
 
       var run3DBackendWork = function (forceRebuild) {
         if (activeSwitchSeq !== setView._designSwitchSeq) {
@@ -7101,6 +7292,7 @@
           }
           var uiObj = window.OrbixUI;
           var hadDirtyFurn = !!(uiObj && uiObj._dirtyFurnIds && uiObj._dirtyFurnIds.size > 0);
+          var hadStructRebuild = !!(uiObj && uiObj._structureDirty);
           var needsUnitSync = !!(uiObj && typeof uiObj.syncProjectUnitsTo3DStudio === 'function' &&
             (uiObj._studioUnitsDirty !== false || !window.S || !window.S.units || !window.S.units.length));
           if (needsUnitSync) {
@@ -7121,7 +7313,7 @@
             window._inSetViewDesign = false;
           }
 
-          // Only re-frame camera on cold rebuild or first time opening this project in 3D
+          // Only re-frame camera on genuine cold rebuild or first time opening this project in 3D
           var needCameraFrame = forceRebuild || (setView._framedProjId !== curProjId);
           if (needCameraFrame) {
             var plan = (uiObj && typeof uiObj.getPlan === 'function') ? uiObj.getPlan() : (uiObj && uiObj.project && uiObj.project.plan);
@@ -7136,11 +7328,12 @@
             setView._framedProjId = curProjId;
           }
           if (GL.ok) {
-            if (forceRebuild || hadDirtyFurn) {
+            var sceneMutated = !!(forceRebuild || hadDirtyFurn || hadStructRebuild);
+            if (sceneMutated) {
               GL.invalidateShadows();
             }
             // Single clean GPU render pass (GL.apply(true) already updates cutaway + renders once)
-            GL.apply(forceRebuild || hadDirtyFurn);
+            GL.apply(sceneMutated);
           } else {
             camApply();
           }
@@ -7156,9 +7349,10 @@
         set3DLoaderVisible(false);
         run3DBackendWork(false);
       } else {
+        var useHardRebuild = !hasWarmHomeForProject;
         if (window.OrbixUI) window.OrbixUI._3dDirty = true;
         var texturesReady = !!(window.ORBIX_DADO_TEXTURES && window.ORBIX_FLOOR_TEXTURES && window.ORBIX_COUNTERTOP_TEXTURES);
-        set3DLoaderVisible(true, texturesReady ? "Building 3D Studio..." : "Loading 3D textures...");
+        set3DLoaderVisible(true, texturesReady ? (hasWarmHomeForProject ? "Updating room structure..." : "Building 3D Studio...") : "Loading 3D textures...");
         if (!texturesReady && window.OrbixLazyLoader && typeof window.OrbixLazyLoader.load3DTextures === 'function') {
           window.OrbixLazyLoader.load3DTextures().then(function () {
             if (activeSwitchSeq !== setView._designSwitchSeq) {
@@ -7166,12 +7360,12 @@
               return;
             }
             if (window.OrbixUI) window.OrbixUI._3dDirty = true;
-            requestAnimationFrame(function () { run3DBackendWork(true); });
+            requestAnimationFrame(function () { run3DBackendWork(useHardRebuild); });
           });
         } else {
-          // Yield 1 animation frame so loader paints before initial scene compilation
+          // Yield 1 animation frame so loader paints before scene compilation
           requestAnimationFrame(function () {
-            setTimeout(function () { run3DBackendWork(true); }, 0);
+            run3DBackendWork(useHardRebuild);
           });
         }
       }

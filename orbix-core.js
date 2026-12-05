@@ -844,12 +844,19 @@
     var cat = (opts.category || (isDecor ? 'decor' : 'wardrobe')).toLowerCase();
     var nm = (opts.name || '').toLowerCase();
     var isWallUnit = !isDecor && isWallUnitCategory(opts.category, opts.name, opts.code || opts.catalogItemId, opts.costCategory);
-    var isOpenBox = !isDecor && (
+    var isFloorBaseUnit = !isWallUnit && (
+      cat === 'kitchen_base' || cat === 'kitchen_fm' || cat === 'kitchen_corner' || cat === 'kitchen_drawers' ||
+      cat === 'wardrobe' || cat === 'kitchen_tall' || cat === 'vanity' || cat === 'tv_unit' ||
+      nm.indexOf('base') !== -1 ||
+      (opts.unitConfig && opts.unitConfig.mountType === 'floor') ||
+      /(^|\b|_|-)(fm|fcm|fbcm|ctvb|tbm)($|\b|_|-|\d+)/i.test(nm + ' ' + (opts.id || '') + ' ' + (opts.catalogItemId || '') + ' ' + (opts.code || ''))
+    );
+    var isOpenBox = !isDecor && !isFloorBaseUnit && (
       nm.indexOf('open box') !== -1 || nm.indexOf('open_box') !== -1 ||
       (opts.id && /^(ob-|open-box|ctvw-open|ctvw-obs)/i.test(opts.id)) ||
       (opts.code && /^(ob-|open-box)/i.test(opts.code))
     );
-    var isSpiceRack = !isDecor && !isOpenBox && (
+    var isSpiceRack = !isDecor && !isFloorBaseUnit && !isOpenBox && (
       nm.indexOf('spice') !== -1 ||
       (opts.code && opts.code.toLowerCase().indexOf('spice') !== -1) ||
       (opts.id && opts.id.toLowerCase().indexOf('spice') !== -1) ||
