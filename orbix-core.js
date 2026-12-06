@@ -2129,6 +2129,17 @@
      ───────────────────────────────────────────────────────────────────────────── */
   function detectRooms(project) {
     if (!project || !project.plan) return [];
+    // Preserve project-level selected floorFinish if existing rooms had one before walls open up
+    var existingRoomsSnapshot = project.plan.rooms || [];
+    if (!project.plan.floorFinish && existingRoomsSnapshot.length > 0) {
+      for (var erf = 0; erf < existingRoomsSnapshot.length; erf++) {
+        var rFin = existingRoomsSnapshot[erf] && existingRoomsSnapshot[erf].floorFinish;
+        if (rFin && rFin !== 'vitrified_tile') {
+          project.plan.floorFinish = rFin;
+          break;
+        }
+      }
+    }
     var walls = project.plan.walls || [];
     if (walls.length < 3) {
       project.plan.rooms = [];
@@ -2467,6 +2478,29 @@
         roomName = 'Pooja Room';
       }
 
+      var inheritedFloorFinish = project.plan.floorFinish || '';
+      if (!inheritedFloorFinish && existingRooms.length > 0 && uCyc.polygon && uCyc.polygon.length >= 3) {
+        var uCenter = Vec2.polygonCentroid(uCyc.polygon);
+        for (var ei = 0; ei < existingRooms.length; ei++) {
+          var exPrev = existingRooms[ei];
+          if (exPrev && exPrev.floorFinish && exPrev.floorFinish !== 'vitrified_tile' && exPrev.polygon && exPrev.polygon.length >= 3) {
+            if (Vec2.pointInPolygon(uCenter, exPrev.polygon)) {
+              inheritedFloorFinish = exPrev.floorFinish;
+              break;
+            }
+          }
+        }
+        if (!inheritedFloorFinish) {
+          for (var ej = 0; ej < existingRooms.length; ej++) {
+            var exAny = existingRooms[ej];
+            if (exAny && exAny.floorFinish && exAny.floorFinish !== 'vitrified_tile') {
+              inheritedFloorFinish = exAny.floorFinish;
+              break;
+            }
+          }
+        }
+      }
+
       var newRoom = createRoom({
         name: roomName,
         polygon: uCyc.polygon,
@@ -2474,7 +2508,8 @@
         areaSqM: uCyc.areaSqM,
         areaSqFt: uCyc.areaSqFt,
         perimeter: uCyc.perimeter,
-        wallIds: uCyc.wallIds
+        wallIds: uCyc.wallIds,
+        floorFinish: inheritedFloorFinish || undefined
       });
       updatedRooms.push(newRoom);
     }

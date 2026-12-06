@@ -7345,6 +7345,9 @@
           if (window.OrbixUI && typeof window.OrbixUI.update3DStudioRoomOptions === 'function') {
             window.OrbixUI.update3DStudioRoomOptions();
           }
+          if (window.OrbixUI && typeof window.OrbixUI.syncFloorFinishUI === 'function') {
+            window.OrbixUI.syncFloorFinishUI();
+          }
           var uiObj = window.OrbixUI;
           var hadDirtyFurn = !!(uiObj && uiObj._dirtyFurnIds && uiObj._dirtyFurnIds.size > 0);
           var hadStructRebuild = !!(uiObj && uiObj._structureDirty);

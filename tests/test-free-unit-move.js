@@ -12,7 +12,10 @@ const appJs = fs.readFileSync(path.join(__dirname, '../app.js'), 'utf8');
 const planJs = fs.readFileSync(path.join(__dirname, '../orbix-plan.js'), 'utf8');
 
 // 1. Static verification of UI & free-move wiring in index.html + app.js
+const uiJs = fs.readFileSync(path.join(__dirname, '../orbix-ui.js'), 'utf8');
 assert(html.includes('id="camFreeMoveBtn"'), 'index.html must include Free Move toggle button in 3D toolbar');
+assert(html.includes('🔓 Snap: Free'), 'index.html must default 2D snap button to Snap: Free');
+assert(uiJs.includes("updateSnapButtonUI('free')") && uiJs.includes("self.editor.furnitureSnapMode = 'free'"), 'orbix-ui.js must initialize 2D snap mode to free by default');
 assert(appJs.includes('var studioFreeMove = true;'), '3D studioFreeMove must default to true so no Shift is required');
 assert(appJs.includes("if (studioCamMode === 'interact' && GL.pickFurniture)"), 'Direct 3D drag must only run in Move Unit (interact) mode so Rotate View & Move Centre never accidentally drag units');
 assert(!/\n\s+setUnitOverlapVisual\(/.test(appJs.slice(appJs.indexOf('// Capture phase: Handle 3D Gizmo arrows'))), 'Pointer handlers must call GL.setUnitOverlapVisual (no bare ReferenceError)');

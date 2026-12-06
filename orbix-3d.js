@@ -320,10 +320,22 @@
     fg.add(sinkGroup);
   };
 
+  // Canonicalize legacy 2D inspector & custom tile keys to 3D Studio floor finish IDs
+  ArchitecturalRenderer.normalizeFloorFinish = function (type) {
+    if (!type || type === 'vitrified_tile') return '';
+    if (type === 'wood') return 'wooden';
+    if (type === 'marble') return 'white_tile';
+    if (type === 'tile') return 'square_tile';
+    if (type === 'concrete') return 'grey_tile';
+    if (type === 'tile_1' || type === 'designer_tile_1' || type === 'custom_tile_1' || type === 'floor_tile_1') return 'tile_1';
+    if (type === 'tile_2' || type === 'designer_tile_2' || type === 'custom_tile_2' || type === 'floor_tile_2') return 'tile_2';
+    if (type === 'tile_3' || type === 'designer_tile_3' || type === 'custom_tile_3' || type === 'floor_tile_3') return 'tile_3';
+    return type;
+  };
+
   // Floor Texture Generator: supports 'tile_1', 'tile_2', 'tile_3' (User uploads via ORBIX_FLOOR_TEXTURES), 'white_tile', 'square_tile', 'grey_tile', 'wooden'
   ArchitecturalRenderer.createFloorTexture = function (type) {
-    type = type || 'white_tile';
-    if (ArchitecturalRenderer._floorTextures[type]) return ArchitecturalRenderer._floorTextures[type];
+    type = ArchitecturalRenderer.normalizeFloorFinish(type) || 'white_tile';
 
     // Check if texture is in ORBIX_FLOOR_TEXTURES (base64 image from user uploads)
     var b64 = null;
@@ -337,6 +349,12 @@
         b64 = window.ORBIX_FLOOR_TEXTURES.tile_3;
       }
     }
+
+    var cachedTex = ArchitecturalRenderer._floorTextures[type];
+    if (cachedTex && !(b64 && cachedTex._isProceduralFallback)) {
+      return cachedTex;
+    }
+
     if (b64 && typeof THREE !== 'undefined' && typeof Image !== 'undefined') {
       var img = new Image();
       var tex = new THREE.Texture(img);
@@ -362,7 +380,7 @@
     var ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    if (type === 'tile_1' || type === 'designer_tile_1' || type === 'custom_tile_1') {
+    if (type === 'tile_1' || type === 'designer_tile_1' || type === 'custom_tile_1' || type === 'floor_tile_1') {
       // Warm Crema Marfil / Ivory Vitrified Tile (2x2 quad, 600x600mm individual tiles)
       ctx.fillStyle = '#C8BFA7'; // Grout line
       ctx.fillRect(0, 0, 512, 512);
@@ -397,7 +415,7 @@
           ctx.stroke();
         }
       }
-    } else if (type === 'tile_2' || type === 'designer_tile_2' || type === 'custom_tile_2') {
+    } else if (type === 'tile_2' || type === 'designer_tile_2' || type === 'custom_tile_2' || type === 'floor_tile_2') {
       // Warm Mocha Breccia / Onyx Vitrified Tile (2x2 quad, 600x600mm individual tiles)
       ctx.fillStyle = '#4B3F38'; // Dark mocha grout line
       ctx.fillRect(0, 0, 512, 512);
@@ -540,6 +558,22 @@
           ctx.strokeRect(tx + 1, ty + 1, tw - 2, th - 2);
         }
       }
+    } else if (type === 'tile_3' || type === 'designer_tile_3' || type === 'custom_tile_3' || type === 'floor_tile_3') {
+      // Warm Teak Wood Plank Flooring Tile (4 planks)
+      ctx.fillStyle = '#3E2723';
+      ctx.fillRect(0, 0, 512, 512);
+      for (var i3 = 0; i3 < 4; i3++) {
+        var py3 = i3 * 128 + 2, ph3 = 124;
+        var pGrad3 = ctx.createLinearGradient(0, py3, 512, py3 + ph3);
+        pGrad3.addColorStop(0, '#8D6E63');
+        pGrad3.addColorStop(0.5, '#A1887F');
+        pGrad3.addColorStop(1, '#795548');
+        ctx.fillStyle = pGrad3;
+        ctx.fillRect(2, py3, 508, ph3);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.lineWidth = 1.0;
+        ctx.strokeRect(3, py3 + 1, 506, ph3 - 2);
+      }
     } else if (type === 'wooden') {
       // Warm Natural European Oak Parquet Planks
       ctx.fillStyle = '#442D19'; // Deep V-groove micro-bevel between planks
@@ -576,12 +610,23 @@
         ctx.lineTo(510, py + 1);
         ctx.stroke();
       }
+    } else {
+      // Default Light Vitrified Tile fallback so unknown finish IDs never render blank
+      ctx.fillStyle = '#D6D6DE';
+      ctx.fillRect(0, 0, 512, 512);
+      for (var di = 0; di < 2; di++) {
+        for (var dj = 0; dj < 2; dj++) {
+          ctx.fillStyle = '#F2F0EC';
+          ctx.fillRect(di * 256 + 2, dj * 256 + 2, 252, 252);
+        }
+      }
     }
 
     var tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(1, 1);
     tex.encoding = THREE.sRGBEncoding;
+    tex._isProceduralFallback = true;
     ArchitecturalRenderer._floorTextures[type] = tex;
     return tex;
   };
@@ -1020,13 +1065,18 @@
       ArchitecturalRenderer._floorMatCache.grass = grassMat;
       return grassMat;
     }
-    type = type || this.selectedFloorType || 'white_tile';
+    type = ArchitecturalRenderer.normalizeFloorFinish(type) || ArchitecturalRenderer.normalizeFloorFinish(this.selectedFloorType) || 'white_tile';
     var isDesignMode = (typeof window !== 'undefined' && window.orbixRenderMode === 'design');
     var cacheKey = type + '_' + (isDesignMode ? 'd' : 'r');
-    if (ArchitecturalRenderer._floorMatCache[cacheKey]) {
-      return ArchitecturalRenderer._floorMatCache[cacheKey];
-    }
     var tex = ArchitecturalRenderer.createFloorTexture(type);
+    if (ArchitecturalRenderer._floorMatCache[cacheKey]) {
+      var cachedMat = ArchitecturalRenderer._floorMatCache[cacheKey];
+      if (tex && cachedMat.map !== tex) {
+        cachedMat.map = tex;
+        cachedMat.needsUpdate = true;
+      }
+      return cachedMat;
+    }
     var isWood = (type === 'wooden' || type === 'tile_3' || type === 'designer_tile_3' || type === 'floor_tile_3');
     var isWhite = (type === 'white_tile');
     var isCustomTile = (type === 'tile_1' || type === 'designer_tile_1' || type === 'custom_tile_1' || type === 'floor_tile_1' ||
@@ -1079,7 +1129,7 @@
   };
 
   ArchitecturalRenderer.prototype.setFloorMaterial = function (type, targetRoomId) {
-    this.selectedFloorType = type || 'white_tile';
+    this.selectedFloorType = ArchitecturalRenderer.normalizeFloorFinish(type) || 'white_tile';
     this.materials.floorTile = this.createFloorMaterial(this.selectedFloorType);
     this.materials.floorWood = (this.selectedFloorType === 'wooden' ? this.materials.floorTile : this.createFloorMaterial('wooden'));
 
@@ -1114,7 +1164,8 @@
           }
           o.userData.floorFinish = self.selectedFloorType;
           o.material = self.createFloorMaterial(self.selectedFloorType);
-          if (o.geometry && o.geometry.attributes && o.geometry.attributes.position && o.geometry.attributes.uv) {
+          if (o.geometry && o.geometry.attributes && o.geometry.attributes.position && o.geometry.attributes.uv &&
+            typeof o.geometry.attributes.position.getX === 'function' && typeof o.geometry.attributes.position.getZ === 'function') {
             var posAttr = o.geometry.attributes.position;
             var uvAttr = o.geometry.attributes.uv;
             var normAttr = o.geometry.attributes.normal;
@@ -2479,18 +2530,12 @@
       return null;
     }
 
-    var finishType = this.selectedFloorType || 'white_tile';
-    if (room.floorFinish) {
-      if (room.floorFinish === 'wood') finishType = 'wooden';
-      else if (room.floorFinish === 'marble') finishType = 'white_tile';
-      else if (room.floorFinish === 'tile') finishType = 'square_tile';
-      else if (room.floorFinish === 'concrete') finishType = 'grey_tile';
-      else if (room.floorFinish === 'tile_1' || room.floorFinish === 'designer_tile_1' || room.floorFinish === 'custom_tile_1' || room.floorFinish === 'floor_tile_1') finishType = 'tile_1';
-      else if (room.floorFinish === 'tile_2' || room.floorFinish === 'designer_tile_2' || room.floorFinish === 'custom_tile_2' || room.floorFinish === 'floor_tile_2') finishType = 'tile_2';
-      else if (room.floorFinish === 'tile_3' || room.floorFinish === 'designer_tile_3' || room.floorFinish === 'custom_tile_3' || room.floorFinish === 'floor_tile_3') finishType = 'tile_3';
-      else finishType = room.floorFinish;
-    } else if (room.type === 'bedroom' && this.selectedFloorType === 'white_tile') {
-      finishType = 'wooden';
+    var finishType = ArchitecturalRenderer.normalizeFloorFinish(room.floorFinish);
+    if (!finishType) {
+      finishType = ArchitecturalRenderer.normalizeFloorFinish(this.selectedFloorType) || 'white_tile';
+      if (room.type === 'bedroom' && finishType === 'white_tile') {
+        finishType = 'wooden';
+      }
     }
 
     // Physical millimeter UV mapping so tile sizes are authentic and scale-consistent

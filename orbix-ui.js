@@ -621,6 +621,9 @@
               if ((!proj.plan.stairs || !proj.plan.stairs.length) && Array.isArray(curFloorData.stairs) && curFloorData.stairs.length) {
                 proj.plan.stairs = JSON.parse(JSON.stringify(curFloorData.stairs));
               }
+              if (!proj.plan.floorFinish && curFloorData.floorFinish) {
+                proj.plan.floorFinish = curFloorData.floorFinish;
+              }
             }
           }
           if (typeof this.updateFloorSwitcherUI === 'function') {
@@ -672,6 +675,9 @@
             this.editor.zoomFit();
           }
           this.restoreUnderlay(proj);
+        }
+        if (typeof this.syncFloorFinishUI === 'function') {
+          this.syncFloorFinishUI();
         }
         this.updateUI();
         // Only run heavy BOQ pricing and 3D scene rebuild if those tabs are currently active;
@@ -1085,20 +1091,33 @@
         var floorBtns = floorGroup.querySelectorAll('button[data-floor]');
         floorBtns.forEach(function (btn) {
           btn.addEventListener('click', function () {
-            var floorType = btn.getAttribute('data-floor');
-            floorBtns.forEach(function (b) { b.classList.remove('is-on'); });
-            btn.classList.add('is-on');
+            var rawFloorType = btn.getAttribute('data-floor');
+            var floorType = self.normalizeFloorFinishKey(rawFloorType) || 'white_tile';
 
             var proj = self.project || (self.editor && self.editor.project);
-            if (proj && proj.plan && proj.plan.rooms) {
-              if (self.currentIsolatedRoomId) {
-                var rMatch = proj.plan.rooms.find(function (r) { return r.id === self.currentIsolatedRoomId; });
+            var activePlan = (proj && proj.plan) ? proj.plan : self.getPlan(proj);
+            if (activePlan) {
+              if (self.currentIsolatedRoomId && activePlan.rooms) {
+                var rMatch = activePlan.rooms.find(function (r) { return r.id === self.currentIsolatedRoomId; });
                 if (rMatch) rMatch.floorFinish = floorType;
               } else {
-                proj.plan.rooms.forEach(function (r) {
-                  r.floorFinish = floorType;
-                });
+                activePlan.floorFinish = floorType;
+                if (activePlan.rooms) {
+                  activePlan.rooms.forEach(function (r) {
+                    r.floorFinish = floorType;
+                  });
+                }
               }
+              if (typeof self.syncActiveFloorData === 'function') {
+                self.syncActiveFloorData();
+              }
+            }
+
+            if (typeof self.syncFloorFinishUI === 'function') {
+              self.syncFloorFinishUI(floorType, { preserveMixedRooms: true });
+            } else {
+              floorBtns.forEach(function (b) { b.classList.remove('is-on'); });
+              btn.classList.add('is-on');
             }
 
             if (self.archRenderer && typeof self.archRenderer.setFloorMaterial === 'function') {
@@ -1107,11 +1126,28 @@
             if (window.__cc && window.__cc.gl && typeof window.__cc.gl.setFloorMaterial === 'function') {
               window.__cc.gl.setFloorMaterial(floorType);
             }
+            if (self.editor && self.editor.history && typeof Core !== 'undefined' && typeof Core.serializeProject === 'function') {
+              if (self.editor.historyIndex < self.editor.history.length - 1) {
+                self.editor.history = self.editor.history.slice(0, self.editor.historyIndex + 1);
+              }
+              self.editor.history.push({
+                action: 'Change Floor Finish',
+                data: Core.serializeProject(proj || self.editor.project)
+              });
+              self.editor.historyIndex++;
+              if (self.editor.history.length > 30) {
+                self.editor.history.shift();
+                self.editor.historyIndex--;
+              }
+            }
             if (typeof self.render3DHome === 'function') {
               self.render3DHome(true);
             }
             if (typeof self.saveToLocalStorage === 'function') {
               self.saveToLocalStorage();
+            }
+            if (typeof self.queueAutoSave === 'function') {
+              self.queueAutoSave(400, 'Change Floor Finish');
             }
             if (typeof window.toast === 'function') {
               window.toast('Floor Finish: ' + (btn.title || floorType));
@@ -1746,10 +1782,16 @@
         }
       }
 
+      if (self.editor) {
+        self.editor.furnitureSnapMode = 'free';
+        self.editor.forceFreePlacement = true;
+      }
+      updateSnapButtonUI('free');
+
       if (btnSnapToggle) {
         btnSnapToggle.addEventListener('click', function () {
-          var modes = ['auto', 'wall', 'adjacent', 'free'];
-          var curIdx = modes.indexOf(self.editor.furnitureSnapMode || 'auto');
+          var modes = ['free', 'auto', 'wall', 'adjacent'];
+          var curIdx = modes.indexOf(self.editor.furnitureSnapMode || 'free');
           var nextMode = modes[(curIdx + 1) % modes.length];
           self.editor.setFurnitureSnapMode(nextMode);
           updateSnapButtonUI(nextMode);
@@ -2190,6 +2232,83 @@
 
       var bar3D = document.getElementById('studioProjectDetailsBadge');
       if (bar3D) bar3D.innerHTML = fullHtml;
+    },
+
+    normalizeFloorFinishKey: function (type) {
+      if (!type || type === 'vitrified_tile') return '';
+      if (type === 'wood') return 'wooden';
+      if (type === 'marble') return 'white_tile';
+      if (type === 'tile') return 'square_tile';
+      if (type === 'concrete') return 'grey_tile';
+      if (type === 'tile_1' || type === 'designer_tile_1' || type === 'custom_tile_1' || type === 'floor_tile_1') return 'tile_1';
+      if (type === 'tile_2' || type === 'designer_tile_2' || type === 'custom_tile_2' || type === 'floor_tile_2') return 'tile_2';
+      if (type === 'tile_3' || type === 'designer_tile_3' || type === 'custom_tile_3' || type === 'floor_tile_3') return 'tile_3';
+      return type;
+    },
+
+    resolveActiveFloorFinish: function (preferredType) {
+      var explicit = this.normalizeFloorFinishKey(preferredType);
+      if (explicit) return explicit;
+      var plan = (typeof this.getPlan === 'function') ? this.getPlan() : (this.project && this.project.plan);
+      var rooms = (plan && plan.rooms) ? plan.rooms : [];
+      if (this.currentIsolatedRoomId && rooms.length > 0) {
+        var targetIsoId = this.currentIsolatedRoomId;
+        var isoRm = null;
+        for (var ir = 0; ir < rooms.length; ir++) {
+          if (rooms[ir] && rooms[ir].id === targetIsoId) { isoRm = rooms[ir]; break; }
+        }
+        var isoFin = isoRm ? this.normalizeFloorFinishKey(isoRm.floorFinish) : '';
+        if (isoFin) return isoFin;
+      }
+      if (rooms.length > 0) {
+        for (var i = 0; i < rooms.length; i++) {
+          var rFin = this.normalizeFloorFinishKey(rooms[i] && rooms[i].floorFinish);
+          if (rFin) return rFin;
+        }
+      }
+      var planFin = plan ? this.normalizeFloorFinishKey(plan.floorFinish) : '';
+      if (planFin) return planFin;
+      if (this.archRenderer && this.archRenderer.selectedFloorType) {
+        var arFin = this.normalizeFloorFinishKey(this.archRenderer.selectedFloorType);
+        if (arFin) return arFin;
+      }
+      return 'white_tile';
+    },
+
+    syncFloorFinishUI: function (preferredType, opts) {
+      var resolved = this.resolveActiveFloorFinish(preferredType);
+      if (typeof window !== 'undefined') {
+        window.currentFloorType = resolved;
+      }
+      if (typeof document !== 'undefined') {
+        var floorSelect = document.getElementById('floorFinishSelect');
+        if (floorSelect && floorSelect.value !== resolved) {
+          var hasOpt = Array.prototype.some.call(floorSelect.options || [], function (o) { return o.value === resolved; });
+          if (hasOpt) floorSelect.value = resolved;
+        }
+        var floorGroup = document.getElementById('floorFinishGroup');
+        if (floorGroup) {
+          var floorBtns = floorGroup.querySelectorAll('button[data-floor]');
+          floorBtns.forEach(function (b) {
+            b.classList.toggle('is-on', b.getAttribute('data-floor') === resolved);
+          });
+        }
+      }
+      if (this.archRenderer) {
+        this.archRenderer.selectedFloorType = resolved;
+        if (typeof this.archRenderer.createFloorMaterial === 'function' && this.archRenderer.materials) {
+          this.archRenderer.materials.floorTile = this.archRenderer.createFloorMaterial(resolved);
+          var arCtor = (typeof window !== 'undefined' && (window.Orbix3D || window.ArchitecturalRenderer));
+          if (arCtor && typeof arCtor.getFloorTileColor === 'function' && this.archRenderer.materials.skirting) {
+            var skColor = arCtor.getFloorTileColor(resolved);
+            var fMat = this.archRenderer.materials.floorTile;
+            this.archRenderer.materials.skirting.color.setHex(skColor);
+            this.archRenderer.materials.skirting.map = (fMat && fMat.map) ? fMat.map : null;
+            this.archRenderer.materials.skirting.needsUpdate = true;
+          }
+        }
+      }
+      return resolved;
     },
 
     update3DStudioRoomOptions: function () {
@@ -4500,6 +4619,7 @@
         var areaSqM = (rm.areaSqM || 0).toFixed(2);
         var areaSqFt = Math.round(rm.areaSqFt || 0);
 
+        var normRmFloor = this.normalizeFloorFinishKey(rm.floorFinish);
         panel.innerHTML =
           '<div class="insp-title">Room Properties</div>' +
           '<div class="insp-row"><label>Room Name</label><input type="text" id="inspRoomName" value="' + (rm.name || 'Room') + '"></div>' +
@@ -4509,13 +4629,13 @@
           }).join('') +
           '</div>' +
           '<div class="insp-row"><label>Floor Finish</label><select id="inspRoomFloor">' +
-          '<option value="wood"' + ((rm.floorFinish === 'wood') ? ' selected' : '') + '>Wooden Parquet Flooring</option>' +
-          '<option value="marble"' + ((rm.floorFinish === 'marble') ? ' selected' : '') + '>Italian White Marble</option>' +
-          '<option value="tile"' + ((rm.floorFinish === 'tile' || !rm.floorFinish) ? ' selected' : '') + '>Vitrified Light Tiles</option>' +
-          '<option value="concrete"' + ((rm.floorFinish === 'concrete') ? ' selected' : '') + '>Polished Concrete</option>' +
-          '<option value="tile_1"' + ((rm.floorFinish === 'tile_1' || rm.floorFinish === 'designer_tile_1' || rm.floorFinish === 'floor_tile_1') ? ' selected' : '') + '>Floor Tile 1 (Statuario White Marble)</option>' +
-          '<option value="tile_2"' + ((rm.floorFinish === 'tile_2' || rm.floorFinish === 'designer_tile_2' || rm.floorFinish === 'floor_tile_2') ? ' selected' : '') + '>Floor Tile 2 (Grey Basalt Slate)</option>' +
-          '<option value="tile_3"' + ((rm.floorFinish === 'tile_3' || rm.floorFinish === 'designer_tile_3' || rm.floorFinish === 'floor_tile_3') ? ' selected' : '') + '>Floor Tile 3 (Teak Wood Plank Tile)</option>' +
+          '<option value="wooden"' + ((normRmFloor === 'wooden') ? ' selected' : '') + '>Wooden Parquet Flooring</option>' +
+          '<option value="white_tile"' + ((normRmFloor === 'white_tile') ? ' selected' : '') + '>Italian White Marble</option>' +
+          '<option value="square_tile"' + ((normRmFloor === 'square_tile' || !normRmFloor) ? ' selected' : '') + '>Vitrified Light Tiles</option>' +
+          '<option value="grey_tile"' + ((normRmFloor === 'grey_tile') ? ' selected' : '') + '>Polished Concrete</option>' +
+          '<option value="tile_1"' + ((normRmFloor === 'tile_1') ? ' selected' : '') + '>Floor Tile 1 (Statuario White Marble)</option>' +
+          '<option value="tile_2"' + ((normRmFloor === 'tile_2') ? ' selected' : '') + '>Floor Tile 2 (Grey Basalt Slate)</option>' +
+          '<option value="tile_3"' + ((normRmFloor === 'tile_3') ? ' selected' : '') + '>Floor Tile 3 (Teak Wood Plank Tile)</option>' +
           '</select></div>' +
           '<div class="insp-row"><label>Ceiling Ht (mm)</label><input type="number" id="inspRoomHeight" value="' + (rm.ceilingHeight || 2800) + '" step="100"></div>' +
           '<div class="insp-row"><label>Area (sq.ft)</label><input type="text" value="' + areaSqFt + ' sq ft (' + areaSqM + ' m²)" readonly style="background:var(--rule-2,#f3f4f6)"></div>' +
@@ -4555,24 +4675,34 @@
         var floorSel = document.getElementById('inspRoomFloor');
         if (floorSel) {
           floorSel.addEventListener('change', function (e) {
-            rm.floorFinish = e.target.value;
+            var fType = self.normalizeFloorFinishKey(e.target.value) || 'white_tile';
+            rm.floorFinish = fType;
+            var curPlan = self.getPlan();
+            if (curPlan) {
+              var allSame = !curPlan.rooms || curPlan.rooms.length <= 1 || curPlan.rooms.every(function (r) {
+                return (self.normalizeFloorFinishKey(r.floorFinish) || fType) === fType;
+              });
+              if (allSame || !curPlan.floorFinish) {
+                curPlan.floorFinish = fType;
+              }
+            }
+            if (typeof self.syncFloorFinishUI === 'function') {
+              self.syncFloorFinishUI(fType);
+            }
             self.editor.pushHistory('Change Floor Finish');
             self.saveToLocalStorage();
-            var fType = rm.floorFinish;
-            if (fType === 'wood') fType = 'wooden';
-            else if (fType === 'marble') fType = 'white_tile';
-            else if (fType === 'tile') fType = 'square_tile';
-            else if (fType === 'concrete') fType = 'grey_tile';
-            else if (fType === 'tile_1' || fType === 'designer_tile_1' || fType === 'floor_tile_1') fType = 'tile_1';
-            else if (fType === 'tile_2' || fType === 'designer_tile_2' || fType === 'floor_tile_2') fType = 'tile_2';
-            else if (fType === 'tile_3' || fType === 'designer_tile_3' || fType === 'floor_tile_3') fType = 'tile_3';
             if (self.archRenderer && typeof self.archRenderer.setFloorMaterial === 'function') {
               self.archRenderer.setFloorMaterial(fType, rm.id);
               if (window.__cc && window.__cc.gl && window.__cc.gl.apply) {
                 window.__cc.gl.apply(true);
               }
-            } else if (self.render3DHome) {
-              self.render3DHome(true);
+            } else {
+              self._structureDirty = true;
+              self._3dDirty = true;
+              if (self.render3DHome) {
+                var isDesignOn = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
+                if (isDesignOn) self.render3DHome(true);
+              }
             }
           });
         }
@@ -6146,6 +6276,7 @@
         furniture: JSON.parse(JSON.stringify(plan.furniture || [])),
         stairs: JSON.parse(JSON.stringify(plan.stairs || [])),
         dimensions: JSON.parse(JSON.stringify(plan.dimensions || [])),
+        floorFinish: plan.floorFinish || '',
         underlay: underlayCopy
       };
     },
@@ -6188,6 +6319,7 @@
       plan.furniture = JSON.parse(JSON.stringify(targetData.furniture || []));
       plan.stairs = JSON.parse(JSON.stringify(targetData.stairs || []));
       plan.dimensions = JSON.parse(JSON.stringify(targetData.dimensions || []));
+      plan.floorFinish = targetData.floorFinish || '';
       plan.underlay = targetData.underlay ? JSON.parse(JSON.stringify(targetData.underlay)) : null;
 
       // Update 2D editor state
@@ -9447,62 +9579,6 @@
         // Add ons (Enable/Disable + amount + catalog selector button)
         '<tr class="comm-charge-row" id="commRowAppliances" style="' + (commSummary.appliancesEnabled ? '' : 'opacity:0.55;') + '">' +
         '<td colspan="4"></td>' +
-        '<td colspan="4" class="bold">' +
-        '<div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
-        '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="comm-toggle" data-toggle="appliancesEnabled"' + (commSummary.appliancesEnabled ? ' checked' : '') + '> Add ons</label>' +
-        '<button type="button" class="btn btn-sm" id="btnOpenCustomAddonsConfigurator" style="background:#047857;color:#fff;border-radius:5px;font-size:11px;font-weight:700;padding:2px 8px;cursor:pointer;">🛍️ Select Add-Ons (Regular / Premium)</button>' +
-        (commCharges.selectedCustomAddons && commCharges.selectedCustomAddons.length ? ('<span id="commCustomAddonsCountBadge" style="font-size:11px;color:#047857;font-weight:700;">(' + commCharges.selectedCustomAddons.length + ' items selected)</span>') : '<span id="commCustomAddonsCountBadge" style="display:none;font-size:11px;color:#047857;font-weight:700;"></span>') +
-        '</div></td>' +
-        '<td colspan="3" style="text-align:right;white-space:nowrap">' +
-        '<div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:4px">' +
-        '<span style="font-size:11px;color:#64748B;font-weight:600">₹</span>' +
-        '<input type="number" min="0" step="any" class="comm-input" data-key="appliances" value="' + (commCharges.appliances || '') + '" placeholder="enter amount"' + (commSummary.appliancesEnabled ? '' : ' disabled') + '>' +
-        '<span style="font-size:11px;color:#94A3B8">.00</span>' +
-        '</div></td></tr>' +
-        (commCharges.selectedCustomAddons && commCharges.selectedCustomAddons.length ? ('<tr id="commRowCustomAddonsList"><td colspan="4"></td><td colspan="7" style="background:#FAF6F0;padding:8px 14px;font-size:11.5px;color:#334155;border-left:3px solid #047857;">' +
-          commCharges.selectedCustomAddons.map(function (ap) {
-            var gBadge = ap.grade === 'premium' ? ' <span style="color:#B45309;font-weight:700;">[⭐ Premium]</span>' : ' <span style="color:#0369A1;font-weight:700;">[⚪ Regular]</span>';
-            var r = (ap.rate !== undefined && ap.rate !== null && ap.rate !== '') ? Number(ap.rate) : 0;
-            var dimText = (ap.length > 0 && ap.width > 0)
-              ? (' (' + ap.length + '\' &times; ' + ap.width + '\' = ' + ap.qty + ' sq.ft' + (r > 0 ? (' @ ₹' + r.toLocaleString('en-IN') + '/sqft') : '') + ')')
-              : (' (Qty: ' + (ap.qty || 1) + (r > 0 ? (' @ ₹' + r.toLocaleString('en-IN')) : '') + ')');
-            var a = ap.amount !== undefined ? Number(ap.amount) : Math.round((ap.qty || 1) * r);
-            return '<div style="margin:2px 0;">• <b>' + (ap.name || 'Add-on') + '</b> &mdash; ' + (ap.gradeName ? ap.gradeName : '') + gBadge + dimText + ' &mdash; ₹' + a.toLocaleString('en-IN') + '</div>';
-          }).join('') +
-          '</td></tr>') : '') +
-
-        // Design Charges (Standard Slab - Untouchable / Non-editable)
-        '<tr class="comm-charge-row">' +
-        '<td colspan="4"></td>' +
-        '<td colspan="4" class="bold">Design Charges' +
-        (commSummary.activeSlab ? (' <small style="color:#64748B;font-weight:normal;">(' + commSummary.activeSlab.label + ')</small>') : '') +
-        '</td>' +
-        '<td colspan="3" style="text-align:right;white-space:nowrap">' +
-        '<div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:6px">' +
-        '<span style="font-size:12px;font-weight:700;color:#0F172A;">₹</span>' +
-        '<span id="commDesignAmount" class="bold" style="font-family:var(--mono);font-size:12px;display:inline-block;min-width:70px">' + commSummary.designAmount.toLocaleString('en-IN') + '.00</span>' +
-        '</div></td></tr>' +
-
-        // Freight Charges (2.5% + Enable/Disable)
-        '<tr class="comm-charge-row" id="commRowFreight" style="' + (commSummary.freightEnabled ? '' : 'opacity:0.55;') + '">' +
-        '<td colspan="4"></td>' +
-        '<td colspan="4" class="bold"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="comm-toggle" data-toggle="freightEnabled"' + (commSummary.freightEnabled ? ' checked' : '') + '> Freight Charges</label></td>' +
-        '<td colspan="3" style="text-align:right;white-space:nowrap">' +
-        '<div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:6px">' +
-        '<input type="number" min="0" max="100" step="any" class="comm-input" data-key="freightPercent" value="' + commSummary.freightPercent + '" style="width:55px" placeholder="2.5"' + (commSummary.freightEnabled ? '' : ' disabled') + '>' +
-        '<span style="font-size:11px;color:#64748B;font-weight:600">% &nbsp;=&nbsp; ₹</span>' +
-        '<span id="commFreightAmount" class="bold" style="font-family:var(--mono);font-size:12px;display:inline-block;min-width:70px">' + commSummary.freightAmount.toLocaleString('en-IN') + '.00</span>' +
-        '</div></td></tr>' +
-
-        // Discount on Wood Work (replaces Promotional Discount)
-        '<tr class="comm-charge-row">' +
-        '<td colspan="4"></td>' +
-        '<td colspan="4" class="bold text-red">Discount on Wood Work</td>' +
-        '<td colspan="3" style="text-align:right;white-space:nowrap">' +
-        '<div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:6px">' +
-        '<span style="font-size:11px;color:#DC2626;font-weight:600">(-)</span>' +
-        '<input type="number" min="0" max="100" step="any" class="comm-input is-discount" data-key="discountPercent" value="' + (commSummary.discountPercent || '') + '" style="width:55px" placeholder="enter %">' +
-        '<span style="font-size:11px;color:#DC2626;font-weight:600">% &nbsp;=&nbsp; (-) ₹</span>' +
         '<span id="commDiscountAmount" class="bold text-red" style="font-family:var(--mono);font-size:12px;display:inline-block;min-width:70px">' + commSummary.discountAmount.toLocaleString('en-IN') + '.00</span>' +
         '</div></td></tr>' +
 
@@ -10138,6 +10214,12 @@
         var proj = this.project || (this.editor && this.editor.project);
         var homeObj = scene.getObjectByName('OrbixHome3D');
         var curProjId = proj ? String(proj.id || proj._projectId || '') : '';
+        if (isolatedRoomId !== undefined) {
+          this.currentIsolatedRoomId = (isolatedRoomId === 'all' || !isolatedRoomId) ? null : isolatedRoomId;
+        }
+        if (typeof this.syncFloorFinishUI === 'function') {
+          this.syncFloorFinishUI();
+        }
 
         var suppressImmediate = !!(skipImmediateRender || (typeof window !== 'undefined' && window._inSetViewDesign));
         var flushDirtyFurniture = function (uiCtx, rSceneObj) {
