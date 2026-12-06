@@ -118,13 +118,13 @@
       var texMat = new MatClass({
         map: tex,
         bumpMap: tex,
-        bumpScale: 0.012,
-        roughness: 0.24,
-        metalness: 0.02,
-        clearcoat: 0.55,
-        clearcoatRoughness: 0.14,
-        reflectivity: 0.72,
-        envMapIntensity: 0.95
+        bumpScale: 0.014,
+        roughness: 0.88,
+        metalness: 0.0,
+        clearcoat: 0.0,
+        clearcoatRoughness: 0.92,
+        reflectivity: 0.15,
+        envMapIntensity: 0.25
       });
       texMat.userData = texMat.userData || {};
       texMat.userData.isSharedCachedMaterial = true;
@@ -154,13 +154,13 @@
     var colMat = new MatClass({
       color: counterHex,
       bumpMap: ArchitecturalRenderer.createMatteMicroTexture ? ArchitecturalRenderer.createMatteMicroTexture() : null,
-      bumpScale: 0.008,
-      roughness: 0.26,
-      metalness: 0.02,
-      clearcoat: 0.52,
-      clearcoatRoughness: 0.16,
-      reflectivity: 0.70,
-      envMapIntensity: 0.45
+      bumpScale: 0.010,
+      roughness: 0.88,
+      metalness: 0.0,
+      clearcoat: 0.0,
+      clearcoatRoughness: 0.92,
+      reflectivity: 0.15,
+      envMapIntensity: 0.25
     });
     colMat.userData = colMat.userData || {};
     colMat.userData.isSharedCachedMaterial = true;
@@ -3103,13 +3103,13 @@
     );
     var MatClass = (typeof THREE.MeshPhysicalMaterial === 'function') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
     var optBCounter = new MatClass({
-      color: 0xFAFAF7, // Calacatta Polished Quartz
-      roughness: 0.10,
-      metalness: 0.04,
-      clearcoat: 0.95,
-      clearcoatRoughness: 0.06,
-      reflectivity: 0.85,
-      envMapIntensity: 1.35
+      color: 0xFAFAF7, // Calacatta Honed Matte Quartz
+      roughness: 0.88,
+      metalness: 0.0,
+      clearcoat: 0.0,
+      clearcoatRoughness: 0.92,
+      reflectivity: 0.15,
+      envMapIntensity: 0.25
     });
 
     targetGroup.traverse(function (mesh) {

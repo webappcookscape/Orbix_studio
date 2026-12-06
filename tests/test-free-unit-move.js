@@ -88,4 +88,53 @@ assert.strictEqual(snapRes.pos.x, 1237);
 assert.strictEqual(snapRes.pos.y, 1613);
 console.log('✓ Test 2 Passed: 2D Shift+drag grabs wall-adjacent units cleanly & Free Placement preserves exact 1mm coordinates');
 
+// 3. Runtime 2D test: Snap: Free MUST still snap cleanly when placing directly on walls or near existing units!
+editor.isShiftDown = false;
+editor.isAltDown = false;
+const unitNew = Core.createFurniturePlacement({
+  id: 'u_new',
+  name: 'Base Cabinet 600',
+  pos: { x: 0, y: 0, z: 0 },
+  rotY: 0,
+  dimensions: { W: 600, H: 850, D: 600 }
+});
+const snapOnWall = editor.snapFurniture(unitNew, { x: 2400, y: 15 }, 0);
+assert.strictEqual(snapOnWall.type, 'wall_snap', 'Snap: Free hovering on a wall must snap flush onto the wall');
+assert.strictEqual(Math.round(snapOnWall.pos.y), 375, 'Flush center y must be halfT(75) + halfD(300) = 375');
+
+const freeUnitA = Core.createFurniturePlacement({
+  id: 'u_island_a',
+  name: 'Island Base A',
+  pos: { x: 1000, y: 1600, z: 0 },
+  rotY: 0,
+  dimensions: { W: 900, H: 850, D: 600 }
+});
+project.plan.furniture.push(freeUnitA);
+// Bring unitNew near right side of freeUnitA (ideal center x = 1000 + 450 + 300 = 1750, y = 1600)
+const snapNearUnit = editor.snapFurniture(unitNew, { x: 1775, y: 1610 }, 0);
+assert.strictEqual(snapNearUnit.type, 'unit_joint', 'Snap: Free near an existing unit must snap flush side-by-side');
+assert.strictEqual(Math.round(snapNearUnit.pos.x), 1750);
+assert.strictEqual(Math.round(snapNearUnit.pos.y), 1600);
+console.log('✓ Test 3 Passed: Snap: Free snaps flush onto walls and adjacent to units while keeping open space free');
+
+// 4. Countertop Matte runtime check
+const Arch3D = require('../orbix-3d.js');
+global.THREE = {
+  MeshPhysicalMaterial: function (opts) { Object.assign(this, opts); },
+  MeshStandardMaterial: function (opts) { Object.assign(this, opts); },
+  Texture: function (img) { this.image = img; this.repeat = { set: () => {} }; },
+  CanvasTexture: function (c) { this.image = c; this.repeat = { set: () => {} }; },
+  RepeatWrapping: 1000,
+  sRGBEncoding: 3001
+};
+global.Image = function () { this.src = ''; };
+global.window.ORBIX_COUNTERTOP_TEXTURES = { granite_kashmir_white: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' };
+const matTex = Arch3D.getCountertopMaterial('granite_kashmir_white', { W: 1200, D: 600 });
+const matCol = Arch3D.getCountertopMaterial('quartz', { W: 600, D: 600 });
+assert.strictEqual(matTex.clearcoat, 0.0);
+assert.strictEqual(matTex.roughness, 0.88);
+assert.strictEqual(matCol.clearcoat, 0.0);
+assert.strictEqual(matCol.roughness, 0.88);
+console.log('✓ Test 4 Passed: 3D countertop materials (textured & solid) are matte (roughness 0.88, clearcoat 0.0)');
+
 console.log('\n>>> ALL FREE UNIT MOVEMENT TESTS PASSED! <<<');

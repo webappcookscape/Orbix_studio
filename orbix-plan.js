@@ -3775,8 +3775,12 @@
       (furn.catalogItemId && /ledge|rcc|civil|panel/i.test(furn.catalogItemId));
 
     // 4 Snap modes: 'auto' | 'wall' | 'adjacent' | 'free'
+    // Holding Shift or Alt forces raw un-snapped placement; Snap: Free places freely at 1mm anywhere
+    // while still gently snapping when placed directly on walls or right next to existing units.
     var snapMode = this.furnitureSnapMode || 'auto';
-    if (this.isShiftDown || this.isAltDown || this.forceFreePlacement || snapMode === 'free') {
+    var isRawFreeOverride = !!(this.isShiftDown || this.isAltDown);
+    var isFreeSnapMode = !isRawFreeOverride && (snapMode === 'free' || this.forceFreePlacement);
+    if (isRawFreeOverride) {
       return { pos: pos, rotY: rotY, type: 'free_placement', badgeLabel: '🔓 Free Placement' };
     }
 
@@ -3840,7 +3844,8 @@
     var fTop = fElev + fH;
 
     var bestJoint = null;
-    var minJointDist = 75; // mm magnetic snap threshold (gentle, natural contact zone)
+    var minJointDist = isFreeSnapMode ? 65 : 75; // mm magnetic snap threshold (gentle, natural contact zone)
+    var plumbDistLimit = isFreeSnapMode ? 90 : 160;
 
     // Unit-to-unit jointing & multi-point magnetic snapping is only evaluated for regular woodwork cabinets
     // In 'wall' snap mode, adjacent unit jointing is bypassed to lock strictly to wall face
@@ -3897,7 +3902,7 @@
           // 1. Center aligned plumb
           var plumbCenterPos = backFlushPos;
           var dPlumbCenter = Math.hypot(pos.x - plumbCenterPos.x, pos.y - plumbCenterPos.y);
-          if (dPlumbCenter < 160 && dPlumbCenter < (bestJoint ? bestJoint.dist : 9999)) {
+          if (dPlumbCenter < plumbDistLimit && dPlumbCenter < (bestJoint ? bestJoint.dist : 9999)) {
             bestJoint = {
               pos: plumbCenterPos,
               rotY: oRot,
@@ -3917,7 +3922,7 @@
             y: backFlushPos.y - ((oW - fW) / 2) * uO.y
           };
           var dPlumbLeft = Math.hypot(pos.x - plumbLeftPos.x, pos.y - plumbLeftPos.y);
-          if (dPlumbLeft < 160 && dPlumbLeft < (bestJoint ? bestJoint.dist : 9999)) {
+          if (dPlumbLeft < plumbDistLimit && dPlumbLeft < (bestJoint ? bestJoint.dist : 9999)) {
             bestJoint = {
               pos: plumbLeftPos,
               rotY: oRot,
@@ -3937,7 +3942,7 @@
             y: backFlushPos.y + ((oW - fW) / 2) * uO.y
           };
           var dPlumbRight = Math.hypot(pos.x - plumbRightPos.x, pos.y - plumbRightPos.y);
-          if (dPlumbRight < 160 && dPlumbRight < (bestJoint ? bestJoint.dist : 9999)) {
+          if (dPlumbRight < plumbDistLimit && dPlumbRight < (bestJoint ? bestJoint.dist : 9999)) {
             bestJoint = {
               pos: plumbRightPos,
               rotY: oRot,
@@ -4174,8 +4179,9 @@
     var walls = plan.walls || [];
     var rooms = plan.rooms || [];
     var bestWallSnap = null;
-    var isFreeMode = !!(this.isShiftDown || this.forceFreePlacement || this.isAltDown);
-    var minWallDist = isFreeMode ? 0 : (isDecorF ? 80 : 250); // Natural 250mm magnetic snap zone for flush wall mounting
+    var isFreeMode = isRawFreeOverride;
+    var wallSnapLimit = isRawFreeOverride ? 0 : (isFreeSnapMode ? 55 : (isDecorF ? 80 : 250));
+    var bestWallScore = wallSnapLimit;
     var halfD = fD / 2;
     var halfW = fW / 2;
 
@@ -4411,7 +4417,7 @@
 
       // Generous magnetic snap radius for room corners (locks solidly into 90° corners without snatching)
       var bestCornerSnap = null;
-      var minCornerDist = Math.max(950, Math.max(cW, cD) * 1.35);
+      var minCornerDist = isFreeSnapMode ? 140 : Math.max(950, Math.max(cW, cD) * 1.35);
 
       for (var ci = 0; ci < cornerCandidates.length; ci++) {
         var cc = cornerCandidates[ci];
@@ -4529,13 +4535,16 @@
       if (t < 0) longDist = -t * wLen;
       else if (t > 1) longDist = (t - 1) * wLen;
 
-      // Combined distance: prioritizing whichever segment the cursor is directly opposite
+      // Combined distance: allow placing both by hovering directly on/near the wall body OR bringing unit center near flushDist
+      var distToWallBody = Math.max(0, perpDist - halfT);
+      var onWallBand = (distToWallBody <= (isFreeSnapMode ? 55 : 110) && longDist <= 50);
       var snapDist = Math.hypot(Math.abs(perpDist - flushDist), longDist);
+      var wallPickScore = onWallBand ? Math.min(snapDist, Math.hypot(distToWallBody, longDist)) : snapDist;
+      var inWallZone = onWallBand || (perpDist < flushDist + wallSnapLimit && t >= -0.15 && t <= 1.15 && snapDist < wallSnapLimit);
 
-      // Wall Snatching: only when cursor is within magnetic snap distance and opposite the wall span
-      if (perpDist < flushDist + minWallDist && t >= -0.15 && t <= 1.15) {
-        if (snapDist < minWallDist) {
-          minWallDist = snapDist;
+      // Wall Snatching: only when cursor is on wall or unit is within magnetic snap distance opposite the wall span
+      if (inWallZone && wallPickScore < bestWallScore) {
+          bestWallScore = wallPickScore;
           var normAngle = Math.atan2(normOut.y, normOut.x);
           var cabinetRotY = normAngle - Math.PI / 2;
 
@@ -4572,7 +4581,6 @@
             flushDist: curFlush,
             badgeLabel: '✓ Snapped Flush to Wall'
           };
-        }
       }
     }
 
@@ -4868,6 +4876,10 @@
 
     if (bestJoint) {
       return bestJoint;
+    }
+
+    if (isFreeSnapMode) {
+      return { pos: pos, rotY: rotY, type: 'free_placement', badgeLabel: '🔓 Free Placement' };
     }
 
     // Units can be placed inside wall recesses, alcoves, and near RCC points without unwanted forced ejection
