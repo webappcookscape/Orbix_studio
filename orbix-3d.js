@@ -3567,24 +3567,78 @@
       // Center horizontally, ground bottom cleanly to 0
       model.position.set(-center.x, -bbox.min.y, -center.z);
 
-      // Enable realistic shadows and materials (FrontSide enables GPU backface culling for 60fps)
+      // Enable realistic PBR shadows, sRGB texture sharpness, and surface-aware shading
       model.traverse(function (child) {
         if (child.isMesh) {
           child.castShadow = true;
           child.receiveShadow = true;
           child.userData = child.userData || {};
           child.userData.isGltfMesh = true;
+          if (child.geometry && child.geometry.attributes && !child.geometry.attributes.normal && typeof child.geometry.computeVertexNormals === 'function') {
+            child.geometry.computeVertexNormals();
+          }
           if (child.material) {
-            if (!child.material.transparent && child.material.opacity >= 0.99) {
-              child.material.side = THREE.FrontSide;
-            } else {
-              child.material.side = THREE.DoubleSide;
-            }
-            if (child.material.isMeshStandardMaterial || child.material.isMeshPhysicalMaterial) {
-              child.material.roughness = Math.min(Math.max(child.material.roughness, 0.2), 0.95);
-              child.material.metalness = Math.min(Math.max(child.material.metalness, 0.0), 0.9);
-              child.material.envMapIntensity = 1.0;
-              child.material.needsUpdate = true;
+            var mats = Array.isArray(child.material) ? child.material : [child.material];
+            for (var mi = 0; mi < mats.length; mi++) {
+              var m = mats[mi];
+              if (!m) continue;
+              // Upgrade legacy SketchUp Phong/Lambert/non-emissive Basic materials to PBR MeshStandardMaterial
+              if (!m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial && (m.isMeshPhongMaterial || m.isMeshLambertMaterial || m.isMeshBasicMaterial)) {
+                var std = new THREE.MeshStandardMaterial({
+                  color: m.color ? m.color.clone() : 0xffffff,
+                  map: m.map || null,
+                  bumpMap: m.bumpMap || null,
+                  normalMap: m.normalMap || null,
+                  roughnessMap: m.roughnessMap || null,
+                  transparent: !!m.transparent,
+                  opacity: (m.opacity !== undefined ? m.opacity : 1),
+                  alphaTest: m.alphaTest || 0,
+                  roughness: (m.shininess !== undefined) ? Math.max(0.15, Math.min(0.88, 1 - m.shininess / 120)) : 0.58,
+                  metalness: 0.05
+                });
+                std.name = m.name || '';
+                m = std;
+                if (Array.isArray(child.material)) child.material[mi] = m;
+                else child.material = m;
+              }
+              if (m.map) {
+                if (typeof THREE.sRGBEncoding !== 'undefined' && m.map.encoding !== THREE.sRGBEncoding) {
+                  m.map.encoding = THREE.sRGBEncoding;
+                }
+                m.map.anisotropy = Math.max(m.map.anisotropy || 1, 4);
+                m.map.needsUpdate = true;
+              }
+              if (m.emissiveMap && typeof THREE.sRGBEncoding !== 'undefined') {
+                m.emissiveMap.encoding = THREE.sRGBEncoding;
+              }
+              if (!m.transparent && m.opacity >= 0.99) {
+                m.side = THREE.FrontSide;
+              } else {
+                m.side = THREE.DoubleSide;
+              }
+              if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) {
+                var matName = String(m.name || child.name || '').toLowerCase();
+                var isMetal = (m.metalness > 0.45) || /chrome|steel|brass|gold|iron|alum|metal|silver|copper|nickel/.test(matName);
+                var isGlass = ((m.transparent && m.opacity < 0.92) || /glass|mirror|screen|crystal|lens|water/.test(matName));
+                var isSoftFabric = /fabric|cloth|velvet|linen|boucle|cushion|pillow|rug|carpet|sofa|mattress|curtain|leaf|leaves|foliage/.test(matName);
+                if (isGlass) {
+                  m.roughness = Math.min(Math.max(m.roughness || 0.06, 0.03), 0.18);
+                  m.envMapIntensity = 1.45;
+                } else if (isMetal) {
+                  m.roughness = Math.min(Math.max(m.roughness || 0.22, 0.08), 0.45);
+                  m.metalness = Math.min(Math.max(m.metalness || 0.85, 0.72), 0.98);
+                  m.envMapIntensity = 1.35;
+                } else if (isSoftFabric) {
+                  m.roughness = Math.min(Math.max(m.roughness || 0.84, 0.68), 0.94);
+                  m.metalness = Math.min(m.metalness || 0, 0.08);
+                  m.envMapIntensity = 0.62;
+                } else {
+                  m.roughness = Math.min(Math.max(m.roughness !== undefined ? m.roughness : 0.55, 0.16), 0.86);
+                  m.metalness = Math.min(Math.max(m.metalness || 0.0, 0.0), 0.92);
+                  m.envMapIntensity = 0.95;
+                }
+                m.needsUpdate = true;
+              }
             }
           }
         }
@@ -3937,6 +3991,14 @@
       fg.rotation.y = -(furn.rotY || 0);
       fg.visible = true;
       if (window.OrbixParametricDecors.build(furn, fg, dims)) {
+        var skipContact = /(carpet|rug|curtain|wallpaper|frame|fan|sconce|pendant|chandelier|mirror|tv|clock)/i.test(name + ' ' + decorType);
+        if (elev <= 50 && !skipContact && dims && dims.W > 50 && dims.D > 50 && typeof ArchitecturalRenderer.createContactShadowPlane === 'function') {
+          var pShadow = ArchitecturalRenderer.createContactShadowPlane(dims.W, dims.D);
+          if (pShadow) {
+            pShadow.position.set(0, 1.2, 0);
+            fg.add(pShadow);
+          }
+        }
         return fg;
       }
     }
