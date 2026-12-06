@@ -1979,23 +1979,22 @@
       }
 
       var furnList = (self.project && self.project.plan && self.project.plan.furniture) || [];
+      self.isShiftDown = !!e.shiftKey;
 
-      // Check if clicked directly on any placed furniture unit (exact rotated/L-shape polygon, never oversized circle!)
-      var clickedWallCore = (e.shiftKey && self.activeTool === 'select' && typeof self.isPointOnWallBand === 'function') ? self.isPointOnWallBand(worldPt) : false;
+      // Hit-test placed furniture units FIRST so Shift+drag works even on units sitting flush against a wall
       var matchingHits = [];
-      if (!clickedWallCore) {
-        for (var fi = furnList.length - 1; fi >= 0; fi--) {
-          var fn = furnList[fi];
-          if (self.hitTestFurniture(worldPt, fn)) {
-            matchingHits.push(fn);
-          }
-        }
-        // If an elevation tier filter is active (floor/wall/loft), prioritize units in that tier
-        if (self.unitTierFilter && self.unitTierFilter !== 'all') {
-          var tierHits = matchingHits.filter(function (fn) { return self.getUnitTier(fn) === self.unitTierFilter; });
-          if (tierHits.length > 0) matchingHits = tierHits;
+      for (var fi = furnList.length - 1; fi >= 0; fi--) {
+        var fn = furnList[fi];
+        if (self.hitTestFurniture(worldPt, fn)) {
+          matchingHits.push(fn);
         }
       }
+      // If an elevation tier filter is active (floor/wall/loft), prioritize units in that tier
+      if (matchingHits.length > 0 && self.unitTierFilter && self.unitTierFilter !== 'all') {
+        var tierHits = matchingHits.filter(function (fn) { return self.getUnitTier(fn) === self.unitTierFilter; });
+        if (tierHits.length > 0) matchingHits = tierHits;
+      }
+      var clickedWallCore = (matchingHits.length === 0 && e.shiftKey && self.activeTool === 'select' && typeof self.isPointOnWallBand === 'function') ? self.isPointOnWallBand(worldPt) : false;
 
       // Allow selecting placed furniture units when in select, pan, or idle furniture tool
       var isToolAllowed = (self.activeTool === 'select' || (self.activeTool === 'furniture' && !self.furniturePreset) || self.activeTool === 'pan');
@@ -2459,8 +2458,9 @@
         }
         var dx = self.cursorWorld.x - self.dragState.startWorld.x;
         var dy = self.cursorWorld.y - self.dragState.startWorld.y;
-        var newX = Math.round((self.dragState.origPos.x + dx) / 25) * 25;
-        var newY = Math.round((self.dragState.origPos.y + dy) / 25) * 25;
+        var isFreeMove2D = !!(e.shiftKey || e.altKey || self.forceFreePlacement || self.furnitureSnapMode === 'free');
+        var newX = isFreeMove2D ? Math.round(self.dragState.origPos.x + dx) : (Math.round((self.dragState.origPos.x + dx) / 25) * 25);
+        var newY = isFreeMove2D ? Math.round(self.dragState.origPos.y + dy) : (Math.round((self.dragState.origPos.y + dy) / 25) * 25);
         var currentRot = self.dragState.origRotY !== undefined ? self.dragState.origRotY : (self.dragState.furniture.rotY || 0);
 
         // Smart snap to adjacent units (jointing) & walls (snatching + overlap prevention)
@@ -4967,6 +4967,8 @@
       dimensions: Object.assign({}, this.furniturePreset.dimensions),
       unitConfig: Object.assign({}, this.furniturePreset.unitConfig || {}),
       isDecor: isDecorPreset,
+      isParametric: !!this.furniturePreset.isParametric,
+      parametricType: this.furniturePreset.parametricType || (this.furniturePreset.isParametric ? (this.furniturePreset.slug || this.furniturePreset.id) : null),
       excludeFromPricing: isDecorPreset,
       decorType: this.furniturePreset.decorType || null,
       modelUrl: this.furniturePreset.modelUrl || null,
@@ -7716,11 +7718,34 @@
           ctx.strokeRect(-wPx / 2 + 2, dPx / 2 - scrThick, Math.max(2, wPx - 4), Math.max(2, scrThick - 2));
           // Console credenza behind screen
           ctx.strokeRect(-wPx / 2 + 6, -dPx / 2 + 4, Math.max(2, wPx - 12), Math.max(2, dPx - scrThick - 6));
-        } else if (dType === 'plant') {
+        } else if (dType === 'plant' || dType === 'tall_planter') {
           var plR = Math.max(0.5, Math.min(wPx, dPx) * 0.35);
           ctx.beginPath(); ctx.arc(0, 0, plR, 0, Math.PI * 2); ctx.stroke();
           ctx.beginPath(); ctx.moveTo(-plR * 0.7, 0); ctx.lineTo(plR * 0.7, 0); ctx.stroke();
           ctx.beginPath(); ctx.moveTo(0, -plR * 0.7); ctx.lineTo(0, plR * 0.7); ctx.stroke();
+        } else if (dType === 'ceiling_fan') {
+          var cfR = Math.max(4, Math.min(wPx, dPx) * 0.45);
+          ctx.beginPath(); ctx.arc(0, 0, Math.max(2, cfR * 0.16), 0, Math.PI * 2); ctx.stroke();
+          for (var fb = 0; fb < 3; fb++) {
+            var fa = (fb * Math.PI * 2) / 3;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(fa) * cfR, Math.sin(fa) * cfR);
+            ctx.stroke();
+          }
+        } else if (dType === 'floor_lamp' || dType === 'pendant_light' || dType === 'chandelier' || dType === 'wall_sconce' || dType === 'ottoman' || dType === 'mirror_round') {
+          var cR = Math.max(2, Math.min(wPx, dPx) * 0.44);
+          ctx.beginPath(); ctx.arc(0, 0, cR, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, 0, cR * 0.55, 0, Math.PI * 2); ctx.stroke();
+        } else if (dType === 'carpet') {
+          ctx.strokeRect(-wPx / 2 + 3, -dPx / 2 + 3, Math.max(2, wPx - 6), Math.max(2, dPx - 6));
+          ctx.strokeRect(-wPx / 2 + 9, -dPx / 2 + 9, Math.max(2, wPx - 18), Math.max(2, dPx - 18));
+        } else if (dType === 'bathtub') {
+          ctx.strokeRect(-wPx / 2 + 5, -dPx / 2 + 5, Math.max(2, wPx - 10), Math.max(2, dPx - 10));
+          ctx.beginPath(); ctx.arc(wPx * 0.32, 0, Math.max(1.5, Math.min(wPx, dPx) * 0.08), 0, Math.PI * 2); ctx.stroke();
+        } else if (dType === 'toilet') {
+          ctx.strokeRect(-wPx / 2 + 2, -dPx / 2 + 2, Math.max(2, wPx - 4), Math.max(2, dPx * 0.30));
+          ctx.beginPath(); ctx.ellipse ? (ctx.ellipse(0, dPx * 0.14, Math.max(2, wPx * 0.38), Math.max(2, dPx * 0.32), 0, 0, Math.PI * 2), ctx.stroke()) : (ctx.arc(0, dPx * 0.14, Math.max(2, Math.min(wPx, dPx) * 0.32), 0, Math.PI * 2), ctx.stroke());
         } else {
           // Subtle inner border for general decor
           ctx.strokeRect(-wPx / 2 + 4, -dPx / 2 + 4, Math.max(2, wPx - 8), Math.max(2, dPx - 8));

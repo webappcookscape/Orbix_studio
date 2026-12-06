@@ -1094,6 +1094,8 @@
       })(),
       pricingOverrides: opts.pricingOverrides || null,
       isDecor: isDecor,
+      isParametric: !!(opts.isParametric || (opts.catalogItemId && /^para_/.test(opts.catalogItemId)) || (opts.id && /^para_/.test(opts.id))),
+      parametricType: opts.parametricType || (opts.isParametric ? (opts.slug || opts.id) : null),
       excludeFromPricing: isDecor,
       decorType: opts.decorType || null,
       slug: opts.slug || null,

@@ -3849,7 +3849,10 @@
       }
     }
 
-    // 2. Lookup in window.ORBIX_DECORS_CATALOG (46 models)
+    // 2. Lookup in window.ORBIX_DECORS_CATALOG (134 GLB + Parametric models)
+    var isParametric = !!(furn.isParametric || furn.parametricType ||
+      (furn.catalogItemId && /^para_/i.test(furn.catalogItemId)) ||
+      (furn.id && /^para_/i.test(furn.id)));
     if (!glbUrl && typeof window !== 'undefined' && window.ORBIX_DECORS_CATALOG && Array.isArray(window.ORBIX_DECORS_CATALOG)) {
       var match = window.ORBIX_DECORS_CATALOG.find(function (d) {
         if (furn.slug && d.slug === furn.slug) return true;
@@ -3857,13 +3860,17 @@
         if (d.name && d.name.toLowerCase() === name) return true;
         return false;
       });
-      if (match && match.modelUrl) {
-        glbUrl = match.modelUrl;
+      if (match) {
+        if (match.isParametric) {
+          isParametric = true;
+        } else if (match.modelUrl) {
+          glbUrl = match.modelUrl;
+        }
       }
     }
 
-    // 3. Fallback smart mapping from keywords to rich SketchUp models
-    if (!glbUrl) {
+    // 3. Fallback smart mapping from keywords to GLB models (ONLY for non-parametric legacy items without explicit modelUrl)
+    if (!glbUrl && !isParametric) {
       if (name.indexOf('windsor') !== -1) glbUrl = 'assets/decors/bed_windsor_1.glb';
       else if (name.indexOf('cama') !== -1) glbUrl = 'assets/decors/cama_3.glb';
       else if (name.indexOf('girls') !== -1 && name.indexOf('bed') !== -1) glbUrl = 'assets/decors/girls_bed.glb';
@@ -3913,7 +3920,11 @@
     );
 
     var isWallMountedDecor = (decorType === 'chimney' || decorType === 'hood' || decorType === 'tv' ||
-      decorType === 'mirror' || decorType === 'wall_art' || decorType === 'ro_purifier' ||
+      decorType === 'mirror' || decorType === 'mirror_round' || decorType === 'wall_art' ||
+      decorType === 'frame' || decorType === 'ro_purifier' || decorType === 'ceiling_fan' ||
+      decorType === 'chandelier' || decorType === 'pendant_light' || decorType === 'wall_sconce' ||
+      decorType === 'wall_clock' || decorType === 'wallpaper' || decorType === 'curtain' ||
+      decorType === 'shower_glass' ||
       name.indexOf('wall art') !== -1 || name.indexOf('wall feature') !== -1 || name.indexOf('wall relief') !== -1);
 
     var isFloorStandingDecor = !isWallMountedDecor && (
@@ -3922,7 +3933,11 @@
       decorType === 'fridge' || decorType === 'washing_machine' || decorType === 'dishwasher' ||
       decorType === 'chair' || decorType === 'stool' || decorType === 'floor_lamp' ||
       decorType === 'tea_table' || decorType === 'carpet' || decorType === 'toilet' ||
-      decorType === 'partition' || decorType === 'ice_box' ||
+      decorType === 'partition' || decorType === 'ice_box' || decorType === 'bathtub' ||
+      decorType === 'tall_planter' || decorType === 'bookshelf' || decorType === 'pooja' ||
+      decorType === 'shoe_rack' || decorType === 'sideboard' || decorType === 'study_table' ||
+      decorType === 'dressing_table' || decorType === 'nightstand' || decorType === 'ottoman' ||
+      decorType === 'laundry_basket' || decorType === 'bench' ||
       /(shoe|ottoman|pouf|bench|coffee|tea[_ ]*table|carpet|rug|toilet|wc|side[_ ]*table|nightstand|bedside|tv[_ ]*stand|pooja|mandir|planter|console|stand|rack)/i.test(name + ' ' + decorType) ||
       (dims && (parseFloat(dims.H) >= 650 || parseFloat(dims.W) >= 950 || parseFloat(dims.D) >= 700))
     );
@@ -3954,7 +3969,9 @@
 
     // Countertop snap: ONLY small tabletop/kitchen items snap to underlying FLOOR-LEVEL base/counter units (never wall/tall units!)
     var canSnapCountertop = !isFloorStandingDecor && !isWallMountedDecor &&
-      (elev === 0 || decorType === 'sink' || decorType === 'gas_hob' || decorType === 'kitchen_decor');
+      (elev === 0 || decorType === 'sink' || decorType === 'gas_hob' || decorType === 'kitchen_decor' ||
+       decorType === 'coffee_maker' || decorType === 'toaster' || decorType === 'kettle' ||
+       decorType === 'air_fryer' || decorType === 'wine_rack' || (decorType === 'microwave' && !isFloorOven));
     if (canSnapCountertop && this.currentPlan && Array.isArray(this.currentPlan.furniture)) {
       var Core = (typeof window !== 'undefined' && window.OrbixCore) ? window.OrbixCore : null;
       var fX = (furn.pos && furn.pos.x) || 0;
@@ -3984,7 +4001,7 @@
     }
 
     // Parametric 2D/3D Editable Decor Builder (instant 0ms, zero .skp/.glb needed)
-    if ((!glbUrl || furn.isParametric) && typeof window !== 'undefined' && window.OrbixParametricDecors && typeof window.OrbixParametricDecors.build === 'function') {
+    if ((!glbUrl || isParametric) && typeof window !== 'undefined' && window.OrbixParametricDecors && typeof window.OrbixParametricDecors.build === 'function') {
       var pPosX = (furn.pos && furn.pos.x) || 0;
       var pPosY = (furn.pos && furn.pos.y) || 0;
       fg.position.set(pPosX, elev, pPosY);

@@ -3034,7 +3034,9 @@
 
         // Dedicated Inspector for 3D Decors & Custom Imported Models
         if (fn.isDecor || fn.category === 'decor' || fn.category === 'appliance_decor') {
-          var hasModel = !!(fn.modelUrl || fn.blobUrl);
+          var isParamItem = !!(fn.isParametric || (fn.catalogItemId && /^para_/.test(fn.catalogItemId)) || (fn.id && /^para_/.test(fn.id)));
+          var hasModel = !!(fn.modelUrl || fn.blobUrl || isParamItem);
+          var catalogTotal = (window.ORBIX_DECORS_CATALOG && window.ORBIX_DECORS_CATALOG.length) || 134;
           var decorHtml =
             '<div class="insp-header" style="margin-bottom:12px;">' +
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
@@ -3054,14 +3056,16 @@
             '<div style="background:#f8fafc;border:1px solid ' + (hasModel ? '#bbf7d0' : '#fed7aa') + ';border-radius:8px;padding:12px;margin-bottom:14px;">' +
             '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
             '<span style="font-size:11px;font-weight:700;color:#334155;text-transform:uppercase;letter-spacing:0.5px;">📦 3D Model</span>' +
-            '<span style="font-size:10.5px;font-weight:600;color:' + (hasModel ? '#15803d' : '#c2410c') + ';">' + (hasModel ? '✅ Attached' : '⚠️ Box Placeholder') + '</span>' +
+            '<span style="font-size:10.5px;font-weight:600;color:' + (hasModel ? '#15803d' : '#c2410c') + ';">' + (isParamItem && !fn.modelUrl && !fn.blobUrl ? '📐 Parametric 3D' : (hasModel ? '✅ Attached' : '⚠️ Box Placeholder')) + '</span>' +
             '</div>' +
             '<div style="font-size:11.5px;color:#64748b;margin-bottom:10px;">' +
-            (hasModel ? '3D model is active in 3D Studio.' : 'No 3D model attached yet. Pick from catalog or upload a .glb model to replace this box.') +
+            (isParamItem && !fn.modelUrl && !fn.blobUrl
+              ? 'Editable Parametric 3D model — change W × H × D below anytime.'
+              : (hasModel ? '3D model is active in 3D Studio.' : 'No 3D model attached yet. Pick from catalog or upload a .glb model to replace this box.')) +
             '</div>' +
             '<div style="display:flex;flex-direction:column;gap:6px;">' +
             '<button type="button" class="btn small" id="inspDecorPickCatalogBtn" style="width:100%;font-size:11.5px;font-weight:600;padding:6px 10px;background:#15803d;color:#ffffff;border:none;border-radius:5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
-            '<span>✨</span> <span>Choose from 3D Catalog (46 Models)</span>' +
+            '<span>✨</span> <span>Choose from 3D Catalog (' + catalogTotal + ' Models)</span>' +
             '</button>' +
             '<button type="button" class="btn small" id="inspDecorUploadModelBtn" style="width:100%;font-size:11.5px;font-weight:600;padding:6px 10px;background:#3b82f6;color:#ffffff;border:none;border-radius:5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">' +
             '<span>📁</span> <span>' + (hasModel ? 'Upload / Replace .glb Model' : 'Upload Custom .glb Model') + '</span>' +
@@ -5970,15 +5974,24 @@
 
       var pType = String(preset.decorType || 'general').toLowerCase();
       var pName = String(preset.name || '').toLowerCase();
-      var isWallMountedPreset = (pType === 'chimney' || pType === 'hood' || pType === 'tv' ||
-        pType === 'mirror' || pType === 'wall_art' || pType === 'ro_purifier' ||
-        pName.indexOf('wall art') !== -1 || pName.indexOf('wall feature') !== -1 || pName.indexOf('wall relief') !== -1);
-      var isFloorStandingPreset = !isWallMountedPreset && (
+      var isWallOrCeilingMountedPreset = (
+        pType === 'chimney' || pType === 'hood' || pType === 'tv' ||
+        pType === 'mirror' || pType === 'mirror_round' || pType === 'wall_art' || pType === 'frame' ||
+        pType === 'ro_purifier' || pType === 'ceiling_fan' || pType === 'chandelier' ||
+        pType === 'pendant_light' || pType === 'wall_sconce' || pType === 'wall_clock' ||
+        pType === 'wallpaper' || pType === 'curtain' || pType === 'shower_glass' ||
+        pName.indexOf('wall art') !== -1 || pName.indexOf('wall feature') !== -1 || pName.indexOf('wall relief') !== -1
+      );
+      var isFloorStandingPreset = !isWallOrCeilingMountedPreset && (
         pType === 'bed' || pType === 'mariam_bed' || pType === 'kid_bed' ||
         pType === 'sofa' || pType === 'sofa_collection' || pType === 'dining_table' ||
         pType === 'fridge' || pType === 'washing_machine' || pType === 'dishwasher' ||
         pType === 'chair' || pType === 'stool' || pType === 'floor_lamp' ||
-        pType === 'partition' || pType === 'ice_box' ||
+        pType === 'partition' || pType === 'ice_box' || pType === 'bathtub' ||
+        pType === 'toilet' || pType === 'tall_planter' || pType === 'bookshelf' ||
+        pType === 'pooja' || pType === 'shoe_rack' || pType === 'sideboard' ||
+        pType === 'study_table' || pType === 'dressing_table' || pType === 'nightstand' ||
+        pType === 'ottoman' || pType === 'laundry_basket' || pType === 'bench' || pType === 'carpet' ||
         (dims.H >= 650 || dims.W >= 950 || dims.D >= 700)
       );
 
@@ -5987,7 +6000,7 @@
           ((preset.elev !== undefined && preset.elev !== null) ? parseFloat(preset.elev) : 0));
 
       // Only small tabletop/countertop decors snap on top of floor-level base/counter units (NEVER floor-standing decors or overhead wall/tall units!)
-      if (!isFloorStandingPreset && !isWallMountedPreset) {
+      if (!isFloorStandingPreset && !isWallOrCeilingMountedPreset) {
         var getCounterTopHeight = function (u) {
           if (!u) return 0;
           var uElev = (u.elevation !== undefined && u.elevation !== null && u.elevation !== '') ? parseFloat(u.elevation) : 0;
@@ -6029,10 +6042,13 @@
 
       var newDecor = Core.createFurniturePlacement({
         id: fId,
+        catalogItemId: preset.catalogItemId || preset.id || null,
         slug: preset.slug || null,
         name: preset.name || 'Decor Item',
         category: 'decor',
         isDecor: true,
+        isParametric: !!(preset.isParametric || (preset.id && /^para_/.test(preset.id))),
+        parametricType: preset.parametricType || (preset.isParametric ? (preset.slug || preset.id) : null),
         excludeFromPricing: true,
         decorType: preset.decorType || 'general',
         modelUrl: preset.modelUrl || null,
@@ -6085,6 +6101,12 @@
       if (isDesignActive) {
         if (this.archRenderer && this.archRenderer.group && typeof this.archRenderer.addOrUpdateFurnitureMesh === 'function') {
           this.archRenderer.addOrUpdateFurnitureMesh(newDecor);
+          if (window.__cc && window.__cc.gl) {
+            if (window.__cc.gl.fitShadowBounds) window.__cc.gl.fitShadowBounds();
+            if (window.__cc.gl.invalidateShadows) window.__cc.gl.invalidateShadows();
+            if (window.__cc.gl.apply) window.__cc.gl.apply(true);
+            if (window.__cc.gl.settle) window.__cc.gl.settle();
+          }
         } else if (this.render3DHome) {
           this.render3DHome(true, undefined, fId);
         }
@@ -6417,6 +6439,8 @@
         var grid = document.getElementById('decorPresetGrid');
         if (!grid) return;
         var catalog = window.ORBIX_DECORS_CATALOG || [];
+        var allPill = document.querySelector('#decorCategoryFilter .decor-cat-pill[data-cat="all"]');
+        if (allPill) allPill.textContent = 'All (' + catalog.length + ')';
         var filtered = catalog.filter(function (it) {
           var matchCat = (activeFilter === 'all' || it.subCategory === activeFilter);
           var matchQuery = true;
@@ -6465,12 +6489,15 @@
               var target = self._targetDecorForCatalogPick;
               self._targetDecorForCatalogPick = null;
               target.slug = item.slug;
+              target.catalogItemId = item.id;
               target.name = item.name;
               target.decorType = item.decorType;
+              target.isParametric = !!item.isParametric;
+              target.parametricType = item.isParametric ? (item.slug || item.id) : null;
               target.dimensions = Object.assign({}, item.dimensions);
               target.elevation = item.elevation;
-              target.modelUrl = item.modelUrl;
-              target.thumbnailUrl = item.thumbnailUrl;
+              target.modelUrl = item.modelUrl || null;
+              target.thumbnailUrl = item.thumbnailUrl || null;
               target.blobUrl = null;
               self.saveToLocalStorage();
               if (self.render3DHome) self.render3DHome(true, undefined, target.id);
@@ -6485,14 +6512,17 @@
 
             self.placeDecorItem({
               id: item.id,
+              catalogItemId: item.id,
               slug: item.slug,
               name: item.name,
               category: 'decor',
               decorType: item.decorType,
+              isParametric: !!item.isParametric,
+              parametricType: item.isParametric ? (item.slug || item.id) : null,
               dimensions: item.dimensions,
               elevation: item.elevation,
-              modelUrl: item.modelUrl,
-              thumbnailUrl: item.thumbnailUrl
+              modelUrl: item.modelUrl || null,
+              thumbnailUrl: item.thumbnailUrl || null
             });
             self.closeDecorModal();
           });

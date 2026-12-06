@@ -5099,6 +5099,7 @@
     var pts = {}, lastD = 0;
     var downAt = null, hDrag = null, furnDrag = null;
     var studioCamMode = 'rotate'; // 'rotate' (orbit) | 'pan' (move centre) | 'interact' (move furniture)
+    var studioFreeMove = true; // Allow moving units freely anywhere in 3D without holding Shift
 
     stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
@@ -5106,7 +5107,7 @@
     var lastHoverCheck = 0;
     stage.addEventListener("pointermove", function (e) {
       if (gizmoDrag || furnDrag || hDrag || e.buttons || Object.keys(pts).length > 0) return;
-      if (studioCamMode !== 'pan' && GL.ok && GL.pickFurniture) {
+      if (studioCamMode === 'interact' && GL.ok && GL.pickFurniture) {
         var now = performance.now();
         if (now - lastHoverCheck < 60) return;
         lastHoverCheck = now;
@@ -5205,19 +5206,30 @@
       var ed = window.OrbixUI && window.OrbixUI.editor;
       var furn = (plan && plan.furniture) ? plan.furniture.find(function (it) { return it.id === furnId; }) : null;
       var activeDims = dims || (furn && furn.dimensions) || { W: 900, H: 850, D: 600 };
-      var roomPoly = getActive3DRoomPoly(plan, furnId, opts.startPos || (furn && furn.pos));
 
+      var isFree = !!(opts.freeMove || opts.shiftKey || opts.allowSnap === false ||
+        (ed && (ed.forceFreePlacement || ed.furnitureSnapMode === 'free')));
+      if (isFree) {
+        return {
+          x: Math.round(candX),
+          z: Math.round(candZ),
+          rotY2D: candRotY2D,
+          snapped: false,
+          snappedType: 'free_placement'
+        };
+      }
+
+      var roomPoly = getActive3DRoomPoly(plan, furnId, opts.startPos || (furn && furn.pos));
       var pos2D = clampPointInsideRoom3D({ x: candX, y: candZ }, roomPoly, candRotY2D, activeDims, plan);
       var finalRotY2D = candRotY2D;
       var snappedType = null;
 
-      if (opts.allowSnap !== false && ed && typeof ed.snapFurniture === 'function' && furn) {
+      if (ed && typeof ed.snapFurniture === 'function' && furn) {
         var prevFree = ed.forceFreePlacement;
         var prevMode = ed.furnitureSnapMode;
         var prevShift = ed.isShiftDown;
-        ed.forceFreePlacement = !!opts.shiftKey;
-        ed.isShiftDown = !!opts.shiftKey;
-        if (!opts.shiftKey && prevMode === 'free') ed.furnitureSnapMode = 'auto';
+        ed.forceFreePlacement = false;
+        ed.isShiftDown = false;
         try {
           var snapRes = ed.snapFurniture(furn, pos2D, candRotY2D);
           if (snapRes && snapRes.pos) {
@@ -5253,8 +5265,9 @@
       var plan = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function')
         ? window.OrbixUI.getPlan()
         : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
-      var finalX = wasSnapped ? Math.round(obj.position.x) : (Math.round(obj.position.x / 25) * 25);
-      var finalZ = wasSnapped ? Math.round(obj.position.z) : (Math.round(obj.position.z / 25) * 25);
+      var useExactPos = !!(wasSnapped || studioFreeMove);
+      var finalX = useExactPos ? Math.round(obj.position.x) : (Math.round(obj.position.x / 25) * 25);
+      var finalZ = useExactPos ? Math.round(obj.position.z) : (Math.round(obj.position.z / 25) * 25);
       var finalY = Math.max(0, Math.min(3000, Math.round((obj.position.y || 0) / 50) * 50));
       obj.position.x = finalX;
       obj.position.z = finalZ;
@@ -5279,12 +5292,14 @@
               obj.userData.furniture.rotY = list[i].rotY;
             }
             var rms = plan.rooms || [];
+            var matchedRoomId = null;
             for (var r = 0; r < rms.length; r++) {
               if (window.OrbixCore && window.OrbixCore.Vec2 && window.OrbixCore.Vec2.pointInPolygon(list[i].pos, rms[r].polygon)) {
-                list[i].roomId = rms[r].id;
+                matchedRoomId = rms[r].id;
                 break;
               }
             }
+            list[i].roomId = matchedRoomId;
             if (window.OrbixUI && window.OrbixUI.archRenderer && typeof window.OrbixUI.archRenderer._associateFurnitureWall === 'function') {
               window.OrbixUI.archRenderer._associateFurnitureWall(obj, list[i], plan.walls || []);
               list[i].wallId = (obj.userData && obj.userData.wallId) ? obj.userData.wallId : null;
@@ -5382,8 +5397,8 @@
         }
       }
 
-      // 3. Direct unit drag: left-click-drag directly on a unit moves it inside the room with wall snatch (empty space still orbits)
-      if (studioCamMode !== 'pan' && GL.pickFurniture) {
+      // 3. Direct unit drag: ONLY in explicit "Move Unit" mode (never hijack Rotate View or Move Centre drags!)
+      if (studioCamMode === 'interact' && GL.pickFurniture) {
         var fHit = GL.pickFurniture(e.clientX, e.clientY);
         if (fHit && fHit.object && fHit.id) {
           var fObj = fHit.object;
@@ -5456,6 +5471,8 @@
             if (gizmoDrag.axis !== 'rot') {
               var resG = constrainAndSnap3DUnit(gizmoDrag.id, candX, candZ, -(gizmoDrag.obj.rotation.y || 0), gizmoDrag.dims, {
                 allowSnap: false,
+                freeMove: true,
+                shiftKey: e.shiftKey,
                 startPos: { x: gizmoDrag.startPos.x, y: gizmoDrag.startPos.z }
               });
               gizmoDrag.obj.position.x = resG.x;
@@ -5475,7 +5492,7 @@
             dimensions: gizmoDrag.dims || { W: 1200, H: 850, D: 600 }
           };
           var chk = window.OrbixCore.checkPlacementOverlap(testFurn, planM, gizmoDrag.id);
-          setUnitOverlapVisual(gizmoDrag.obj, chk.hasOverlap);
+          if (GL && GL.setUnitOverlapVisual) GL.setUnitOverlapVisual(gizmoDrag.obj, chk.hasOverlap);
         }
 
         GL.gizmoMove(gizmoDrag.obj);
@@ -5498,8 +5515,10 @@
           if (furnDrag.moved) {
             var candFX = furnDrag.startPos.x + fdx;
             var candFZ = furnDrag.startPos.y + fdz;
+            var wantFree = !!(studioFreeMove || e.shiftKey);
             var resF = constrainAndSnap3DUnit(furnDrag.id, candFX, candFZ, -furnDrag.startRotY, furnDrag.dims, {
-              allowSnap: !e.shiftKey,
+              allowSnap: !wantFree,
+              freeMove: wantFree,
               shiftKey: e.shiftKey,
               startPos: furnDrag.startPos
             });
@@ -5518,7 +5537,7 @@
                 dimensions: furnDrag.dims
               };
               var chkF2 = window.OrbixCore.checkPlacementOverlap(testF2, planM2, furnDrag.id);
-              setUnitOverlapVisual(furnDrag.obj, chkF2.hasOverlap);
+              if (GL && GL.setUnitOverlapVisual) GL.setUnitOverlapVisual(furnDrag.obj, chkF2.hasOverlap);
             }
             GL.gizmoMove(furnDrag.obj);
             if (GL && GL.invalidateShadowsDebounced) GL.invalidateShadowsDebounced(45);
@@ -5576,11 +5595,11 @@
             rotY: -candRotY,
             dimensions: gd.dims
           };
-          var chkR = (window.OrbixCore && window.OrbixCore.checkPlacementOverlap && plan) ?
+          var chkR = (!studioFreeMove && !e.shiftKey && window.OrbixCore && window.OrbixCore.checkPlacementOverlap && plan) ?
             window.OrbixCore.checkPlacementOverlap(candFurnR, plan, gd.id) : { hasOverlap: false };
 
           if (chkR.hasOverlap) {
-            setUnitOverlapVisual(gd.obj, false);
+            if (GL && GL.setUnitOverlapVisual) GL.setUnitOverlapVisual(gd.obj, false);
             if (typeof toast === 'function') toast("⚠️ Cannot rotate: Unit collides with wall or adjacent unit!");
           } else {
             gd.obj.rotation.y = candRotY;
@@ -5621,7 +5640,7 @@
           }
         } else if (gd.moved) {
           if (gd.obj.userData.isOverlapped) {
-            setUnitOverlapVisual(gd.obj, false);
+            if (GL && GL.setUnitOverlapVisual) GL.setUnitOverlapVisual(gd.obj, false);
           }
           commitMoved3DFurniture(gd.obj, gd.id, true, 'Move Furniture (3D Gizmo)', gd.axis === 'y');
         }
@@ -5639,7 +5658,7 @@
 
         if (fd.moved) {
           if (fd.obj.userData && fd.obj.userData.isOverlapped) {
-            setUnitOverlapVisual(fd.obj, false);
+            if (GL && GL.setUnitOverlapVisual) GL.setUnitOverlapVisual(fd.obj, false);
           }
           commitMoved3DFurniture(fd.obj, fd.id, fd.snappedToWall, 'Move Furniture (3D)', false);
           if (fd.snappedToWall && typeof toast === 'function') {
@@ -5843,6 +5862,7 @@
     var btnCamRot = document.getElementById('camRotateModeBtn');
     var btnCamPan = document.getElementById('camPanModeBtn');
     var btnCamInt = document.getElementById('camInteractModeBtn');
+    var btnCamFree = document.getElementById('camFreeMoveBtn');
     var btnCamReset = document.getElementById('camResetCentreBtn');
     var btnCamZoomSel = document.getElementById('camZoomSelBtn');
 
@@ -5853,8 +5873,28 @@
       if (btnCamInt) btnCamInt.classList.toggle('is-on', mode === 'interact');
       stage.style.cursor = mode === 'pan' ? 'move' : '';
       if (mode === 'interact' && typeof toast === 'function') {
-        toast('📦 Move Unit: Drag any unit inside its room to snatch & attach to walls (Hold Shift to move freely)');
+        toast(studioFreeMove
+          ? '📦 Move Unit: Drag any unit freely anywhere you want (No Shift needed)'
+          : '📦 Move Unit: Wall Snap ON — drag near walls to attach (Hold Shift for free move)');
       }
+    }
+
+    function updateFreeMoveBtnUI() {
+      if (!btnCamFree) return;
+      btnCamFree.classList.toggle('is-on', !!studioFreeMove);
+      btnCamFree.textContent = studioFreeMove ? '🔓 Free Move' : '🧲 Wall Snap';
+    }
+    updateFreeMoveBtnUI();
+    if (btnCamFree) {
+      btnCamFree.addEventListener('click', function () {
+        studioFreeMove = !studioFreeMove;
+        updateFreeMoveBtnUI();
+        if (typeof toast === 'function') {
+          toast(studioFreeMove
+            ? '🔓 Free Move ON: Drag units anywhere you want without holding Shift'
+            : '🧲 Wall Snap ON: Units attach to room walls (Hold Shift to move freely)');
+        }
+      });
     }
 
     if (btnCamRot) btnCamRot.addEventListener('click', function () { setStudioCamMode('rotate'); });
