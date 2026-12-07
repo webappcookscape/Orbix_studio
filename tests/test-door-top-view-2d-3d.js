@@ -22,7 +22,16 @@ assert.strictEqual(swingIn.isRightHinge, false);
 const swingOutRight = Core.resolveDoorSwingNormalSign(wallTop, { offset: 1500, width: 900, swing: 'out-right' }, [roomInsidePosY]);
 assert.strictEqual(swingOutRight.swingSign, -1, 'out-right must swing outside (-1)');
 assert.strictEqual(swingOutRight.isRightHinge, true);
-console.log('✓ Test 1 Passed: resolveDoorSwingNormalSign resolves inward room direction & hinge side');
+
+const swingOutLeft = Core.resolveDoorSwingNormalSign(wallTop, { offset: 1500, width: 900, swing: 'out-left' }, [roomInsidePosY]);
+assert.strictEqual(swingOutLeft.swingSign, -1, 'out-left must swing outside (-1)');
+assert.strictEqual(swingOutLeft.isRightHinge, false);
+
+const uiJs = fs.readFileSync(path.join(__dirname, '../orbix-ui.js'), 'utf8');
+['in-left', 'in-right', 'out-left', 'out-right'].forEach(sw => {
+  assert(uiJs.includes('<option value="' + sw + '"'), 'Inspector #inspOpSwing must expose option ' + sw);
+});
+console.log('✓ Test 1 Passed: resolveDoorSwingNormalSign & Inspector #inspOpSwing support all 4 Inwards/Outwards hinge options');
 
 // 2. 3D Door Builder generates normal closed meshes AND hidden Top-View-only 2D open leaf + swing arcs
 let ringArcCount = 0;

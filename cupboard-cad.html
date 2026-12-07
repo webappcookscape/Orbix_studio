@@ -46630,8 +46630,10 @@ body.role-employee #adminCreateEmpBox,
             '<option value="frame_only"' + (op.doorType === 'frame_only' ? ' selected' : '') + '>Only Door Frame (Cased)</option>' +
             '</select></div>' +
             '<div class="insp-row"><label>Hinge / Handle Side</label><select id="inspOpSwing">' +
-            '<option value="in-left"' + ((op.swing || 'in-left') === 'in-left' ? ' selected' : '') + '>Left Hinge / Right Handle</option>' +
-            '<option value="in-right"' + (op.swing === 'in-right' ? ' selected' : '') + '>Right Hinge / Left Handle</option>' +
+            '<option value="in-left"' + ((op.swing || 'in-left') === 'in-left' ? ' selected' : '') + '>Inwards — Left Hinge / Right Handle</option>' +
+            '<option value="in-right"' + (op.swing === 'in-right' ? ' selected' : '') + '>Inwards — Right Hinge / Left Handle</option>' +
+            '<option value="out-left"' + (op.swing === 'out-left' ? ' selected' : '') + '>Outwards — Left Hinge / Right Handle</option>' +
+            '<option value="out-right"' + (op.swing === 'out-right' ? ' selected' : '') + '>Outwards — Right Hinge / Left Handle</option>' +
             '</select></div>' :
             '<div class="insp-row"><label>Window Subtype</label><select id="inspOpWindowType">' +
             '<option value="sliding"' + ((op.windowType || 'sliding') === 'sliding' ? ' selected' : '') + '>Sliding Window (Bypass)</option>' +
