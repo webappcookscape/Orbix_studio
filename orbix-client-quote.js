@@ -773,25 +773,44 @@
         var baseQuote = Core.generateFullQuotation(proj, app.selectedBOQRooms || ['all']);
         var iconData = await buildUnitIconsMap(app, baseQuote.furnitureItems || []);
 
-        var variantQuotes = selectedTiers.map(function (tk) {
-          return buildVariantQuotePayload(app, tk, iconData.keyByItemKey, remarks);
+        var hasCustomRoomTiers = Boolean(
+          selectedTiers.indexOf('custom') !== -1 ||
+          (proj.rateCard && proj.rateCard.roomTiers && Object.keys(proj.rateCard.roomTiers).length)
+        );
+        var candidateKeys = MASTER_VARIANTS.map(function (v) { return v.key; });
+        if (hasCustomRoomTiers) candidateKeys.push('custom');
+
+        var builtByKey = {};
+        candidateKeys.forEach(function (tk) {
+          try {
+            builtByKey[tk] = buildVariantQuotePayload(app, tk, iconData.keyByItemKey, remarks);
+          } catch (_) {}
         });
+
+        var variantQuotes = selectedTiers.map(function (tk) {
+          return builtByKey[tk] || buildVariantQuotePayload(app, tk, iconData.keyByItemKey, remarks);
+        });
+
+        var availableVariantQuotes = candidateKeys.map(function (tk) {
+          return builtByKey[tk];
+        }).filter(Boolean);
 
         var allVariantsPricing = MASTER_VARIANTS.map(function (v) {
           var info = tierPreviews[v.key] || { grandTotal: 0, unitCount: 0 };
           var matchedSelected = variantQuotes.filter(function (vq) { return vq.tierKey === v.key; })[0];
+          var matchedCand = matchedSelected || builtByKey[v.key];
           return {
             tierKey: v.key,
             tierTitle: v.label,
-            unitCount: matchedSelected ? (matchedSelected.items || []).length : (info.unitCount || 0),
-            grandTotal: Math.round(matchedSelected ? (matchedSelected.grandTotal || 0) : (info.grandTotal || 0)),
+            unitCount: matchedCand ? (matchedCand.items || []).length : (info.unitCount || 0),
+            grandTotal: Math.round(matchedCand ? (matchedCand.grandTotal || 0) : (info.grandTotal || 0)),
             selected: selectedTiers.indexOf(v.key) !== -1
           };
         });
 
         var customMatched = variantQuotes.filter(function (vq) { return vq.tierKey === 'custom'; })[0];
         if (customMatched || (proj.rateCard && proj.rateCard.roomTiers && Object.keys(proj.rateCard.roomTiers).length)) {
-          var cInfo = customMatched || buildVariantQuotePayload(app, 'custom', {}, '');
+          var cInfo = customMatched || builtByKey['custom'] || buildVariantQuotePayload(app, 'custom', iconData.keyByItemKey, remarks);
           allVariantsPricing.push({
             tierKey: 'custom',
             tierTitle: 'CUSTOM VARIANT (Room-Wise)',
@@ -830,6 +849,7 @@
               email: designerEmail
             },
             variantQuotes: variantQuotes,
+            availableVariantQuotes: availableVariantQuotes,
             allVariantsPricing: allVariantsPricing,
             unitIcons: iconData.icons
           }

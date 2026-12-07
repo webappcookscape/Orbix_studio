@@ -1668,7 +1668,7 @@
   /* ══════════ WEBGL RENDERER ══════════ */
   var GL = (function () {
     var ok = false, renderer, scene, camera, root, floor, pmrem, matCache = {}, texCache3 = {}, target, dist = 3000, keyL = null;
-    var composer = null, ssao = null, smaa = null;
+    var composer = null, ssao = null, bloomPass = null, smaa = null, fxEnabled = false;
     var highDpr = Math.min(1.2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
     var dprRestoreTimer = null;
     var interactiveDprActive = false;
@@ -1704,35 +1704,67 @@
         var isDesignActive = !designTab || designTab.classList.contains('is-on');
         if (!isDesignActive && !window.__renderingSnapshot) return;
       }
-      if (composer) composer.render(); else renderer.render(scene, camera);
+      if (composer && fxEnabled) composer.render(); else renderer.render(scene, camera);
     }
-    /* ── post-processing: screen-space ambient occlusion (contact shadows in every joint) + SMAA ── */
+    /* ── post-processing: screen-space ambient occlusion (contact shadows in every joint) + subtle Enscape HDR bloom + SMAA ── */
     function fxInit() {
-      if (!ok || composer || !(window.THREE && THREE.EffectComposer && THREE.SSAOPass)) return false;
+      if (!ok) return false;
+      if (composer) return true;
+      if (!(window.THREE && THREE.EffectComposer && THREE.RenderPass)) return false;
       var size = renderer.getDrawingBufferSize(new THREE.Vector2());
       composer = new THREE.EffectComposer(renderer);
       composer.renderTarget1.texture.encoding = THREE.sRGBEncoding; composer.renderTarget2.texture.encoding = THREE.sRGBEncoding;
       composer.addPass(new THREE.RenderPass(scene, camera));
-      ssao = new THREE.SSAOPass(scene, camera, size.x, size.y);
-      ssao.kernelRadius = 70; ssao.minDistance = 0.00025; ssao.maxDistance = 0.009;
-      /* the shadow-catcher floor is not a surface to occlude against: keep it out of the normal/depth passes */
-      var ro = ssao.renderOverride.bind(ssao);
-      ssao.renderOverride = function () { var fv = floor.visible; floor.visible = false; try { ro.apply(null, arguments); } finally { floor.visible = fv; } };
-      ssao.enabled = (typeof PARAMS !== "undefined" && PARAMS.get("ssao") === "1");   /* off by default: it blackens slim glass profiles; SMAA + the light-room environment carry the realism */
-      composer.addPass(ssao);
-      if (THREE.SMAAPass) { smaa = new THREE.SMAAPass(size.x, size.y); composer.addPass(smaa); }
+      if (THREE.SSAOPass) {
+        ssao = new THREE.SSAOPass(scene, camera, size.x, size.y);
+        ssao.kernelRadius = 48; ssao.minDistance = 0.0003; ssao.maxDistance = 0.007;
+        /* the shadow-catcher floor is not a surface to occlude against: keep it out of the normal/depth passes */
+        var ro = ssao.renderOverride.bind(ssao);
+        ssao.renderOverride = function () { var fv = floor.visible; floor.visible = false; try { ro.apply(null, arguments); } finally { floor.visible = fv; } };
+        ssao.enabled = fxEnabled || (typeof PARAMS !== "undefined" && PARAMS.get("ssao") === "1");
+        composer.addPass(ssao);
+      }
+      if (THREE.UnrealBloomPass) {
+        bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.24, 0.45, 1.05);
+        bloomPass.enabled = fxEnabled;
+        composer.addPass(bloomPass);
+      }
+      if (THREE.SMAAPass) {
+        smaa = new THREE.SMAAPass(size.x, size.y);
+        smaa.enabled = true;
+        composer.addPass(smaa);
+      }
       return true;
     }
-    function fxToggle(o) { if (ssao && o.ssao != null) ssao.enabled = !!o.ssao; if (smaa && o.smaa != null) smaa.enabled = !!o.smaa; if (ssao && o.radius) ssao.kernelRadius = o.radius; render(); }
-    function fxResize() { if (!composer) return; var s = renderer.getDrawingBufferSize(new THREE.Vector2()); composer.setSize(s.x, s.y); if (ssao) ssao.setSize(s.x, s.y); if (smaa) smaa.setSize(s.x, s.y); }
+    function fxToggle(o) {
+      if (o && o.enabled !== undefined) fxEnabled = !!o.enabled;
+      if (ssao && o && o.ssao != null) ssao.enabled = !!o.ssao;
+      if (bloomPass && o && o.bloom != null) bloomPass.enabled = !!o.bloom;
+      if (smaa && o && o.smaa != null) smaa.enabled = !!o.smaa;
+      if (ssao && o && o.radius) ssao.kernelRadius = o.radius;
+      render();
+    }
+    function fxResize() {
+      if (!composer) return;
+      var s = renderer.getDrawingBufferSize(new THREE.Vector2());
+      composer.setSize(s.x, s.y);
+      if (ssao) ssao.setSize(s.x, s.y);
+      if (bloomPass && bloomPass.setSize) bloomPass.setSize(s.x, s.y);
+      if (smaa) smaa.setSize(s.x, s.y);
+    }
+    var envCache = {};
     /* ── the architectural light room every interior photo is shot in:
-       horizon contrast, skylight softboxes, daylight window & warm oak bounce
-       baked to a PMREM so glass, metal, quartz and acrylic reflect naturally ── */
-    function makeRoomScene() {
+       horizon contrast, skylight softboxes, daylight window & warm bounce
+       baked per Time-of-Day to PMREM so glass, metal, quartz and acrylic reflect naturally ── */
+    function makeRoomScene(tod) {
+      tod = (tod || 'day').toLowerCase();
       var s = new THREE.Scene(), geo = new THREE.BoxGeometry(1, 1, 1);
-      var room = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ side: THREE.BackSide, color: 0xECEEF2, roughness: 0.9, metalness: 0 }));
+      var wallCol = (tod === 'night') ? 0x0E1525 : ((tod === 'evening') ? 0x3D2E2A : 0xECEEF2);
+      var plCol = (tod === 'night') ? 0xFFD9B0 : ((tod === 'evening') ? 0xFFE2BE : 0xFFFFFF);
+      var plInt = (tod === 'night') ? 0.55 : ((tod === 'evening') ? 0.95 : 1.25);
+      var room = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ side: THREE.BackSide, color: wallCol, roughness: 0.9, metalness: 0 }));
       room.scale.set(9000, 9000, 9000); s.add(room);
-      var pl = new THREE.PointLight(0xffffff, 1.25, 30000, 2); pl.position.set(0, 4100, 0); s.add(pl);
+      var pl = new THREE.PointLight(plCol, plInt, 30000, 2); pl.position.set(0, 4100, 0); s.add(pl);
       function box(x, y, z, sx, sy, sz, k, col) {
         var m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col || 0xffffff }));
         m.material.color.multiplyScalar(k);
@@ -1740,20 +1772,45 @@
         m.scale.set(sx, sy, sz);
         s.add(m);
       }
-      // Overhead skylight softboxes (crisp specular highlights on tops & countertops)
-      box(-2600, 4420, 1900, 1700, 80, 1700, 7.2, 0xffffff);
-      box(2300, 4420, -1300, 1400, 80, 1400, 4.6, 0xfff8ef);
-      box(0, 4480, -3200, 3200, 80, 1100, 3.4, 0xf8fafc);
-      // Warm architectural window + mullion sky glow on left wall
-      box(-4490, 1950, 300, 80, 2500, 3200, 5.4, 0xfff4e2);
-      // Cool sky bounce window on right wall
-      box(4490, 1650, -900, 80, 1700, 2100, 3.0, 0xdbeafe);
-      // Horizon architectural contrast bands (prevents washed-out flat grey reflections on vertical gloss shutters)
-      box(0, 200, -4480, 8600, 1400, 80, 0.45, 0xCBD5E1);
-      box(0, 200, 4480, 8600, 1400, 80, 0.55, 0xCBD5E1);
-      // Warm stone/timber floor bounce underneath
-      box(0, -4490, 0, 7500, 80, 7500, 0.85, 0xE7DFD2);
+      if (tod === 'night') {
+        // Warm recessed night ceiling spots & cool moonlight window reflection
+        box(-2000, 4420, 1600, 950, 80, 950, 3.8, 0xFFD296);
+        box(2000, 4420, -1200, 950, 80, 950, 3.4, 0xFFD8A8);
+        box(-4490, 1950, 300, 80, 2500, 3200, 1.8, 0x4A6FA5);
+        box(4490, 1650, -900, 80, 1700, 2100, 1.2, 0x263B5E);
+        box(0, -4490, 0, 7500, 80, 7500, 0.35, 0x2B2520);
+      } else if (tod === 'evening') {
+        // Golden sunset architectural window & twilight cool sky fill
+        box(-2400, 4420, 1600, 1500, 80, 1500, 4.8, 0xFFE3BD);
+        box(2200, 4420, -1300, 1300, 80, 1300, 3.2, 0xFFD0A0);
+        box(-4490, 1950, 300, 80, 2500, 3200, 6.4, 0xFFB066);
+        box(4490, 1650, -900, 80, 1700, 2100, 2.2, 0x7C93C3);
+        box(0, 200, -4480, 8600, 1400, 80, 0.40, 0x6B5850);
+        box(0, -4490, 0, 7500, 80, 7500, 0.65, 0xA88B72);
+      } else {
+        // Overhead skylight softboxes (crisp specular highlights on tops & countertops)
+        box(-2600, 4420, 1900, 1700, 80, 1700, 7.2, 0xffffff);
+        box(2300, 4420, -1300, 1400, 80, 1400, 4.6, 0xfff8ef);
+        box(0, 4480, -3200, 3200, 80, 1100, 3.4, 0xf8fafc);
+        // Warm architectural window + mullion sky glow on left wall
+        box(-4490, 1950, 300, 80, 2500, 3200, 5.4, 0xfff4e2);
+        // Cool sky bounce window on right wall
+        box(4490, 1650, -900, 80, 1700, 2100, 3.0, 0xdbeafe);
+        // Horizon architectural contrast bands (prevents washed-out flat grey reflections on vertical gloss shutters)
+        box(0, 200, -4480, 8600, 1400, 80, 0.45, 0xCBD5E1);
+        box(0, 200, 4480, 8600, 1400, 80, 0.55, 0xCBD5E1);
+        // Warm stone/timber floor bounce underneath
+        box(0, -4490, 0, 7500, 80, 7500, 0.85, 0xE7DFD2);
+      }
       return s;
+    }
+    function getEnvironmentForTOD(tod) {
+      tod = (tod || 'day').toLowerCase();
+      if (!pmrem) return null;
+      if (!envCache[tod]) {
+        envCache[tod] = pmrem.fromScene(makeRoomScene(tod), 0.04, 10, 30000);
+      }
+      return envCache[tod] ? envCache[tod].texture : null;
     }
     function makeFloorMat(type) {
       type = type || window.currentFloorType || "white_tile";
@@ -1988,10 +2045,16 @@
         console.log("[Orbix 3D] WebGL context restored. Recompiling materials and recovering scene.");
         try {
           matCache = {};
+          for (var ek in envCache) {
+            if (Object.prototype.hasOwnProperty.call(envCache, ek) && envCache[ek] && envCache[ek].dispose) {
+              try { envCache[ek].dispose(); } catch (_) {}
+            }
+          }
+          envCache = {};
           if (pmrem) {
             try { pmrem.dispose(); } catch (_) {}
             pmrem = new THREE.PMREMGenerator(renderer);
-            scene.environment = pmrem.fromScene(makeRoomScene(), 0.04, 10, 30000).texture;
+            scene.environment = getEnvironmentForTOD(window.current3DTimeOfDay || 'day');
           }
           if (typeof render === "function") render();
         } catch (err) {
@@ -2003,11 +2066,12 @@
       stage.classList.add("gl");
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x82C3EC); // Crisp radiant daytime sky blue
+      if (THREE.Fog) scene.fog = new THREE.Fog(0x82C3EC, 35000, 115000);
       camera = new THREE.PerspectiveCamera(24, 1, 20, 120000);
       target = new THREE.Vector3();
       pmrem = new THREE.PMREMGenerator(renderer);
       /* fromScene defaults to near/far 0.1–100: the light room is 9 m across, so pass real planes or it bakes black */
-      scene.environment = pmrem.fromScene(makeRoomScene(), 0.04, 10, 30000).texture;
+      scene.environment = getEnvironmentForTOD(window.current3DTimeOfDay || 'day');
       if (EMBED) camera.far = 80000;
       window.sunlightIntensity = (window.sunlightIntensity !== undefined) ? parseFloat(window.sunlightIntensity) : -1.5;
       window.spotlightIntensity = (window.spotlightIntensity !== undefined) ? parseFloat(window.spotlightIntensity) : -1.5;
@@ -3167,7 +3231,7 @@
       if (Math.abs(d) < 1e-6) return null;
       var t = ((p3.x - p1.x) * (p4.y - p3.y) - (p3.y - p1.y) * (p4.x - p3.x)) / d;
       var u = ((p3.x - p1.x) * (p2.y - p1.y) - (p3.y - p1.y) * (p2.x - p1.x)) / d;
-      if (t >= 0.02 && t <= 0.98 && u >= -0.05 && u <= 1.05) {
+      if (t >= 0.002 && t <= 0.98 && u >= -0.05 && u <= 1.05) {
         return {
           t: t,
           u: u,
@@ -3208,13 +3272,14 @@
       return { walls: wallMeshes, furniture: furnMeshes };
     }
 
-    function syncWallCutSelect(wallMeshes) {
+    function syncWallCutSelect(wallMeshes, homeUuid) {
       var sel = document.getElementById('wallCutSelect');
       if (!sel || !wallMeshes || !wallMeshes.length) return;
       var expectedCount = wallMeshes.length;
-      if (sel.dataset && sel.dataset.lastWallCount == expectedCount) return;
+      if (sel.dataset && sel.dataset.lastWallCount == expectedCount && sel.dataset.lastHomeUuid === (homeUuid || '')) return;
       if (!sel.dataset) sel.dataset = {};
       sel.dataset.lastWallCount = expectedCount;
+      sel.dataset.lastHomeUuid = homeUuid || '';
 
       var curVal = sel.value || window.OrbixWallMode || 'single_auto';
       sel.innerHTML = '';
@@ -3306,7 +3371,7 @@
       var wallMeshes = homeItems.walls;
       var furnMeshes = homeItems.furniture;
 
-      syncWallCutSelect(wallMeshes);
+      syncWallCutSelect(wallMeshes, homeObj.uuid);
 
       var wallVisibility = {}; // wallId -> boolean (true: visible, false: hidden)
 
@@ -3359,28 +3424,34 @@
           var wallTopY = floorElev + wallH;
 
           var bestHit = null;
+          var bestDist = Infinity;
           var bestRayBonus = 0;
           var centerHit = false;
+          var isOverheadTop = (cam.pitch <= -58);
 
           for (var ri = 0; ri < rayOffsets.length; ri++) {
             var off = rayOffsets[ri];
             var cP = { x: camPt.x + perpX * off, y: camPt.y + perpY * off };
             var tP = { x: targPt.x + perpX * off, y: targPt.y + perpY * off };
             var rh = testRayWallIntersection(cP, tP, wStart, wEnd);
-            if (!rh || rh.t > 0.96) continue;
-            // Skip walls the camera is looking steeply down over from high above
-            var rayYAtWall = camera.position.y + rh.t * (target.y - camera.position.y);
-            if (rayYAtWall > wallTopY + 900) continue;
+            if (!rh || rh.t > 0.95) continue;
+            // In steep Top View (<= -58 deg), keep enclosing room walls visible cleanly
+            if (isOverheadTop) {
+              var rayYAtWall = camera.position.y + rh.t * (target.y - camera.position.y);
+              if (rayYAtWall > wallTopY + 300) continue;
+            }
 
-            var bonus = (off === 0) ? 400000 : (Math.abs(off) <= 350 ? 220000 : 80000);
+            var hitDist = Math.hypot(rh.pt.x - camPt.x, rh.pt.y - camPt.y);
+            var bonus = (off === 0) ? 250 : (Math.abs(off) <= 350 ? 100 : 0);
             if (off === 0) centerHit = true;
-            if (!bestHit || bonus > bestRayBonus) {
+            if (!bestHit || hitDist < bestDist || (Math.abs(hitDist - bestDist) < 120 && bonus > bestRayBonus)) {
               bestHit = rh;
+              bestDist = hitDist;
               bestRayBonus = bonus;
             }
           }
 
-          var distToCam = bestHit ? Math.hypot(bestHit.pt.x - camPt.x, bestHit.pt.y - camPt.y) : Math.hypot(wMid.x - camPt.x, wMid.y - camPt.y);
+          var distToCam = bestHit ? bestDist : Math.hypot(wMid.x - camPt.x, wMid.y - camPt.y);
           var score = bestHit ? (1000000 + bestRayBonus - distToCam) : 0;
 
           candidates.push({
@@ -3573,7 +3644,7 @@
           fMesh.visible = true;
           return;
         }
-        var attachedWallId = (!force && fMesh.userData && fMesh.userData.wallId !== undefined)
+        var attachedWallId = (!force && fMesh.userData && fMesh.userData.wallId && Object.prototype.hasOwnProperty.call(wallVisibility, fMesh.userData.wallId))
           ? fMesh.userData.wallId
           : resolveUnitWallId(fMesh);
         if (attachedWallId && wallVisibility[attachedWallId] === false) {
@@ -3915,19 +3986,28 @@
           keyL.shadow.radius = 2.2;
         }
 
+        var todNow = (typeof window !== 'undefined' && window.current3DTimeOfDay) ? String(window.current3DTimeOfDay).toLowerCase() : 'day';
+        var snapBg = (todNow === 'evening') ? 0xDE8B59 : ((todNow === 'night') ? 0x0B1220 : 0x82C3EC);
         var hasArchHome = scene && (scene.getObjectByName('OrbixHome3D') || (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan && window.OrbixUI.project.plan.walls && window.OrbixUI.project.plan.walls.length > 0));
         if (hasArchHome) {
-          scene.background = new THREE.Color(0x82C3EC);
-          renderer.setClearColor(0x82C3EC, 1);
+          scene.background = new THREE.Color(snapBg);
+          renderer.setClearColor(snapBg, 1);
+          if (scene.fog) scene.fog.color.setHex(snapBg);
           if (floor) { floor.material = makeGrassGroundMat(); floor.visible = true; }
         } else {
-          scene.background = new THREE.Color(0x82C3EC);
-          renderer.setClearColor(0x82C3EC, 1);
+          scene.background = new THREE.Color(snapBg);
+          renderer.setClearColor(snapBg, 1);
+          if (scene.fog) scene.fog.color.setHex(snapBg);
           if (floor) { floor.visible = true; }
         }
 
-        // Render directly with WebGLRenderer to bypass huge 650MB composer render targets at 8K
-        renderer.render(scene, camera);
+        // Render via EffectComposer (SSAO + Subtle Bloom + SMAA) for 4K Enscape FX snapshots; direct WebGLRenderer for 8K
+        if (opts.enscapeFX && composer && fxEnabled) {
+          fxResize();
+          composer.render();
+        } else {
+          renderer.render(scene, camera);
+        }
 
         var mime = (opts.format === 'jpeg' || opts.format === 'jpg') ? "image/jpeg" : "image/png";
         var quality = (opts.quality !== undefined) ? opts.quality : 0.98;
@@ -3957,6 +4037,7 @@
 
         if (floor) floor.visible = origFloorVis;
         scene.background = origBg;
+        if (scene.fog && origBg) scene.fog.color.copy(origBg);
         if (renderer.setClearColor) renderer.setClearColor(origClearColor, origClearAlpha);
         if (keyL) {
           keyL.shadow.bias = origKeyBias;
@@ -4324,6 +4405,9 @@
       if (scene) {
         var sunDimFactor = (sunVal < 0) ? Math.max(0.18, 1 + sunVal * 0.4) : 1;
         scene.traverse(function (o) {
+          if (o.userData && o.userData.isPlacedCustomLight) {
+            return;
+          }
           if (o.isDirectionalLight && o !== keyL) {
             if (tod === 'night') o.intensity = posSun * 0.12;
             else if (tod === 'evening') o.intensity = posSun * 0.45;
@@ -4364,6 +4448,36 @@
       window.spotlightIntensity = val;
       applySceneLightingLevels(true);
     },
+    setEnscapeFX: function (enabled, cb) {
+      fxEnabled = !!enabled;
+      if (!ok) { if (cb) cb(false); return; }
+      if (fxEnabled) {
+        if (composer) {
+          if (ssao) ssao.enabled = true;
+          if (bloomPass) bloomPass.enabled = true;
+          if (smaa) smaa.enabled = true;
+          render();
+          if (cb) cb(true);
+          return;
+        }
+        if (typeof loadFX === 'function') {
+          loadFX(function () {
+            var inited = fxInit();
+            if (ssao) ssao.enabled = true;
+            if (bloomPass) bloomPass.enabled = true;
+            if (smaa) smaa.enabled = true;
+            render();
+            if (cb) cb(!!inited);
+          });
+          return;
+        }
+      }
+      if (ssao) ssao.enabled = false;
+      if (bloomPass) bloomPass.enabled = false;
+      render();
+      if (cb) cb(false);
+    },
+    get enscapeFX() { return !!fxEnabled; },
     setTimeOfDay: function (mode) {
       mode = (mode || 'day').toLowerCase();
       window.current3DTimeOfDay = mode;
@@ -4392,6 +4506,13 @@
       }
 
       scene.background = new THREE.Color(bgCol);
+      if (scene.fog) {
+        scene.fog.color.setHex(bgCol);
+      } else if (THREE.Fog) {
+        scene.fog = new THREE.Fog(bgCol, 35000, 115000);
+      }
+      var envTex = getEnvironmentForTOD(mode);
+      if (envTex) scene.environment = envTex;
 
       if (keyL) {
         keyL.color.setHex(sunCol);
@@ -5320,6 +5441,23 @@
               list[i].wallId = (obj.userData && obj.userData.wallId) ? obj.userData.wallId : null;
             }
             break;
+          }
+        }
+        if (!movedItem && obj.userData && obj.userData.isPlacedLight) {
+          var lList = plan.lights || [];
+          for (var li = 0; li < lList.length; li++) {
+            if (lList[li] && lList[li].id === furnId) {
+              lList[li].pos.x = finalX;
+              lList[li].pos.y = finalZ;
+              lList[li].elevation = finalY;
+              lList[li].rotY = -(obj.rotation.y || 0);
+              if (obj.userData.light) {
+                obj.userData.light.pos = { x: finalX, y: finalZ };
+                obj.userData.light.elevation = finalY;
+                obj.userData.light.rotY = lList[li].rotY;
+              }
+              break;
+            }
           }
         }
         if (window.S && Array.isArray(window.S.units)) {
@@ -6863,21 +7001,8 @@
 
   /* ══════════ LEGEND + FOOT ══════════ */
   function renderLegend() {
-    var w = $("#legend"); if (!w) return;
-    w.innerHTML = "";
-    var u = U();
-    if (!u) return;
-    [["Carcass", u.carcass], ["Shutter", u.shutterCol]].forEach(function (p) {
-      var l = lam(p[1]), b = el("lg", w);
-      el("lg-sw", b).style.backgroundImage = "url(" + tex(l, 144) + ")";
-      var t = el("lg-t", b);
-      el("lg-role", t).textContent = p[0];
-      el("lg-code", t).textContent = l.code + " · " + l.name;
-    });
-    var d = el("lg", w), t2 = el("lg-t", d);
-    el("lg-role", t2).textContent = "Size · Handle";
-    el("lg-code", t2).textContent = "H" + u.H + " × W" + u.W + (u.shape === "lcorner" ? " + " + (u.W2 || 1200) : "") + " × D" + u.D +
-      "  ·  " + (u.shape === "walkin" ? "walk-in" : H(u.handle).label);
+    var w = $("#legend");
+    if (w) w.innerHTML = "";
   }
   function renderFoot() {
     var t = allTotals(), sheets = 0;
@@ -7458,11 +7583,27 @@
       window.OrbixUI.editor.resize();
     }
     if (v === "boq" && window.OrbixUI) { window.OrbixUI.renderBOQ(true); }
-    if (v === "quote-history" && window.OrbixQuoteHistory && typeof window.OrbixQuoteHistory.onViewShown === 'function') {
-      window.OrbixQuoteHistory.onViewShown();
+    if (v === "quote-history") {
+      if (window.OrbixQuoteHistory && typeof window.OrbixQuoteHistory.onViewShown === 'function') {
+        window.OrbixQuoteHistory.onViewShown();
+      } else if (window.OrbixLazyLoader && typeof window.OrbixLazyLoader.loadQuoteHistory === 'function') {
+        window.OrbixLazyLoader.loadQuoteHistory().then(function () {
+          if (window.OrbixQuoteHistory && typeof window.OrbixQuoteHistory.onViewShown === 'function') {
+            window.OrbixQuoteHistory.onViewShown();
+          }
+        });
+      }
     }
-    if (v === "logs" && window.OrbixLogs && typeof window.OrbixLogs.onViewShown === 'function') {
-      window.OrbixLogs.onViewShown();
+    if (v === "logs") {
+      if (window.OrbixLogs && typeof window.OrbixLogs.onViewShown === 'function') {
+        window.OrbixLogs.onViewShown();
+      } else if (window.OrbixLazyLoader && typeof window.OrbixLazyLoader.loadLogs === 'function') {
+        window.OrbixLazyLoader.loadLogs().then(function () {
+          if (window.OrbixLogs && typeof window.OrbixLogs.onViewShown === 'function') {
+            window.OrbixLogs.onViewShown();
+          }
+        });
+      }
     }
   }
   window.setView = setView;
@@ -8760,7 +8901,7 @@
   /* post-processing lives in three's examples (UMD builds on jsdelivr); loaded in order, failures tolerated */
   function loadFX(cb) {
     var base = "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/";
-    var files = ["shaders/CopyShader.js", "postprocessing/Pass.js", "postprocessing/ShaderPass.js", "postprocessing/EffectComposer.js", "postprocessing/RenderPass.js", "math/SimplexNoise.js", "shaders/SSAOShader.js", "postprocessing/SSAOPass.js", "shaders/SMAAShader.js", "postprocessing/SMAAPass.js"];
+    var files = ["shaders/CopyShader.js", "shaders/LuminosityHighPassShader.js", "postprocessing/Pass.js", "postprocessing/ShaderPass.js", "postprocessing/EffectComposer.js", "postprocessing/RenderPass.js", "postprocessing/UnrealBloomPass.js", "math/SimplexNoise.js", "shaders/SSAOShader.js", "postprocessing/SSAOPass.js", "shaders/SMAAShader.js", "postprocessing/SMAAPass.js"];
     (function next(i) { if (i >= files.length) { cb(); return; } var s = document.createElement("script"); s.src = base + files[i]; s.onload = function () { next(i + 1); }; s.onerror = function () { next(i + 1); }; document.head.appendChild(s); })(0);
   }
   var tourOn = false, spinOn = false;

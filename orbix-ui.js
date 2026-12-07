@@ -516,6 +516,12 @@
               stObj.rotY = ((stObj.rotY || 0) + Math.PI / 2) % (Math.PI * 2);
               rotated = true;
             }
+          } else if (sel.type === 'light') {
+            var ltObj = (plan.lights || []).find(function (lt) { return lt.id === sel.id; });
+            if (ltObj) {
+              ltObj.rotY = ((ltObj.rotY || 0) + Math.PI / 4) % (Math.PI * 2);
+              rotated = true;
+            }
           }
         }
       }
@@ -1273,6 +1279,39 @@
         });
       }
 
+      var add3DLightBtn = document.getElementById('add3DLightBtn');
+      if (add3DLightBtn) {
+        add3DLightBtn.addEventListener('click', function () {
+          var targetPlan = (self.project && self.project.plan) || (self.editor && self.editor.project && self.editor.project.plan);
+          if (!targetPlan) return;
+          var gl = window.GL || (window.__cc && window.__cc.gl);
+          var glTarget = (gl && gl.getTarget) ? gl.getTarget() : null;
+          var spawnPos = glTarget ? { x: Math.round(glTarget.x), y: Math.round(glTarget.z) } : { x: 1500, y: 1500 };
+          var CoreMod = window.OrbixCore;
+          if (!CoreMod || typeof CoreMod.createLightPlacement !== 'function') return;
+          var newLight = CoreMod.createLightPlacement({
+            type: 'spot',
+            pos: spawnPos,
+            kelvin: 3000,
+            intensity: 1.8
+          });
+          targetPlan.lights = targetPlan.lights || [];
+          targetPlan.lights.push(newLight);
+          if (self.editor) {
+            self.editor.pushHistory('Add Light in 3D');
+            self.editor.selected = [{ type: 'light', id: newLight.id }];
+            self.editor.render();
+          }
+          self.saveToLocalStorage();
+          self._structureDirty = true;
+          if (self.render3DHome) self.render3DHome(true);
+          self.renderInspector([{ type: 'light', id: newLight.id }]);
+          if (typeof window.toast === 'function') {
+            window.toast('💡 Added Architectural Light — drag in 2D/3D or adjust in Inspector');
+          }
+        });
+      }
+
       // 3D Studio Photorealistic HD Render Button & Mode Selector
       var photoRenderBtn = document.getElementById('photoRenderBtn');
       var photoRenderMenu = document.getElementById('photoRenderMenu');
@@ -1325,6 +1364,35 @@
           e.stopPropagation();
           closePhotoRenderMenu();
           self.capturePhotorealisticRender({ mode: 'custom' });
+        });
+      }
+
+      var renderEnscape4KBtn = document.getElementById('renderEnscape4KBtn');
+      if (renderEnscape4KBtn) {
+        renderEnscape4KBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          closePhotoRenderMenu();
+          var gl = window.__cc && window.__cc.gl;
+          var wasFx = !!(gl && gl.enscapeFX);
+          var runCapture = function () {
+            self.capturePhotorealisticRender({
+              mode: 'custom',
+              targetWidth: 3840,
+              targetHeight: 2160,
+              enscapeFX: true,
+              label: 'enscape-4k',
+              onDone: function () {
+                if (!wasFx && gl && typeof gl.setEnscapeFX === 'function') {
+                  gl.setEnscapeFX(false);
+                }
+              }
+            });
+          };
+          if (!wasFx && gl && typeof gl.setEnscapeFX === 'function') {
+            gl.setEnscapeFX(true, runCapture);
+          } else {
+            runCapture();
+          }
         });
       }
 
@@ -1455,6 +1523,24 @@
       if (todDayBtn) todDayBtn.addEventListener('click', function () { setTimeOfDay('day'); });
       if (todEveBtn) todEveBtn.addEventListener('click', function () { setTimeOfDay('evening'); });
       if (todNightBtn) todNightBtn.addEventListener('click', function () { setTimeOfDay('night'); });
+
+      var enscapeFxBtn = document.getElementById('enscapeFxBtn');
+      if (enscapeFxBtn) {
+        enscapeFxBtn.addEventListener('click', function () {
+          var gl = window.GL || (window.__cc && window.__cc.gl);
+          if (!gl || typeof gl.setEnscapeFX !== 'function') return;
+          var nextOn = !gl.enscapeFX;
+          enscapeFxBtn.classList.toggle('is-on', nextOn);
+          enscapeFxBtn.setAttribute('aria-pressed', nextOn ? 'true' : 'false');
+          if (typeof window.toast === 'function') {
+            window.toast(nextOn ? '✨ Enabling Enscape FX (SSAO + Soft Bloom + SMAA)...' : '⚡ Enscape FX disabled');
+          }
+          gl.setEnscapeFX(nextOn, function (active) {
+            enscapeFxBtn.classList.toggle('is-on', !!active);
+            enscapeFxBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+        });
+      }
 
       // Client Presentation Open / Close
       function openClientPresentation() {
@@ -2940,6 +3026,141 @@
           });
         }
         return;
+      } else if (sel.type === 'light') {
+        var lightId = sel.id;
+        var lightPlan = (this.project && this.project.plan) || (this.editor && this.editor.project && this.editor.project.plan);
+        var lightItem = (lightPlan && lightPlan.lights ? lightPlan.lights : []).find(function (lt) { return lt.id === lightId; });
+        if (!lightItem) {
+          panel.innerHTML = '<div style="padding:16px;color:#64748b;font-size:12px;">Light fixture not found</div>';
+          return;
+        }
+        var curKelvin = parseFloat(lightItem.kelvin || 3000);
+        var curInten = parseFloat(lightItem.intensity !== undefined ? lightItem.intensity : 1.6);
+        var curElev = parseFloat(lightItem.elevation !== undefined ? lightItem.elevation : 2760);
+        var curAngle = parseFloat(lightItem.angleDeg || 60);
+        var curWidth = parseFloat(lightItem.width || 1200);
+        var curEnabled = (lightItem.enabled !== false);
+        var ltColorHex = lightItem.color || ((window.OrbixCore && window.OrbixCore.kelvinToHex) ? window.OrbixCore.kelvinToHex(curKelvin) : '#FFE8C4');
+
+        panel.innerHTML = '<div style="padding:16px;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">' +
+          '<span style="font-weight:700;font-size:14px;color:#0f172a;">💡 Architectural Light</span>' +
+          '<span id="inspLightBadgeCol" style="width:18px;height:18px;border-radius:50%;border:1px solid #cbd5e1;background:' + ltColorHex + ';display:inline-block;"></span>' +
+          '</div>' +
+          '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;">Fixture Type</label>' +
+          '<select class="form-select" id="inspLightType" style="font-size:12px;padding:6px;width:100%;">' +
+          '<option value="spot"' + (lightItem.type === 'spot' ? ' selected' : '') + '>🔦 Recessed Spotlight</option>' +
+          '<option value="pendant"' + (lightItem.type === 'pendant' ? ' selected' : '') + '>🪔 Pendant Hanging Lamp</option>' +
+          '<option value="linear_led"' + (lightItem.type === 'linear_led' ? ' selected' : '') + '>📏 Linear Profile LED</option>' +
+          '<option value="area_fill"' + (lightItem.type === 'area_fill' ? ' selected' : '') + '>☀️ Area Daylight / Cove Fill</option>' +
+          '<option value="wall_sconce"' + (lightItem.type === 'wall_sconce' ? ' selected' : '') + '>🏮 Wall Sconce</option>' +
+          '</select></div>' +
+          '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Color Temperature</span><b id="inspLightKelvinVal">' + Math.round(curKelvin) + ' K</b></label>' +
+          '<input type="range" id="inspLightKelvin" min="2700" max="6500" step="100" value="' + Math.round(curKelvin) + '" style="width:100%;"></div>' +
+          '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Brightness / Intensity</span><b id="inspLightIntenVal">' + curInten.toFixed(1) + '</b></label>' +
+          '<input type="range" id="inspLightInten" min="0" max="5" step="0.1" value="' + curInten.toFixed(1) + '" style="width:100%;"></div>' +
+          '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Elevation (Z Height)</span><b id="inspLightElevVal">' + Math.round(curElev) + ' mm</b></label>' +
+          '<input type="range" id="inspLightElev" min="300" max="3200" step="50" value="' + Math.round(curElev) + '" style="width:100%;"></div>' +
+          (lightItem.type === 'linear_led' || lightItem.type === 'area_fill'
+            ? '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Panel / Strip Length</span><b id="inspLightWidthVal">' + Math.round(curWidth) + ' mm</b></label>' +
+              '<input type="range" id="inspLightWidth" min="300" max="3000" step="50" value="' + Math.round(curWidth) + '" style="width:100%;"></div>'
+            : '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Beam Angle</span><b id="inspLightAngleVal">' + Math.round(curAngle) + '°</b></label>' +
+              '<input type="range" id="inspLightAngle" min="15" max="85" step="5" value="' + Math.round(curAngle) + '" style="width:100%;"></div>') +
+          '<div style="display:flex;gap:8px;margin-top:12px;">' +
+          '<button type="button" class="btn small full" id="inspLightToggle">' + (curEnabled ? '💡 On (Click to Turn Off)' : '🌑 Off (Click to Turn On)') + '</button>' +
+          '<button type="button" class="btn small danger full" id="inspLightDelete">🗑 Delete</button>' +
+          '</div>' +
+          '</div>';
+
+        var selfLtUi = this;
+        var refreshLightScene = function () {
+          if (selfLtUi.editor) selfLtUi.editor.render();
+          selfLtUi.saveToLocalStorage();
+          selfLtUi._structureDirty = true;
+          if (selfLtUi.render3DHome) selfLtUi.render3DHome(true);
+        };
+        var elLtType = document.getElementById('inspLightType');
+        if (elLtType) {
+          elLtType.addEventListener('change', function () {
+            lightItem.type = this.value;
+            if (this.value === 'pendant' && lightItem.elevation > 2600) lightItem.elevation = 2350;
+            if (this.value === 'wall_sconce' && lightItem.elevation > 2200) lightItem.elevation = 1900;
+            if (this.value === 'spot' && lightItem.elevation < 2400) lightItem.elevation = 2760;
+            refreshLightScene();
+            selfLtUi.renderInspector(selfLtUi.editor.selected);
+          });
+        }
+        var elLtKelvin = document.getElementById('inspLightKelvin');
+        if (elLtKelvin) {
+          elLtKelvin.addEventListener('input', function () {
+            lightItem.kelvin = parseInt(this.value, 10);
+            if (window.OrbixCore && window.OrbixCore.kelvinToHex) {
+              lightItem.color = window.OrbixCore.kelvinToHex(lightItem.kelvin);
+            }
+            var kvLbl = document.getElementById('inspLightKelvinVal');
+            if (kvLbl) kvLbl.textContent = lightItem.kelvin + ' K';
+            var bgDot = document.getElementById('inspLightBadgeCol');
+            if (bgDot) bgDot.style.background = lightItem.color;
+            refreshLightScene();
+          });
+        }
+        var elLtInten = document.getElementById('inspLightInten');
+        if (elLtInten) {
+          elLtInten.addEventListener('input', function () {
+            lightItem.intensity = parseFloat(this.value);
+            var iLbl = document.getElementById('inspLightIntenVal');
+            if (iLbl) iLbl.textContent = lightItem.intensity.toFixed(1);
+            refreshLightScene();
+          });
+        }
+        var elLtElev = document.getElementById('inspLightElev');
+        if (elLtElev) {
+          elLtElev.addEventListener('input', function () {
+            lightItem.elevation = parseInt(this.value, 10);
+            var eLbl = document.getElementById('inspLightElevVal');
+            if (eLbl) eLbl.textContent = lightItem.elevation + ' mm';
+            refreshLightScene();
+          });
+        }
+        var elLtWidth = document.getElementById('inspLightWidth');
+        if (elLtWidth) {
+          elLtWidth.addEventListener('input', function () {
+            lightItem.width = parseInt(this.value, 10);
+            var wLbl = document.getElementById('inspLightWidthVal');
+            if (wLbl) wLbl.textContent = lightItem.width + ' mm';
+            refreshLightScene();
+          });
+        }
+        var elLtAngle = document.getElementById('inspLightAngle');
+        if (elLtAngle) {
+          elLtAngle.addEventListener('input', function () {
+            lightItem.angleDeg = parseInt(this.value, 10);
+            var aLbl = document.getElementById('inspLightAngleVal');
+            if (aLbl) aLbl.textContent = lightItem.angleDeg + '°';
+            refreshLightScene();
+          });
+        }
+        var elLtToggle = document.getElementById('inspLightToggle');
+        if (elLtToggle) {
+          elLtToggle.addEventListener('click', function () {
+            lightItem.enabled = (lightItem.enabled === false);
+            refreshLightScene();
+            selfLtUi.renderInspector(selfLtUi.editor.selected);
+          });
+        }
+        var elLtDel = document.getElementById('inspLightDelete');
+        if (elLtDel) {
+          elLtDel.addEventListener('click', function () {
+            lightPlan.lights = (lightPlan.lights || []).filter(function (lt) { return lt.id !== lightItem.id; });
+            if (selfLtUi.editor) {
+              selfLtUi.editor.selected = [];
+              selfLtUi.editor.pushHistory('Delete Light');
+            }
+            refreshLightScene();
+            selfLtUi.renderInspector(null);
+          });
+        }
+        return;
       } else if (sel.type === 'opening') {
         var op = null;
         for (var i = 0; i < this.project.plan.openings.length; i++) {
@@ -3409,6 +3630,29 @@
           (fn.unitConfig && fn.unitConfig.shutterCol) || 'Navy Blue Matte';
         var carcassFinish = (fn.materials && fn.materials.carcass && fn.materials.carcass.finish) ||
           (fn.unitConfig && fn.unitConfig.carcass) || 'Gloss White';
+        var inferPbrDefaults = function (finName) {
+          var s = String(finName || '').toLowerCase();
+          if (s.indexOf('metal') !== -1 || s.indexOf('brass') !== -1 || s.indexOf('copper') !== -1 || s.indexOf('champagne') !== -1) {
+            return { pbrFinish: 'metallic', roughness: 0.24, metalness: 0.88 };
+          }
+          if (s.indexOf('gloss') !== -1 || s.indexOf('acrylic') !== -1 || s.indexOf('6601') !== -1 || s.indexOf('6620') !== -1 || s.indexOf('6630') !== -1 || s.indexOf('6640') !== -1 || s.indexOf('6650') !== -1 || s.indexOf('6660') !== -1) {
+            return { pbrFinish: 'gloss', roughness: 0.05, metalness: 0.04 };
+          }
+          if (s.indexOf('wood') !== -1 || s.indexOf('walnut') !== -1 || s.indexOf('teak') !== -1 || s.indexOf('oak') !== -1 || s.indexOf('wenge') !== -1 || /3410|3411|2204|2210|4402|2220|2230|2240|3420/.test(s)) {
+            return { pbrFinish: 'wood', roughness: 0.50, metalness: 0.02 };
+          }
+          return { pbrFinish: 'matte', roughness: 0.62, metalness: 0.02 };
+        };
+        var shDefPbr = inferPbrDefaults(shutterFinish);
+        var shPbrSrc = (fn.unitConfig && fn.unitConfig.shutterPbr) || (fn.materials && fn.materials.shutter) || {};
+        var shPbrPreset = shPbrSrc.pbrFinish || 'auto';
+        var shPbrRough = (shPbrSrc.roughness !== undefined && isFinite(parseFloat(shPbrSrc.roughness))) ? parseFloat(shPbrSrc.roughness) : shDefPbr.roughness;
+        var shPbrMetal = (shPbrSrc.metalness !== undefined && isFinite(parseFloat(shPbrSrc.metalness))) ? parseFloat(shPbrSrc.metalness) : shDefPbr.metalness;
+        var crDefPbr = inferPbrDefaults(carcassFinish);
+        var crPbrSrc = (fn.unitConfig && fn.unitConfig.carcassPbr) || (fn.materials && fn.materials.carcass) || {};
+        var crPbrPreset = crPbrSrc.pbrFinish || 'auto';
+        var crPbrRough = (crPbrSrc.roughness !== undefined && isFinite(parseFloat(crPbrSrc.roughness))) ? parseFloat(crPbrSrc.roughness) : crDefPbr.roughness;
+        var crPbrMetal = (crPbrSrc.metalness !== undefined && isFinite(parseFloat(crPbrSrc.metalness))) ? parseFloat(crPbrSrc.metalness) : crDefPbr.metalness;
         var curHandle = (fn.unitConfig && fn.unitConfig.handle) || fn.handleType || 'bar';
         var curHFinish = (fn.unitConfig && (fn.unitConfig.hfinish || fn.unitConfig.handleFinish)) || fn.handleFinish || 'black';
         var shuttersCount = (fn.unitConfig && fn.unitConfig.shutters !== undefined) ? fn.unitConfig.shutters : (fn.dimensions.W > 1200 ? 3 : fn.dimensions.W > 600 ? 2 : 1);
@@ -3705,6 +3949,37 @@
           '<option value="Charcoal Matte"' + (shutterFinish.indexOf("Charcoal") !== -1 || shutterFinish === "MDF 7702" ? " selected" : "") + '>Charcoal Matte (MDF 7702)</option>' +
           '<option value="Concrete Look"' + (shutterFinish.indexOf("Concrete") !== -1 || shutterFinish === "MDF 8801" ? " selected" : "") + '>Concrete Look (MDF 8801)</option>' +
           '</select></div>' +
+          '<div style="margin-top:8px;padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;">' +
+          '<div style="font-size:10px;font-weight:700;color:#334155;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">✨ PBR Finish, Roughness &amp; Metallic</div>' +
+          '<div class="insp-row" style="margin-bottom:5px;"><label style="font-size:11px;">Shutter Surface</label><select id="inspFurnShutterPbrFinish" style="font-size:11px;">' +
+          '<option value="auto"' + (shPbrPreset === 'auto' ? ' selected' : '') + '>Auto (From Laminate)</option>' +
+          '<option value="matte"' + (shPbrPreset === 'matte' ? ' selected' : '') + '>Velvet Matte</option>' +
+          '<option value="satin"' + (shPbrPreset === 'satin' ? ' selected' : '') + '>Satin Silk</option>' +
+          '<option value="gloss"' + (shPbrPreset === 'gloss' ? ' selected' : '') + '>High Gloss Acrylic</option>' +
+          '<option value="wood"' + (shPbrPreset === 'wood' ? ' selected' : '') + '>Natural Woodgrain</option>' +
+          '<option value="metallic"' + (shPbrPreset === 'metallic' ? ' selected' : '') + '>Brushed Metallic</option>' +
+          '</select></div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px;">' +
+          '<div><label style="font-size:10px;color:#475569;display:flex;justify-content:space-between;"><span>Roughness</span><b id="inspShRoughVal">' + shPbrRough.toFixed(2) + '</b></label>' +
+          '<input type="range" id="inspFurnShutterRoughness" min="0.02" max="1" step="0.02" value="' + shPbrRough.toFixed(2) + '" style="width:100%;"></div>' +
+          '<div><label style="font-size:10px;color:#475569;display:flex;justify-content:space-between;"><span>Metallic</span><b id="inspShMetalVal">' + shPbrMetal.toFixed(2) + '</b></label>' +
+          '<input type="range" id="inspFurnShutterMetalness" min="0" max="1" step="0.02" value="' + shPbrMetal.toFixed(2) + '" style="width:100%;"></div>' +
+          '</div>' +
+          '<div class="insp-row" style="margin-bottom:5px;"><label style="font-size:11px;">Carcass Surface</label><select id="inspFurnCarcassPbrFinish" style="font-size:11px;">' +
+          '<option value="auto"' + (crPbrPreset === 'auto' ? ' selected' : '') + '>Auto (From Laminate)</option>' +
+          '<option value="matte"' + (crPbrPreset === 'matte' ? ' selected' : '') + '>Velvet Matte</option>' +
+          '<option value="satin"' + (crPbrPreset === 'satin' ? ' selected' : '') + '>Satin Silk</option>' +
+          '<option value="gloss"' + (crPbrPreset === 'gloss' ? ' selected' : '') + '>High Gloss Acrylic</option>' +
+          '<option value="wood"' + (crPbrPreset === 'wood' ? ' selected' : '') + '>Natural Woodgrain</option>' +
+          '<option value="metallic"' + (crPbrPreset === 'metallic' ? ' selected' : '') + '>Brushed Metallic</option>' +
+          '</select></div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+          '<div><label style="font-size:10px;color:#475569;display:flex;justify-content:space-between;"><span>Roughness</span><b id="inspCrRoughVal">' + crPbrRough.toFixed(2) + '</b></label>' +
+          '<input type="range" id="inspFurnCarcassRoughness" min="0.02" max="1" step="0.02" value="' + crPbrRough.toFixed(2) + '" style="width:100%;"></div>' +
+          '<div><label style="font-size:10px;color:#475569;display:flex;justify-content:space-between;"><span>Metallic</span><b id="inspCrMetalVal">' + crPbrMetal.toFixed(2) + '</b></label>' +
+          '<input type="range" id="inspFurnCarcassMetalness" min="0" max="1" step="0.02" value="' + crPbrMetal.toFixed(2) + '" style="width:100%;"></div>' +
+          '</div>' +
+          '</div>' +
           '</div>' +
 
           // ── Card 5: Handles & Hardware ──
@@ -4406,6 +4681,81 @@
             if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
           });
         }
+
+        function bindPbrControls(partKey, prefixId, roughLabelId, metalLabelId, historyLabel) {
+          var presetEl = document.getElementById(prefixId + 'PbrFinish');
+          var roughEl = document.getElementById(prefixId + 'Roughness');
+          var metalEl = document.getElementById(prefixId + 'Metalness');
+          var roughLbl = document.getElementById(roughLabelId);
+          var metalLbl = document.getElementById(metalLabelId);
+          var pbrCfgKey = (partKey === 'shutter') ? 'shutterPbr' : 'carcassPbr';
+          var presetMap = {
+            matte: { roughness: 0.68, metalness: 0.02, clearcoat: 0.0 },
+            satin: { roughness: 0.34, metalness: 0.03, clearcoat: 0.28 },
+            gloss: { roughness: 0.05, metalness: 0.04, clearcoat: 1.0 },
+            wood: { roughness: 0.50, metalness: 0.02, clearcoat: 0.0 },
+            metallic: { roughness: 0.24, metalness: 0.88, clearcoat: 0.18 }
+          };
+          var applyPartPbr = function (pushHist) {
+            if (!fn.materials) fn.materials = {};
+            if (!fn.materials[partKey]) fn.materials[partKey] = {};
+            if (!fn.unitConfig) fn.unitConfig = {};
+            if (!fn.unitConfig[pbrCfgKey]) fn.unitConfig[pbrCfgKey] = {};
+            var pVal = presetEl ? presetEl.value : 'auto';
+            var rVal = roughEl ? parseFloat(roughEl.value) : undefined;
+            var mVal = metalEl ? parseFloat(metalEl.value) : undefined;
+            fn.materials[partKey].pbrFinish = pVal;
+            fn.unitConfig[pbrCfgKey].pbrFinish = pVal;
+            if (isFinite(rVal)) {
+              fn.materials[partKey].roughness = rVal;
+              fn.unitConfig[pbrCfgKey].roughness = rVal;
+            }
+            if (isFinite(mVal)) {
+              fn.materials[partKey].metalness = mVal;
+              fn.unitConfig[pbrCfgKey].metalness = mVal;
+            }
+            if (pVal !== 'auto' && presetMap[pVal]) {
+              fn.materials[partKey].clearcoat = presetMap[pVal].clearcoat;
+              fn.unitConfig[pbrCfgKey].clearcoat = presetMap[pVal].clearcoat;
+            }
+            syncInspectorTo3D();
+            if (pushHist) self.editor.pushHistory(historyLabel);
+            self.saveToLocalStorage();
+            if (self.render3DHome) self.render3DHome(true, undefined, fn.id);
+          };
+          if (presetEl) {
+            presetEl.addEventListener('change', function () {
+              var pv = presetEl.value;
+              if (pv === 'auto') {
+                var baseDef = inferPbrDefaults(partKey === 'shutter' ? shutterFinish : carcassFinish);
+                if (roughEl) roughEl.value = baseDef.roughness.toFixed(2);
+                if (metalEl) metalEl.value = baseDef.metalness.toFixed(2);
+              } else if (presetMap[pv]) {
+                if (roughEl) roughEl.value = presetMap[pv].roughness.toFixed(2);
+                if (metalEl) metalEl.value = presetMap[pv].metalness.toFixed(2);
+              }
+              if (roughLbl && roughEl) roughLbl.textContent = parseFloat(roughEl.value).toFixed(2);
+              if (metalLbl && metalEl) metalLbl.textContent = parseFloat(metalEl.value).toFixed(2);
+              applyPartPbr(true);
+            });
+          }
+          if (roughEl) {
+            roughEl.addEventListener('input', function () {
+              if (roughLbl) roughLbl.textContent = parseFloat(roughEl.value).toFixed(2);
+              applyPartPbr(false);
+            });
+            roughEl.addEventListener('change', function () { applyPartPbr(true); });
+          }
+          if (metalEl) {
+            metalEl.addEventListener('input', function () {
+              if (metalLbl) metalLbl.textContent = parseFloat(metalEl.value).toFixed(2);
+              applyPartPbr(false);
+            });
+            metalEl.addEventListener('change', function () { applyPartPbr(true); });
+          }
+        }
+        bindPbrControls('shutter', 'inspFurnShutter', 'inspShRoughVal', 'inspShMetalVal', 'Adjust Shutter PBR Surface');
+        bindPbrControls('carcass', 'inspFurnCarcass', 'inspCrRoughVal', 'inspCrMetalVal', 'Adjust Carcass PBR Surface');
 
         var elFurnHandle = document.getElementById('inspFurnHandle');
         if (elFurnHandle) {
@@ -9262,12 +9612,6 @@
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">' +
         '<div class="insp-row"><label>Wardrobe (₹/SFT)</label><input type="number" id="rc_wardrobe" value="' + (rateCard.categories.wardrobe.baseRatePerSft || 1700) + '"></div>' +
         '<div class="insp-row"><label>Loft (₹/SFT)</label><input type="number" id="rc_loft" value="' + (rateCard.categories.wardrobe.loftRatePerSft || 1450) + '"></div>' +
-        '<div class="insp-row"><label>Kitchen Base (₹/Rft)</label><input type="number" id="rc_kbase" value="' + (rateCard.categories.kitchen_base.baseRatePerRft || 2800) + '"></div>' +
-        '<div class="insp-row"><label>Kitchen Wall (₹/Rft)</label><input type="number" id="rc_kwall" value="' + (rateCard.categories.kitchen_wall.baseRatePerRft || 2100) + '"></div>' +
-        '<div class="insp-row"><label>TV Media Wall (₹/SFT)</label><input type="number" id="rc_tv" value="' + (rateCard.categories.tv_unit.baseRatePerSft || 1650) + '"></div>' +
-        '<div class="insp-row"><label>Flooring (₹/SFT)</label><input type="number" id="rc_floor" value="' + (rateCard.categories.flooring.baseRatePerSft || 140) + '"></div>' +
-        '<div class="insp-row"><label>Installation (₹/SFT)</label><input type="number" id="rc_install" value="' + (rateCard.laborRates && rateCard.laborRates.installationPerSft !== undefined ? rateCard.laborRates.installationPerSft : 0) + '"></div>' +
-        '<div class="insp-row"><label>Company Margin (%)</label><input type="number" id="rc_margin" value="' + (rateCard.marginPercent || 15) + '"></div>' +
         '<div class="insp-row"><label>GST (%)</label><input type="number" id="rc_gst" value="' + (rateCard.gstPercent || 18) + '"></div>' +
         '</div>' +
         '<button class="btn primary" id="rc_saveBtn" style="margin-top:12px">Update Rates & Recalculate</button>' +
@@ -9801,8 +10145,9 @@
 
       function ensureBOQEngine(cb) {
         if (window.OrbixBOQEngine && window.OrbixA4Drawings) { cb(); return; }
-        if (window.OrbixAssetLoader && typeof window.OrbixAssetLoader.loadA4Drawings === 'function') {
-          window.OrbixAssetLoader.loadA4Drawings().then(function () { cb(); });
+        var ldr = window.OrbixLazyLoader || window.OrbixAssetLoader;
+        if (ldr && typeof ldr.loadA4Drawings === 'function') {
+          ldr.loadA4Drawings().then(function () { cb(); });
         }
       }
 
@@ -9951,9 +10296,15 @@
       }
 
       var shareQuoteBtn = document.getElementById('boqShareQuoteBtn');
-      if (shareQuoteBtn && window.OrbixClientQuote) {
+      if (shareQuoteBtn) {
         shareQuoteBtn.addEventListener('click', function () {
-          window.OrbixClientQuote.openModal(self);
+          if (window.OrbixClientQuote) {
+            window.OrbixClientQuote.openModal(self);
+          } else if (window.OrbixLazyLoader && typeof window.OrbixLazyLoader.loadClientQuote === 'function') {
+            window.OrbixLazyLoader.loadClientQuote().then(function () {
+              if (window.OrbixClientQuote) window.OrbixClientQuote.openModal(self);
+            });
+          }
         });
       }
 
@@ -10398,21 +10749,32 @@
       }
       options = options || { mode: 'auto' };
       var isAuto = (options.mode === 'auto' || options.mode === 'focused');
-      var modeTitle = isAuto ? 'Auto-Placement' : 'Custom View';
+      var useEnscapeFx = !!options.enscapeFX;
+      var modeTitle = useEnscapeFx ? 'Enscape 4K FX' : (isAuto ? 'Auto-Placement' : 'Custom View');
       if (typeof window.toast === 'function') {
-        window.toast('📸 Rendering 8K Photorealistic Snapshot (' + modeTitle + ')...');
+        window.toast('📸 Rendering ' + (options.targetWidth === 3840 ? '4K' : '8K') + ' Photorealistic Snapshot (' + modeTitle + ')...');
       }
       setTimeout(function () {
-        var snapOpts = { format: 'png', quality: 1.0, mode: isAuto ? 'auto' : 'custom' };
-        var dataUrl = gl.snapshot(7680, 4320, snapOpts);
-        var resLabel = '8k';
-        if (!dataUrl) {
-          dataUrl = gl.snapshot(3840, 2160, snapOpts);
-          resLabel = '4k';
+        var snapOpts = { format: 'png', quality: 1.0, mode: isAuto ? 'auto' : 'custom', enscapeFX: useEnscapeFx };
+        var dataUrl = null;
+        var resLabel = '4k';
+        if (options.targetWidth && options.targetHeight) {
+          dataUrl = gl.snapshot(options.targetWidth, options.targetHeight, snapOpts);
+          resLabel = options.label || (options.targetWidth >= 7680 ? '8k' : '4k');
+        } else {
+          dataUrl = gl.snapshot(7680, 4320, snapOpts);
+          resLabel = '8k';
+          if (!dataUrl) {
+            dataUrl = gl.snapshot(3840, 2160, snapOpts);
+            resLabel = '4k';
+          }
         }
         if (!dataUrl) {
           dataUrl = gl.snapshot(1920, 1080, snapOpts);
           resLabel = 'hd';
+        }
+        if (typeof options.onDone === 'function') {
+          try { options.onDone(dataUrl); } catch (_) {}
         }
         if (dataUrl) {
           var a = document.createElement('a');

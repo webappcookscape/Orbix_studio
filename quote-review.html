@@ -243,6 +243,81 @@
       border-top-color: #FECACA;
     }
 
+    .ref-var-actions {
+      margin-top: 9px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .ref-var-btn {
+      width: 100%;
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+
+    .ref-var-btn.is-add {
+      background: #08231B;
+      color: #fff;
+      border-color: #08231B;
+    }
+
+    .ref-var-btn.is-add:hover {
+      background: #0F766E;
+      border-color: #0F766E;
+    }
+
+    .ref-var-btn.is-remove {
+      background: #fff;
+      color: #B91C1C;
+      border-color: #FCA5A5;
+    }
+
+    .ref-var-btn.is-remove:hover:not(:disabled) {
+      background: #DC2626;
+      color: #fff;
+      border-color: #DC2626;
+    }
+
+    .ref-var-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .ref-var-legacy {
+      font-size: 10.5px;
+      color: #94A3B8;
+      font-style: italic;
+    }
+
+    .card-remove-btn {
+      background: rgba(255, 255, 255, 0.12);
+      color: #FEE2E2;
+      border: 1px solid rgba(254, 202, 202, 0.45);
+      border-radius: 7px;
+      padding: 5px 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .card-remove-btn:hover:not(:disabled) {
+      background: #DC2626;
+      border-color: #DC2626;
+      color: #fff;
+    }
+
+    .card-remove-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
     /* Selected Quotation Variants (One by one full-width stack) */
     .variants-stack {
       display: flex;
@@ -630,7 +705,65 @@
 
       var parts = window.location.pathname.split('/').filter(Boolean);
       var reviewToken = parts.length >= 2 && parts[0] === 'quote-review' ? parts[1] : '';
-      var state = { review: null, variants: [] };
+      var CANONICAL_ORDER = [
+        'zappo - el pearl', 'pot&cafe', 'homespace', 'cafehunt',
+        'LL elite', 'CC MATTE', 'CC GLOSSY', 'SURABHI', 'MR+', 'custom'
+      ];
+      var state = {
+        review: null,
+        variants: [],
+        availableByKey: {},
+        approvedByDraft: null,
+        approvalRemarksDraft: null
+      };
+
+      function normTierKey(raw) {
+        var s = String(raw || '').trim().toLowerCase();
+        if (!s) return '';
+        if (s === 'custom' || s === 'custom variant' || s === 'custom (room-wise)' || s.indexOf('custom') !== -1) return 'custom';
+        if (s === 'zappo - el pearl' || s === 'zappo-el pearl' || s === 'zappo-el-pearl' || s === 'zappo el pearl' || s === 'zappo' || s === 'p1' || s === 'price 1' || s === 'price1') return 'zappo - el pearl';
+        if (s === 'pot&cafe' || s === 'pot & cafe' || s === 'pot and cafe' || s === 'pot cafe' || s === 'p2' || s === 'price 2' || s === 'price2') return 'pot&cafe';
+        if (s === 'homespace' || s === 'home space' || s === 'home-space' || s === 'p3' || s === 'price 3' || s === 'price3') return 'homespace';
+        if (s === 'cafehunt' || s === 'cafe hunt' || s === 'café hunt' || s === 'cafe-hunt' || s === 'livlame' || s === 'p4' || s === 'price 4' || s === 'price4') return 'cafehunt';
+        if (s === 'll elite' || s === 'llelite' || s === 'livelane' || s === 'live lane') return 'LL elite';
+        if (s === 'cc matte' || s === 'ccmatte' || s === 'capricoast matte') return 'CC MATTE';
+        if (s === 'cc glossy' || s === 'ccglossy' || s === 'capricost glossy' || s === 'capricoast glossy' || s === 'capricost') return 'CC GLOSSY';
+        if (s === 'surabhi' || s === 'elegant surabhi') return 'SURABHI';
+        if (s === 'mr+' || s === 'mr plus' || s === '4x tuff gloss' || s === '4x tg' || s === '4xtg' || s === 'tuff gloss') return 'MR+';
+        return String(raw || '').trim();
+      }
+
+      function tierRank(key) {
+        var idx = CANONICAL_ORDER.indexOf(normTierKey(key));
+        return idx === -1 ? 999 : idx;
+      }
+
+      function rebuildAvailablePool(review) {
+        var map = {};
+        var listA = Array.isArray(review && review.availableVariants) ? review.availableVariants : [];
+        var listB = Array.isArray(review && review.variants) ? review.variants : [];
+        listA.concat(listB).forEach(function (v) {
+          if (!v) return;
+          var nk = normTierKey(v.tierKey || v.tierTitle);
+          if (!nk) return;
+          var cloned = JSON.parse(JSON.stringify(v));
+          cloned.commercial = recalcCommercial(cloned.commercial || {});
+          cloned.grandTotal = cloned.commercial.grandTotal;
+          map[nk] = cloned;
+        });
+        state.availableByKey = map;
+      }
+
+      function syncDraftMeta() {
+        var hName = document.getElementById('headNameInput');
+        var hRem = document.getElementById('headRemarksInput');
+        if (hName) state.approvedByDraft = hName.value;
+        if (hRem) state.approvalRemarksDraft = hRem.value;
+        (state.variants || []).forEach(function (v) {
+          var nk = normTierKey(v.tierKey || v.tierTitle);
+          if (nk) state.availableByKey[nk] = JSON.parse(JSON.stringify(v));
+        });
+      }
 
       function esc(s) {
         return String(s === undefined || s === null ? '' : s)
@@ -827,9 +960,60 @@
         var totInvEl = card.querySelector('[data-f="totalInvestment"]');
         if (totInvEl) totInvEl.textContent = fmtINR(c.totalInvestmentWithAddons || 0);
 
-        // Live-sync updated selected variant total into the All Variants side reference
+        // Live-sync updated selected variant total into the All Variants side reference & candidate pool
+        var nk = normTierKey(v.tierKey || v.tierTitle);
+        if (nk && state.availableByKey[nk]) {
+          state.availableByKey[nk] = JSON.parse(JSON.stringify(v));
+        }
         var sidePriceEl = document.querySelector('[data-side-tier="' + String(v.tierKey || '').replace(/"/g, '') + '"]');
         if (sidePriceEl) sidePriceEl.textContent = fmtINR(c.grandTotal);
+      }
+
+      function addVariantByKey(rawKey) {
+        var nk = normTierKey(rawKey);
+        if (!nk) return;
+        syncDraftMeta();
+        var existingIdx = state.variants.findIndex(function (v) { return normTierKey(v.tierKey || v.tierTitle) === nk; });
+        if (existingIdx !== -1) {
+          var existingCard = document.getElementById('variantCard_' + existingIdx);
+          if (existingCard) existingCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        var cand = state.availableByKey[nk];
+        if (!cand) {
+          alert('Full quotation breakdown for this preset was not bundled in this review link.');
+          return;
+        }
+        var clone = JSON.parse(JSON.stringify(cand));
+        clone.commercial = recalcCommercial(clone.commercial || {});
+        clone.grandTotal = clone.commercial.grandTotal;
+        state.variants.push(clone);
+        state.variants.sort(function (a, b) { return tierRank(a.tierKey) - tierRank(b.tierKey); });
+        renderPage();
+        var newIdx = state.variants.findIndex(function (v) { return normTierKey(v.tierKey || v.tierTitle) === nk; });
+        if (newIdx !== -1) {
+          var card = document.getElementById('variantCard_' + newIdx);
+          if (card) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            card.style.boxShadow = '0 0 0 3px #15803D, 0 12px 36px rgba(21, 128, 61, 0.22)';
+            setTimeout(function () { card.style.boxShadow = ''; }, 1600);
+          }
+        }
+      }
+
+      function removeVariantByKey(rawKey) {
+        if (state.variants.length <= 1) {
+          var errEl = document.getElementById('approveErr');
+          if (errEl) {
+            errEl.textContent = 'At least one variant must remain in the quotation.';
+            errEl.style.display = 'block';
+          }
+          return;
+        }
+        var nk = normTierKey(rawKey);
+        syncDraftMeta();
+        state.variants = state.variants.filter(function (v) { return normTierKey(v.tierKey || v.tierTitle) !== nk; });
+        renderPage();
       }
 
       function renderPage() {
@@ -866,37 +1050,55 @@
         // 1. All Variant Types & Pricing — Sideway Horizontal Ribbon across Full Width
         var allVarRef = Array.isArray(r.allVariantsPricing) && r.allVariantsPricing.length
           ? r.allVariantsPricing
-          : state.variants.map(function (v) {
-            return { tierKey: v.tierKey, tierTitle: v.tierTitle || v.tierKey, unitCount: 0, grandTotal: v.grandTotal || 0, selected: true };
-          });
+          : Object.values(state.availableByKey).map(function (v) {
+              return { tierKey: v.tierKey, tierTitle: v.tierTitle || v.tierKey, unitCount: 0, grandTotal: v.grandTotal || 0, canToggle: true };
+            });
         var selectedKeySet = {};
-        state.variants.forEach(function (v, vIdx) { selectedKeySet[String(v.tierKey || '').toLowerCase()] = { variant: v, idx: vIdx }; });
+        state.variants.forEach(function (v, vIdx) {
+          var nk = normTierKey(v.tierKey || v.tierTitle);
+          if (nk) selectedKeySet[nk] = { variant: v, idx: vIdx };
+        });
 
         html += '<section class="all-variants-strip">' +
           '<div class="all-variants-head">' +
           '  <div>' +
           '    <h3>🏛️ All Variant Types &amp; Pricing</h3>' +
-          '    <p>Reference pricing across all Master Template variants (Horizontal Spectrum)</p>' +
+          '    <p>Add or remove Master Variants below to customize which options are included in this quotation</p>' +
           '  </div>' +
-          '  <div class="variant-count-badge">' + allVarRef.length + ' Master Variants</div>' +
+          '  <div class="variant-count-badge" id="selCountBadge">' + state.variants.length + ' Selected / ' + allVarRef.length + ' Master Variants</div>' +
           '</div>' +
           '<div class="all-variants-scroll">';
 
+        var singleVarLocked = state.variants.length <= 1;
         allVarRef.forEach(function (av) {
-          var liveMatchObj = selectedKeySet[String(av.tierKey || '').toLowerCase()];
-          var isSel = Boolean(liveMatchObj || av.selected);
-          var liveVar = liveMatchObj ? liveMatchObj.variant : null;
+          var nk = normTierKey(av.tierKey || av.tierTitle);
+          var liveMatchObj = nk ? selectedKeySet[nk] : null;
+          var isSel = Boolean(liveMatchObj);
+          var liveVar = liveMatchObj ? liveMatchObj.variant : (nk ? state.availableByKey[nk] : null);
+          var hasFullCandidate = Boolean(nk && state.availableByKey[nk]);
           var displayPrice = liveVar && liveVar.commercial ? liveVar.commercial.grandTotal : av.grandTotal;
           var targetIdx = liveMatchObj ? liveMatchObj.idx : -1;
+
+          var actionHtml = '';
+          if (isSel) {
+            actionHtml = '<button type="button" class="ref-var-btn is-remove" data-remove-var="' + esc(av.tierKey || '') + '"' +
+              (singleVarLocked ? ' disabled title="At least one variant must remain selected"' : ' title="Remove this variant from the quote"') +
+              '>✕ Remove</button>';
+          } else if (hasFullCandidate) {
+            actionHtml = '<button type="button" class="ref-var-btn is-add" data-add-var="' + esc(av.tierKey || '') + '" title="Add this variant to the quote">+ Add to Quote</button>';
+          } else {
+            actionHtml = '<span class="ref-var-legacy">Reference only</span>';
+          }
 
           html += '<div class="ref-var-item' + (isSel ? ' is-selected' : '') + '"' +
             (targetIdx >= 0 ? (' data-scroll-to="' + targetIdx + '" title="Click to view ' + esc(av.tierTitle || av.tierKey) + ' detailed quotation"') : '') + '>' +
             '<div>' +
             '  <div class="ref-var-name">' + esc(av.tierTitle || av.tierKey) + '</div>' +
-            (isSel ? '  <div><span class="ref-var-badge">Selected</span></div>' : '') +
+            (isSel ? '  <div><span class="ref-var-badge">✓ Selected</span></div>' : '') +
             '  <div class="ref-var-sub">' + (av.isCustomVariant ? 'Room-Wise Custom' : (av.unitCount ? (esc(av.unitCount) + ' units + quote') : 'Master Variant')) + '</div>' +
             '</div>' +
             '<div class="ref-var-price" data-side-tier="' + esc(av.tierKey || '') + '">' + fmtINR(displayPrice || 0) + '</div>' +
+            '<div class="ref-var-actions">' + actionHtml + '</div>' +
             '</div>';
         });
 
@@ -910,7 +1112,12 @@
           html += '<section class="variant-card" id="variantCard_' + idx + '" data-var-idx="' + idx + '">' +
             '<div class="variant-head">' +
             '  <h2>' + esc(v.tierTitle || v.tierKey) + ' — QUOTATION</h2>' +
-            '  <div class="scope">Scope: ' + esc(v.roomScopeLabel || 'All Rooms') + '</div>' +
+            '  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
+            '    <div class="scope">Scope: ' + esc(v.roomScopeLabel || 'All Rooms') + '</div>' +
+            '    <button type="button" class="card-remove-btn" data-remove-var="' + esc(v.tierKey || '') + '"' +
+            (singleVarLocked ? ' disabled title="At least one variant must remain selected"' : ' title="Remove this variant from the quote"') +
+            '>✕ Remove Variant</button>' +
+            '  </div>' +
             '</div>' +
             '<div class="variant-body">';
 
@@ -1041,21 +1248,40 @@
         });
         html += '</div>'; // end .variants-stack
 
+        var headNameVal = state.approvedByDraft !== null ? state.approvedByDraft : (r.approvedBy || 'Business Head');
+        var headRemVal = state.approvalRemarksDraft !== null ? state.approvalRemarksDraft : (r.approvalRemarks || '');
+
         // 3. Head Approval Confirmation (Full width)
         html += '<section class="approval-box">' +
-          '<h3>' + (isApproved ? 'Update Approved Discounts / Re-Approve' : 'Head Approval Confirmation') + '</h3>' +
-          '<p>Verify the variant totals &amp; discounts above, then click Approve to unlock client link generation, PPTX &amp; PDF downloads inside Studio@IB.</p>' +
+          '<h3>' + (isApproved ? 'Update Approved Variants / Discounts &amp; Re-Approve' : 'Head Approval Confirmation') + '</h3>' +
+          '<p>Add or remove variants above, verify totals &amp; discounts, then click Approve to unlock client link generation, PPTX &amp; PDF downloads inside Studio@IB.</p>' +
           '<div class="approval-grid">' +
-          '  <div class="field"><label for="headNameInput">Approved By (Head Name)</label><input id="headNameInput" type="text" value="' + esc(r.approvedBy || 'Business Head') + '" placeholder="e.g. Sangathamizh"></div>' +
-          '  <div class="field"><label for="headRemarksInput">Approval Remarks (Optional)</label><input id="headRemarksInput" type="text" value="' + esc(r.approvalRemarks || '') + '" placeholder="e.g. Approved 5% discount on woodwork"></div>' +
+          '  <div class="field"><label for="headNameInput">Approved By (Head Name)</label><input id="headNameInput" type="text" value="' + esc(headNameVal) + '" placeholder="e.g. Sangathamizh"></div>' +
+          '  <div class="field"><label for="headRemarksInput">Approval Remarks (Optional)</label><input id="headRemarksInput" type="text" value="' + esc(headRemVal) + '" placeholder="e.g. Approved 5% discount on woodwork"></div>' +
           '</div>' +
           '<div id="approveErr" style="display:none;color:#B91C1C;font-size:13px;margin-bottom:10px;font-weight:600;"></div>' +
-          '<button type="button" class="approve-btn" id="approveBtn">' + (isApproved ? '✅ Save Updated Discounts &amp; Re-Approve' : '✅ Approve Quotation &amp; Unlock Client Link') + '</button>' +
+          '<button type="button" class="approve-btn" id="approveBtn">' + (isApproved ? '✅ Save Updated Variants, Discounts &amp; Re-Approve' : '✅ Approve Quotation &amp; Unlock Client Link') + '</button>' +
           '</section>';
 
         html += '</div>'; // end .review-flow
 
         main.innerHTML = html;
+
+        // Add / Remove variant buttons on horizontal ribbon & detailed cards
+        main.querySelectorAll('[data-add-var]').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            addVariantByKey(this.getAttribute('data-add-var'));
+          });
+        });
+        main.querySelectorAll('[data-remove-var]').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            removeVariantByKey(this.getAttribute('data-remove-var'));
+          });
+        });
 
         // Smooth scroll to variant card on clicking selected sideways variant card
         main.querySelectorAll('.ref-var-item[data-scroll-to]').forEach(function (item) {
@@ -1121,8 +1347,10 @@
                 discountPercent: Number(v.commercial.discountPercent) || 0,
                 adpPercent: Number(v.commercial.adpPercent) || 0,
                 additionalAccessories: Number(v.commercial.baseAdditionalAccessories) || 0,
+                additionalAccessoriesSet2: Number(v.commercial.baseAdditionalAccessoriesSet2) || 0,
                 appliances: Number(v.commercial.baseAppliances) || 0,
                 accessoriesEnabled: v.commercial.accessoriesEnabled !== false,
+                accessoriesSet2Enabled: v.commercial.accessoriesSet2Enabled !== false,
                 appliancesEnabled: v.commercial.appliancesEnabled !== false,
                 freightEnabled: v.commercial.freightEnabled !== false,
                 gstEnabled: v.commercial.gstEnabled !== false
@@ -1134,6 +1362,8 @@
               body: JSON.stringify({
                 approvedBy: document.getElementById('headNameInput').value.trim() || 'Business Head',
                 approvalRemarks: document.getElementById('headRemarksInput').value.trim(),
+                replaceVariants: true,
+                selectedVariantKeys: state.variants.map(function (v) { return v.tierKey; }),
                 variantDiscounts: variantDiscounts
               })
             });
@@ -1142,16 +1372,19 @@
               throw new Error(data.error || 'Approval failed');
             }
             state.review = data.review;
+            state.approvedByDraft = null;
+            state.approvalRemarksDraft = null;
             state.variants = (data.review.variants || []).map(function (v) {
               return Object.assign({}, v, { commercial: recalcCommercial(v.commercial || {}) });
             });
+            rebuildAvailablePool(state.review);
             renderPage();
             window.scrollTo({ top: 0, behavior: 'smooth' });
           } catch (err) {
             errEl.textContent = err.message || 'Unable to approve quotation.';
             errEl.style.display = 'block';
             btn.disabled = false;
-            btn.textContent = '✅ Approve Quotation & Unlock Client Link';
+            btn.textContent = isApproved ? '✅ Save Updated Variants, Discounts & Re-Approve' : '✅ Approve Quotation & Unlock Client Link';
           }
         });
       }
@@ -1175,6 +1408,7 @@
               commercial: recalcCommercial(c)
             });
           });
+          rebuildAvailablePool(state.review);
           renderPage();
         } catch (err) {
           document.getElementById('statusPill').textContent = 'Unavailable';

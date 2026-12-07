@@ -105,7 +105,49 @@ const PlanEditor = require('../orbix-plan.js');
   const colRes = editor.snapFurniture(baseUnit, { x: 1500, y: 2990 }, 0);
   assert(Math.abs(colRes.pos.x - 1500) < 1, 'Unit across collinear split-wall joint must not bounce away from x=1500 (got ' + colRes.pos.x + ')');
 
-  console.log('✓ Test 1 Passed: Windows & L/T/Collinear wall-joint placement behave accurately in Free & Auto modes');
+  // 1f. Placing a unit next to an existing wall-mounted unit in Snap: Free (push out of overlap + kiss flush)
+  proj.plan.furniture.push(Core.createFurniturePlacement({
+    id: 'placed_top_1',
+    name: 'Existing Top Unit',
+    category: 'kitchen_base',
+    pos: { x: 675, y: 375, z: 0 },
+    rotY: 0,
+    dimensions: { W: 600, H: 850, D: 600 }
+  }));
+  editor.setFurnitureSnapMode('free');
+  const nextOnWallOverlap = editor.snapFurniture(baseUnit, { x: 1120, y: 15 }, 0);
+  assert.strictEqual(nextOnWallOverlap.type, 'wall_snap');
+  assert(Math.abs(nextOnWallOverlap.pos.x - 1275) < 1, 'Placing next to existing unit on wall in Free mode must flush-align right next to it at x=1275 (got ' + nextOnWallOverlap.pos.x + ')');
+
+  // 1g. Placing a new unrotated catalog unit next to a rotated unit on West wall & South-facing island in Snap: Free & Auto
+  proj.plan.furniture.push(Core.createFurniturePlacement({
+    id: 'placed_west_1',
+    name: 'Existing West Unit',
+    category: 'kitchen_base',
+    pos: { x: 375, y: 1200, z: 0 },
+    rotY: -Math.PI / 2,
+    dimensions: { W: 600, H: 850, D: 600 }
+  }));
+  proj.plan.furniture.push(Core.createFurniturePlacement({
+    id: 'placed_south_island',
+    name: 'Existing Rotated Island',
+    category: 'kitchen_base',
+    pos: { x: 1800, y: 1800, z: 0 },
+    rotY: Math.PI,
+    dimensions: { W: 600, H: 850, D: 600 }
+  }));
+  for (const mode of ['free', 'auto']) {
+    editor.setFurnitureSnapMode(mode);
+    const rotWallNext = editor.snapFurniture(baseUnit, { x: 385, y: 1810 }, 0);
+    assert(Math.abs(rotWallNext.pos.x - 375) < 1 && Math.abs(rotWallNext.pos.y - 1800) < 1,
+      '[' + mode + '] Near wall + rotated West unit must flush-align to (375, 1800) (got ' + JSON.stringify(rotWallNext.pos) + ')');
+    const rotIslandNext = editor.snapFurniture(baseUnit, { x: 1205, y: 1810 }, 0);
+    assert.strictEqual(rotIslandNext.type, 'unit_joint', '[' + mode + '] Placing new unrotated unit next to 180-deg rotated unit must joint side-by-side');
+    assert(Math.abs(rotIslandNext.pos.x - 1200) < 1 && Math.abs(rotIslandNext.pos.y - 1800) < 1,
+      '[' + mode + '] Expected (1200, 1800) next to rotated island unit (got ' + JSON.stringify(rotIslandNext.pos) + ')');
+  }
+
+  console.log('✓ Test 1 Passed: Windows, L/T/Collinear wall-joints & adjacent unit placement behave accurately in Free & Auto modes');
 }
 
 // ─── PART 2: 3D Isolated Room Shows Strictly Its 4 Walls ──────────────────────
@@ -272,6 +314,20 @@ const PlanEditor = require('../orbix-plan.js');
   assert.strictEqual(r2North.wallOps[0].offset, 2200);
 
   console.log('✓ Test 2 Passed: 3D isolated room shows strictly its 4 perimeter walls (clipped across merged multi-room walls, with rebased openings & single-floor isolation)');
+}
+
+// ─── PART 3: Auto Wall Cutaway Closest-Blocking & Pitch Behavior ──────────────
+{
+  const fs = require('fs');
+  const path = require('path');
+  const appSrc = fs.readFileSync(path.join(__dirname, '../app.js'), 'utf8');
+  assert(appSrc.includes('if (t >= 0.002 && t <= 0.98'), 'testRayWallIntersection must catch close-up walls (t >= 0.002)');
+  assert(appSrc.includes('var isOverheadTop = (cam.pitch <= -58);'), 'Auto wall cut must keep front walls cut at steep Iso angles and only skip steep overhead Top View');
+  assert(appSrc.includes('hitDist < bestDist || (Math.abs(hitDist - bestDist) < 120 && bonus > bestRayBonus)'),
+    'Auto wall cut must prioritize closest obstructing wall over distant back walls');
+  assert(appSrc.includes('Object.prototype.hasOwnProperty.call(wallVisibility, fMesh.userData.wallId)'),
+    'Auto wall cut must re-resolve stale unit wallIds when room isolation clips walls');
+  console.log('✓ Test 3 Passed: Auto wall cutaway handles close-up walls, steep Iso pitch, closest-wall priority & stale isolated wallIds');
 }
 
 console.log('\n🎉 ALL WINDOW, WALL-JOINT & 3D 4-WALL ROOM ISOLATION TESTS PASSED!');

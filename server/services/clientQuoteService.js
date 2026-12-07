@@ -601,18 +601,20 @@ async function persistRecordUpdate(rec) {
         `UPDATE client_quotes SET
           client_username = $2,
           password_hash = $3,
-          quote_snapshot = $4::jsonb,
-          security_settings = $5::jsonb,
-          expires_at = $6::timestamptz,
-          is_revoked = $7,
-          view_count = $8,
-          last_viewed_at = $9::timestamptz,
-          access_logs = $10::jsonb,
-          updated_at = $11::timestamptz
+          selected_tiers = $4::jsonb,
+          quote_snapshot = $5::jsonb,
+          security_settings = $6::jsonb,
+          expires_at = $7::timestamptz,
+          is_revoked = $8,
+          view_count = $9,
+          last_viewed_at = $10::timestamptz,
+          access_logs = $11::jsonb,
+          updated_at = $12::timestamptz
          WHERE id = $1`,
         rec.id,
         rec.clientUsername,
         rec.passwordHash,
+        JSON.stringify(rec.selectedTiers || []),
         JSON.stringify(rec.quoteSnapshot || {}),
         JSON.stringify(rec.securitySettings || {}),
         rec.expiresAt ? new Date(rec.expiresAt).toISOString() : null,
@@ -648,15 +650,71 @@ function checkQuoteActiveStatus(rec) {
   return { active: true, reason: null };
 }
 
+const MASTER_VARIANT_ORDER = [
+  'zappo - el pearl',
+  'pot&cafe',
+  'homespace',
+  'cafehunt',
+  'LL elite',
+  'CC MATTE',
+  'CC GLOSSY',
+  'SURABHI',
+  'MR+',
+  'custom'
+];
+
+function canonicalVariantKey(vOrKey) {
+  const raw = (vOrKey && typeof vOrKey === 'object')
+    ? (vOrKey.tierKey || vOrKey.tierName || vOrKey.tierTitle || '')
+    : (vOrKey || '');
+  const s = String(raw).toLowerCase().trim();
+  const norm = quoteDeckBuilder.normalizeTemplateVariantKey(s);
+  if (norm) return norm;
+  if (s === 'custom' || s.includes('custom') || (vOrKey && typeof vOrKey === 'object' && vOrKey.isCustomVariant === true)) {
+    return 'custom';
+  }
+  return '';
+}
+
+function getVariantSortRank(key) {
+  const idx = MASTER_VARIANT_ORDER.indexOf(canonicalVariantKey(key) || key);
+  return idx === -1 ? 999 : idx;
+}
+
+function formatVariantForReview(v) {
+  const comm = recalculateVariantCommercial(v.commercial || {});
+  return {
+    tierKey: v.tierKey,
+    tierTitle: v.tierTitle || v.tierKey,
+    isCustomVariant: Boolean(v.isCustomVariant || canonicalVariantKey(v) === 'custom'),
+    roomScopeLabel: v.roomScopeLabel || 'All Rooms',
+    currencySymbol: v.currencySymbol || '₹',
+    roomsSummary: quoteDeckBuilder.normalizeRoomsSummary(v.roomsSummary || []),
+    commercial: comm,
+    grandTotal: Math.round(Number(comm.grandTotal ?? v.grandTotal ?? 0))
+  };
+}
+
 function extractValidatedVariantsAndIcons(snapInput) {
-  const rawVariants = Array.isArray(snapInput.variantQuotes) ? snapInput.variantQuotes : [];
-  const variantQuotes = rawVariants.filter((vq) => {
-    const rawKey = String(vq.tierKey || vq.tierName || vq.tierTitle || '').toLowerCase().trim();
-    return Boolean(quoteDeckBuilder.normalizeTemplateVariantKey(rawKey)) || rawKey === 'custom' || vq.isCustomVariant === true || rawKey.includes('custom');
-  });
+  const filterValidVariants = (list) => (Array.isArray(list) ? list : []).filter((vq) => Boolean(canonicalVariantKey(vq)));
+  const variantQuotes = filterValidVariants(snapInput.variantQuotes);
   if (!variantQuotes.length) {
     throw makeError('Please select at least one Master Template variant (ZAPPO EL PEARL, POT & CAFE, HOME SPACE, CAFÉ HUNT, LL ELITE, CAPRICOAST MATTE, CAPRICOST GLOSSY, ELEGANT SURABHI, 4X TUFF GLOSS, or CUSTOM VARIANT).', 400);
   }
+
+  const rawAvail = filterValidVariants(snapInput.availableVariantQuotes || snapInput.allVariantQuotes);
+  const availByKey = {};
+  rawAvail.forEach((vq) => {
+    const ck = canonicalVariantKey(vq);
+    if (ck && !availByKey[ck]) availByKey[ck] = vq;
+  });
+  variantQuotes.forEach((vq) => {
+    const ck = canonicalVariantKey(vq);
+    if (ck) availByKey[ck] = vq;
+  });
+  const availableVariantQuotes = Object.values(availByKey).sort(
+    (a, b) => getVariantSortRank(canonicalVariantKey(a)) - getVariantSortRank(canonicalVariantKey(b))
+  );
 
   const unitIcons = {};
   if (snapInput.unitIcons && typeof snapInput.unitIcons === 'object') {
@@ -672,7 +730,7 @@ function extractValidatedVariantsAndIcons(snapInput) {
       }
     }
   }
-  return { variantQuotes, unitIcons };
+  return { variantQuotes, availableVariantQuotes, unitIcons };
 }
 
 function normAlphaNum(v) {
@@ -818,7 +876,7 @@ class ClientQuoteService {
     if (!clientName) throw makeError('Client name is required', 400);
 
     const snapInput = payload.quoteSnapshot || {};
-    const { variantQuotes, unitIcons } = extractValidatedVariantsAndIcons(snapInput);
+    const { variantQuotes, availableVariantQuotes, unitIcons } = extractValidatedVariantsAndIcons(snapInput);
     const contacts = await resolveProjectContacts(project, { projectId, createdBy: user.id, quoteSnapshot: snapInput }, user);
     const now = new Date().toISOString();
     const enrichedMeta = Object.assign({}, snapInput.meta || {}, {
@@ -847,6 +905,7 @@ class ClientQuoteService {
         meta: enrichedMeta,
         designer: contacts.designer,
         variantQuotes,
+        availableVariantQuotes,
         allVariantsPricing: Array.isArray(snapInput.allVariantsPricing) ? snapInput.allVariantsPricing : [],
         unitIcons
       },
@@ -894,7 +953,7 @@ class ClientQuoteService {
     if (clientPassword.length < 4) throw makeError('Client password must be at least 4 characters', 400);
 
     const snapInput = payload.quoteSnapshot || {};
-    const { variantQuotes, unitIcons } = extractValidatedVariantsAndIcons(snapInput);
+    const { variantQuotes, availableVariantQuotes, unitIcons } = extractValidatedVariantsAndIcons(snapInput);
     const contacts = await resolveProjectContacts(project, { projectId, createdBy: user.id, quoteSnapshot: snapInput }, user);
     const now = new Date().toISOString();
     const enrichedMeta = Object.assign({}, snapInput.meta || {}, {
@@ -930,6 +989,7 @@ class ClientQuoteService {
         meta: enrichedMeta,
         designer: contacts.designer,
         variantQuotes,
+        availableVariantQuotes,
         allVariantsPricing: Array.isArray(snapInput.allVariantsPricing) ? snapInput.allVariantsPricing : [],
         unitIcons
       },
@@ -959,7 +1019,7 @@ class ClientQuoteService {
     return sanitizeRecordForManager(rec);
   }
 
-  // Stage 2a: Public password-free Head Review payload (ONLY selected variants' quotation summaries)
+  // Stage 2a: Public password-free Head Review payload (ONLY selected variants' quotation summaries + full addable candidate pool)
   async getReviewPayload(reviewToken) {
     const rec = await findByReviewToken(reviewToken);
     if (!rec) throw makeError('Review link not found or invalid.', 404);
@@ -967,6 +1027,42 @@ class ClientQuoteService {
     const snap = rec.quoteSnapshot || {};
     const wf = getWorkflowMeta(rec);
     const contacts = await resolveProjectContacts(null, rec, null);
+
+    const activeVariants = (snap.variantQuotes || []).map(formatVariantForReview);
+    const availMap = {};
+    (snap.availableVariantQuotes || []).forEach((v) => {
+      const ck = canonicalVariantKey(v);
+      if (ck && !availMap[ck]) availMap[ck] = formatVariantForReview(v);
+    });
+    activeVariants.forEach((v) => {
+      const ck = canonicalVariantKey(v);
+      if (ck) availMap[ck] = v;
+    });
+    const availableVariants = Object.values(availMap).sort(
+      (a, b) => getVariantSortRank(a.tierKey) - getVariantSortRank(b.tierKey)
+    );
+
+    const selectedKeysSet = new Set(activeVariants.map((v) => canonicalVariantKey(v)));
+    const allVariantsPricing = (Array.isArray(snap.allVariantsPricing) && snap.allVariantsPricing.length)
+      ? snap.allVariantsPricing.map((av) => {
+          const ck = canonicalVariantKey(av);
+          const liveVar = ck ? availMap[ck] : null;
+          return Object.assign({}, av, {
+            selected: ck ? selectedKeysSet.has(ck) : Boolean(av.selected),
+            grandTotal: liveVar ? liveVar.grandTotal : Math.round(Number(av.grandTotal || 0)),
+            canToggle: Boolean(liveVar)
+          });
+        })
+      : availableVariants.map((v) => ({
+          tierKey: v.tierKey,
+          tierTitle: v.tierTitle || v.tierKey,
+          isCustomVariant: v.isCustomVariant,
+          unitCount: 0,
+          grandTotal: v.grandTotal || 0,
+          selected: selectedKeysSet.has(canonicalVariantKey(v)),
+          canToggle: true
+        }));
+
     return {
       id: rec.id,
       projectId: rec.projectId,
@@ -982,28 +1078,13 @@ class ClientQuoteService {
       siteAddress: rec.siteAddress,
       designer: contacts.designer,
       bhName: contacts.bhName,
-      allVariantsPricing: (Array.isArray(snap.allVariantsPricing) && snap.allVariantsPricing.length)
-        ? snap.allVariantsPricing
-        : (snap.variantQuotes || []).map((v) => ({
-            tierKey: v.tierKey,
-            tierTitle: v.tierTitle || v.tierKey,
-            unitCount: Array.isArray(v.items) ? v.items.length : 0,
-            grandTotal: Math.round(Number(v.commercial?.grandTotal ?? v.grandTotal ?? 0)),
-            selected: true
-          })),
-      variants: (snap.variantQuotes || []).map((v) => ({
-        tierKey: v.tierKey,
-        tierTitle: v.tierTitle || v.tierKey,
-        roomScopeLabel: v.roomScopeLabel || 'All Rooms',
-        currencySymbol: v.currencySymbol || '₹',
-        roomsSummary: quoteDeckBuilder.normalizeRoomsSummary(v.roomsSummary || []),
-        commercial: recalculateVariantCommercial(v.commercial || {}),
-        grandTotal: Math.round(Number(v.commercial?.grandTotal ?? v.grandTotal ?? 0))
-      }))
+      allVariantsPricing,
+      availableVariants,
+      variants: activeVariants
     };
   }
 
-  // Stage 2b: Head edits variant discounts & approves the review link (NO password required)
+  // Stage 2b: Head adds/removes variants, edits discounts & approves the review link (NO password required)
   async approveReviewQuote(reviewToken, body, ip) {
     const rec = await findByReviewToken(reviewToken);
     if (!rec) throw makeError('Review link not found or invalid.', 404);
@@ -1012,43 +1093,101 @@ class ClientQuoteService {
     const discountsList = Array.isArray(body.variantDiscounts) ? body.variantDiscounts : [];
     const byKey = {};
     for (const d of discountsList) {
-      const nk = quoteDeckBuilder.normalizeTemplateVariantKey(d.tierKey) || String(d.tierKey || '').trim();
+      const nk = canonicalVariantKey(d && d.tierKey) || String((d && d.tierKey) || '').trim();
       if (nk) byKey[nk] = d;
     }
 
     rec.quoteSnapshot = rec.quoteSnapshot || {};
-    const vqs = Array.isArray(rec.quoteSnapshot.variantQuotes) ? rec.quoteSnapshot.variantQuotes : [];
-    rec.quoteSnapshot.variantQuotes = vqs.map((v) => {
-      const nk = quoteDeckBuilder.normalizeTemplateVariantKey(v.tierKey || v.tierTitle) || v.tierKey;
-      const edit = byKey[nk] || byKey[v.tierKey];
-      const nextComm = edit
-        ? recalculateVariantCommercial(v.commercial || {}, edit)
-        : recalculateVariantCommercial(v.commercial || {});
-      return Object.assign({}, v, {
-        commercial: nextComm,
-        grandTotal: nextComm.grandTotal
-      });
+    const existingVqs = Array.isArray(rec.quoteSnapshot.variantQuotes) ? rec.quoteSnapshot.variantQuotes : [];
+    const existingAvail = Array.isArray(rec.quoteSnapshot.availableVariantQuotes) ? rec.quoteSnapshot.availableVariantQuotes : [];
+
+    const candidateByKey = {};
+    existingAvail.forEach((v) => {
+      const nk = canonicalVariantKey(v);
+      if (nk && !candidateByKey[nk]) candidateByKey[nk] = v;
+    });
+    existingVqs.forEach((v) => {
+      const nk = canonicalVariantKey(v);
+      if (nk) candidateByKey[nk] = v;
     });
 
-    // Keep allVariantsPricing side-reference totals synchronized with approved variant totals
+    const hasExplicitSelection = Boolean(body.replaceVariants) || Array.isArray(body.selectedVariantKeys);
+    let nextVariantQuotes;
+
+    if (hasExplicitSelection) {
+      const requestedRaw = Array.isArray(body.selectedVariantKeys)
+        ? body.selectedVariantKeys
+        : discountsList.map((d) => d && d.tierKey).filter(Boolean);
+      const seenKeys = new Set();
+      const chosen = [];
+      for (const rk of requestedRaw) {
+        const nk = canonicalVariantKey(rk);
+        if (!nk || seenKeys.has(nk)) continue;
+        const cand = candidateByKey[nk];
+        if (!cand) continue;
+        seenKeys.add(nk);
+        const edit = byKey[nk] || byKey[cand.tierKey];
+        const nextComm = edit
+          ? recalculateVariantCommercial(cand.commercial || {}, edit)
+          : recalculateVariantCommercial(cand.commercial || {});
+        const updatedCand = Object.assign({}, cand, {
+          commercial: nextComm,
+          grandTotal: nextComm.grandTotal
+        });
+        candidateByKey[nk] = updatedCand;
+        chosen.push(updatedCand);
+      }
+      if (!chosen.length) {
+        throw makeError('Please keep at least one variant selected in the quotation before approving.', 400);
+      }
+      chosen.sort((a, b) => getVariantSortRank(a) - getVariantSortRank(b));
+      nextVariantQuotes = chosen;
+    } else {
+      nextVariantQuotes = existingVqs.map((v) => {
+        const nk = canonicalVariantKey(v) || v.tierKey;
+        const edit = byKey[nk] || byKey[v.tierKey];
+        const nextComm = edit
+          ? recalculateVariantCommercial(v.commercial || {}, edit)
+          : recalculateVariantCommercial(v.commercial || {});
+        const updatedV = Object.assign({}, v, {
+          commercial: nextComm,
+          grandTotal: nextComm.grandTotal
+        });
+        if (nk) candidateByKey[nk] = updatedV;
+        return updatedV;
+      });
+    }
+
+    rec.quoteSnapshot.variantQuotes = nextVariantQuotes;
+    rec.quoteSnapshot.availableVariantQuotes = Object.values(candidateByKey).sort(
+      (a, b) => getVariantSortRank(a) - getVariantSortRank(b)
+    );
+    rec.selectedTiers = nextVariantQuotes.map((v) => v.tierTitle || v.tierKey);
+
+    // Keep allVariantsPricing side-reference totals & selected flags synchronized with approved variant selection
     if (Array.isArray(rec.quoteSnapshot.allVariantsPricing) && rec.quoteSnapshot.allVariantsPricing.length) {
-      const updatedTotalsByKey = {};
+      const selectedTotalsByKey = {};
       rec.quoteSnapshot.variantQuotes.forEach((vq) => {
-        const nk = quoteDeckBuilder.normalizeTemplateVariantKey(vq.tierKey || vq.tierTitle) || vq.tierKey;
-        if (nk) updatedTotalsByKey[nk] = Math.round(Number(vq.grandTotal || 0));
+        const nk = canonicalVariantKey(vq) || vq.tierKey;
+        if (nk) selectedTotalsByKey[nk] = Math.round(Number(vq.grandTotal || 0));
       });
       rec.quoteSnapshot.allVariantsPricing = rec.quoteSnapshot.allVariantsPricing.map((av) => {
-        const nk = quoteDeckBuilder.normalizeTemplateVariantKey(av.tierKey || av.tierTitle) || av.tierKey;
-        if (nk && updatedTotalsByKey[nk] !== undefined) {
-          return Object.assign({}, av, { grandTotal: updatedTotalsByKey[nk], selected: true });
+        const nk = canonicalVariantKey(av) || av.tierKey;
+        if (nk && selectedTotalsByKey[nk] !== undefined) {
+          return Object.assign({}, av, { grandTotal: selectedTotalsByKey[nk], selected: true });
         }
-        return av;
+        const cand = nk ? candidateByKey[nk] : null;
+        return Object.assign({}, av, {
+          grandTotal: cand ? Math.round(Number(cand.grandTotal || av.grandTotal || 0)) : Math.round(Number(av.grandTotal || 0)),
+          selected: false
+        });
       });
     }
 
     const nowIso = new Date().toISOString();
     const approvedBy = String(body.approvedBy || 'Business Head').trim().slice(0, 120) || 'Business Head';
     const approvalRemarks = String(body.approvalRemarks || '').trim().slice(0, 400);
+    const varNamesSummary = nextVariantQuotes.map((v) => v.tierTitle || v.tierKey).join(', ');
 
     rec.securitySettings = Object.assign({}, rec.securitySettings || {}, {
       watermarkEnabled: false,
@@ -1063,7 +1202,7 @@ class ClientQuoteService {
       event: 'head_approved',
       at: nowIso,
       ip: maskIp(ip),
-      detail: `Approved by ${approvedBy}${approvalRemarks ? ' — ' + approvalRemarks.slice(0, 60) : ''}`
+      detail: `Approved by ${approvedBy} (${varNamesSummary})${approvalRemarks ? ' — ' + approvalRemarks.slice(0, 60) : ''}`
     });
     if (rec.accessLogs.length > MAX_AUDIT_LOGS) rec.accessLogs = rec.accessLogs.slice(-MAX_AUDIT_LOGS);
 

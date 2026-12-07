@@ -221,7 +221,6 @@
       var sp2 = new THREE.Mesh(new THREE.BoxGeometry(8, 8, 100), trivetMat);
       sp1.position.set(bx, hobH + 8, bZ);
       sp2.position.set(bx, hobH + 8, bZ);
-      sp1.castShadow = true; sp2.castShadow = true;
       hobGroup.add(sp1); hobGroup.add(sp2);
     });
 
@@ -939,7 +938,7 @@
       var sm = new THREE.MeshStandardMaterial({
         color: 0xFFFBEB,
         emissive: 0xFDE68A,
-        emissiveIntensity: 0.9,
+        emissiveIntensity: 1.35,
         roughness: 0.3
       });
       sm.userData = sm.userData || {};
@@ -950,15 +949,6 @@
     stripMesh.position.set(0, 2, -10);
     group.add(stripMesh);
 
-    // Downward warm task light (disabled in WebGL shader loop when spotlightIntensity == 0)
-    if (typeof THREE.PointLight !== 'undefined') {
-      var curMult = (typeof window !== 'undefined' && window.spotlightIntensity !== undefined) ? parseFloat(window.spotlightIntensity) : 0;
-      var pLight = new THREE.PointLight(0xFFE8C4, curMult > 0 ? 0.42 * curMult : 0, 1200, 2);
-      pLight.visible = (curMult > 0);
-      pLight.userData = { isDownlight: true, baseIntensity: 0.42 };
-      pLight.position.set(0, -10, -10);
-      group.add(pLight);
-    }
     return group;
   };
 
@@ -1673,6 +1663,7 @@
     var rooms = floorData.rooms || [];
     var furniture = floorData.furniture || [];
     var stairs = (floorData && floorData.stairs) || [];
+    var lights = (floorData && floorData.lights) || [];
     this._activeBuildRooms = rooms;
 
     // Room Isolation Mode: select a particular room and view strictly that room's 4 enclosing walls & contents
@@ -1691,6 +1682,10 @@
       walls = isoArch.walls;
       openings = isoArch.openings;
       stairs = isoArch.stairs;
+      lights = lights.filter(function (lt) {
+        if (!lt || !lt.pos) return false;
+        return Core.Vec2.pointInPolygon(lt.pos, roomPoly);
+      });
       floorGroup.userData.isolatedWalls = walls;
 
       // 3. Isolate furniture inside target room
@@ -1757,6 +1752,17 @@
       var stairMeshGroup = this.buildStaircaseMesh(stairObj);
       if (stairMeshGroup) {
         floorGroup.add(stairMeshGroup);
+      }
+    }
+
+    // 2c. Build User-Placed Architectural Lighting Fixtures in 3D
+    if (typeof this.buildLightFixtureMesh === 'function') {
+      for (var lIdx = 0; lIdx < lights.length; lIdx++) {
+        var lightObj = lights[lIdx];
+        var lightMeshGroup = this.buildLightFixtureMesh(lightObj);
+        if (lightMeshGroup) {
+          floorGroup.add(lightMeshGroup);
+        }
       }
     }
 
@@ -2410,7 +2416,6 @@
         var hFront = new THREE.Mesh(handleGeo, handleMat);
         hFront.position.set(hX, leafH * 0.48, leafThick / 2 + 12);
         hFront.rotation.x = Math.PI / 2;
-        hFront.castShadow = true;
         hFront.userData = { isDoorClosedView: true };
         dg.add(hFront);
 
@@ -2500,7 +2505,6 @@
     var handleMesh = new THREE.Mesh(handleGeo, handleMat);
     handleMesh.position.set(handleX, leafH * 0.48, leafThick / 2 + 12);
     handleMesh.rotation.x = Math.PI / 2;
-    handleMesh.castShadow = true;
     handleMesh.userData = { isDoorClosedView: true };
     dg.add(handleMesh);
 
@@ -2638,14 +2642,12 @@
         var mulVGeo = new THREE.BoxGeometry(28, innerH, frameD * 0.7);
         var mulVMesh = new THREE.Mesh(mulVGeo, this.materials.windowFrame);
         mulVMesh.position.set(width / 2, height / 2, 0);
-        mulVMesh.castShadow = true;
         wg.add(mulVMesh);
       }
       if (height > 1200) {
         var mulHGeo = new THREE.BoxGeometry(innerW, 24, frameD * 0.7);
         var mulHMesh = new THREE.Mesh(mulHGeo, this.materials.windowFrame);
         mulHMesh.position.set(width / 2, height * 0.65, 0);
-        mulHMesh.castShadow = true;
         wg.add(mulHMesh);
       }
     }
@@ -3172,12 +3174,17 @@
   ArchitecturalRenderer._laminateMatCache = ArchitecturalRenderer._laminateMatCache || {};
   ArchitecturalRenderer.resolveLaminateMaterial = function (matFin, defaultColor, isGlossOverride) {
     if (typeof THREE === 'undefined') return null;
+    var pbrCfg = (matFin && typeof matFin === 'object') ? matFin : {};
     var str = (matFin && typeof matFin === 'object') ? String(matFin.finish || matFin.name || matFin.code || matFin.woodType || '') : String(matFin || '');
     str = str.toLowerCase();
-    var colSource = (matFin && typeof matFin === 'object' && matFin.color) ? matFin.color : (typeof matFin === 'string' ? matFin : (matFin && matFin.finish));
+    var colSource = pbrCfg.color ? pbrCfg.color : (typeof matFin === 'string' ? matFin : (pbrCfg.finish));
     var threeCol = ArchitecturalRenderer.resolveFinishColor(colSource, defaultColor || 0xEDEBE4);
-    var isGloss = !!isGlossOverride || str.indexOf('gloss') !== -1;
-    var isWood = str.indexOf('wood') !== -1 ||
+    var pbrPreset = String(pbrCfg.pbrFinish || pbrCfg.finishType || 'auto').toLowerCase();
+    var isMetallic = (pbrPreset === 'metallic' || str.indexOf('metal') !== -1 || str.indexOf('brass') !== -1 || str.indexOf('champagne') !== -1 || str.indexOf('steel') !== -1 || str.indexOf('copper') !== -1);
+    var isGloss = (pbrPreset === 'gloss') || (pbrPreset === 'auto' && (!!isGlossOverride || str.indexOf('gloss') !== -1 || str.indexOf('acrylic') !== -1));
+    var isSatin = (pbrPreset === 'satin');
+    var isWood = (pbrPreset === 'wood') || (pbrPreset === 'auto' && (
+      str.indexOf('wood') !== -1 ||
       str.indexOf('walnut') !== -1 ||
       str.indexOf('teak') !== -1 ||
       str.indexOf('oak') !== -1 ||
@@ -3186,19 +3193,35 @@
       str.indexOf('3411') !== -1 ||
       str.indexOf('2204') !== -1 ||
       str.indexOf('2210') !== -1 ||
-      str.indexOf('4402') !== -1;
+      str.indexOf('4402') !== -1));
 
-    if (typeof window !== 'undefined' && Array.isArray(window.LAMINATES)) {
+    var lamFinishLookup = pbrCfg.finish || matFin;
+    if (pbrPreset === 'auto' && typeof window !== 'undefined' && Array.isArray(window.LAMINATES)) {
       var lamItem = window.LAMINATES.find(function (it) {
-        return it.code === matFin || it.name === matFin || String(matFin).indexOf(it.code) !== -1;
+        return it.code === lamFinishLookup || it.name === lamFinishLookup || String(lamFinishLookup).indexOf(it.code) !== -1;
       });
       if (lamItem && lamItem.kind === 'wood') isWood = true;
       if (lamItem && lamItem.kind === 'gloss') isGloss = true;
+      if (lamItem && lamItem.kind === 'metallic') isMetallic = true;
     }
+    if (pbrPreset === 'matte') {
+      isGloss = false; isSatin = false; isMetallic = false; isWood = false;
+    }
+
+    var ovRough = (pbrCfg.roughness !== undefined && pbrCfg.roughness !== null && isFinite(parseFloat(pbrCfg.roughness)))
+      ? Math.max(0.02, Math.min(1.0, parseFloat(pbrCfg.roughness))) : null;
+    var ovMetal = (pbrCfg.metalness !== undefined && pbrCfg.metalness !== null && isFinite(parseFloat(pbrCfg.metalness)))
+      ? Math.max(0.0, Math.min(1.0, parseFloat(pbrCfg.metalness))) : null;
+    var ovClearcoat = (pbrCfg.clearcoat !== undefined && pbrCfg.clearcoat !== null && isFinite(parseFloat(pbrCfg.clearcoat)))
+      ? Math.max(0.0, Math.min(1.0, parseFloat(pbrCfg.clearcoat))) : null;
 
     var isDesignMode = (typeof window !== 'undefined' && window.orbixRenderMode === 'design');
     var colorHex = (threeCol && typeof threeCol.getHex === 'function') ? threeCol.getHex() : (threeCol || 0);
-    var cacheKey = str + '_' + colorHex + '_' + (isGloss ? '1' : '0') + '_' + (isWood ? '1' : '0') + '_' + (isDesignMode ? 'd' : 'r');
+    var cacheKey = str + '_' + colorHex + '_' + pbrPreset + '_' +
+      (ovRough !== null ? ovRough.toFixed(2) : 'x') + '_' +
+      (ovMetal !== null ? ovMetal.toFixed(2) : 'x') + '_' +
+      (ovClearcoat !== null ? ovClearcoat.toFixed(2) : 'x') + '_' +
+      (isGloss ? '1' : '0') + '_' + (isWood ? '1' : '0') + '_' + (isMetallic ? '1' : '0') + '_' + (isDesignMode ? 'd' : 'r');
 
     if (ArchitecturalRenderer._laminateMatCache[cacheKey]) {
       return ArchitecturalRenderer._laminateMatCache[cacheKey];
@@ -3208,8 +3231,8 @@
     if (isDesignMode) {
       var dMat = new THREE.MeshStandardMaterial({
         color: threeCol,
-        roughness: isGloss ? 0.25 : 0.70,
-        metalness: 0.0
+        roughness: ovRough !== null ? ovRough : (isGloss ? 0.25 : (isMetallic ? 0.30 : 0.70)),
+        metalness: ovMetal !== null ? ovMetal : (isMetallic ? 0.85 : 0.0)
       });
       dMat.userData = dMat.userData || {};
       dMat.userData.isSharedCachedMaterial = true;
@@ -3222,19 +3245,45 @@
     };
     var usePhysicalMat = false;
 
-    if (isGloss) {
+    if (isMetallic || (ovMetal !== null && ovMetal >= 0.45)) {
+      // Brushed Architectural Metal / Brass / Champagne / Anodized Laminate
+      usePhysicalMat = (typeof THREE.MeshPhysicalMaterial === 'function');
+      var mRough = ovRough !== null ? ovRough : 0.24;
+      matOpts.roughness = mRough;
+      matOpts.metalness = ovMetal !== null ? ovMetal : 0.88;
+      matOpts.clearcoat = ovClearcoat !== null ? ovClearcoat : 0.18;
+      matOpts.clearcoatRoughness = Math.min(0.4, mRough * 0.8);
+      matOpts.envMapIntensity = 1.35;
+      var metalBump = ArchitecturalRenderer.createWoodGrainBumpTexture ? ArchitecturalRenderer.createWoodGrainBumpTexture() : null;
+      if (metalBump) {
+        matOpts.bumpMap = metalBump;
+        matOpts.bumpScale = 0.012;
+      }
+    } else if (isGloss) {
       // Luxury High Gloss Acrylic / PU Finish (needs MeshPhysicalMaterial for real clearcoat highlight)
       usePhysicalMat = (typeof THREE.MeshPhysicalMaterial === 'function');
-      matOpts.roughness = 0.04;
-      matOpts.metalness = 0.05;
-      matOpts.clearcoat = 1.0;
-      matOpts.clearcoatRoughness = 0.03;
+      matOpts.roughness = ovRough !== null ? ovRough : 0.05;
+      matOpts.metalness = ovMetal !== null ? ovMetal : 0.04;
+      matOpts.clearcoat = ovClearcoat !== null ? ovClearcoat : 1.0;
+      matOpts.clearcoatRoughness = Math.max(0.02, matOpts.roughness * 0.6);
       matOpts.reflectivity = 0.92;
       matOpts.envMapIntensity = 1.40;
+    } else if (isSatin) {
+      // Silk / Satin Soft-Sheen Architectural Finish
+      usePhysicalMat = (typeof THREE.MeshPhysicalMaterial === 'function');
+      matOpts.roughness = ovRough !== null ? ovRough : 0.34;
+      matOpts.metalness = ovMetal !== null ? ovMetal : 0.03;
+      matOpts.clearcoat = ovClearcoat !== null ? ovClearcoat : 0.28;
+      matOpts.clearcoatRoughness = 0.24;
+      matOpts.envMapIntensity = 1.05;
     } else if (isWood) {
-      // Natural Timber Grain with Micro Bump & Roughness Variation (fast MeshStandardMaterial shader)
-      matOpts.roughness = 0.50;
-      matOpts.metalness = 0.02;
+      // Natural Timber Grain with Micro Bump & Roughness Variation
+      matOpts.roughness = ovRough !== null ? ovRough : 0.50;
+      matOpts.metalness = ovMetal !== null ? ovMetal : 0.02;
+      if (ovClearcoat !== null && ovClearcoat > 0.05 && typeof THREE.MeshPhysicalMaterial === 'function') {
+        usePhysicalMat = true;
+        matOpts.clearcoat = ovClearcoat;
+      }
       matOpts.envMapIntensity = 0.92;
 
       var woodTex = ArchitecturalRenderer.createWoodLaminateTexture(threeCol, str);
@@ -3246,11 +3295,19 @@
         matOpts.roughnessMap = woodBump;
       }
     } else {
-      // Velvety Architectural Matte Laminate (fast MeshStandardMaterial shader with micro-texture)
+      // Velvety Architectural Matte Laminate (or user-tuned PBR matte/semi-gloss)
       var matteBump = ArchitecturalRenderer.createMatteMicroTexture ? ArchitecturalRenderer.createMatteMicroTexture() : null;
-      matOpts.roughness = 0.56;
-      matOpts.metalness = 0.02;
-      matOpts.envMapIntensity = 0.88;
+      matOpts.roughness = ovRough !== null ? ovRough : 0.62;
+      matOpts.metalness = ovMetal !== null ? ovMetal : 0.02;
+      if (ovClearcoat !== null && ovClearcoat > 0.05 && typeof THREE.MeshPhysicalMaterial === 'function') {
+        usePhysicalMat = true;
+        matOpts.clearcoat = ovClearcoat;
+      } else if (ovRough !== null && ovRough < 0.22 && typeof THREE.MeshPhysicalMaterial === 'function') {
+        usePhysicalMat = true;
+        matOpts.clearcoat = 0.75;
+        matOpts.clearcoatRoughness = Math.max(0.03, ovRough * 0.7);
+      }
+      matOpts.envMapIntensity = 0.90;
       if (matteBump) {
         matOpts.bumpMap = matteBump;
         matOpts.bumpScale = 0.008;
@@ -3403,66 +3460,74 @@
 
     var hGroup = new THREE.Group();
     var len = Math.min(maxLen || 160, 220);
+    if (!ArchitecturalRenderer._handleGeoCache) ArchitecturalRenderer._handleGeoCache = {};
+    var gCache = ArchitecturalRenderer._handleGeoCache;
+    var cachedGeo = function (key, makeFn) {
+      if (!gCache[key]) {
+        var g = makeFn();
+        if (g) {
+          g.userData = g.userData || {};
+          g.userData.isSharedCachedGeometry = true;
+        }
+        gCache[key] = g;
+      }
+      return gCache[key];
+    };
 
     if (ht === 'knob') {
-      var knobGeo = new THREE.CylinderGeometry(12, 10, 16, 16);
+      var knobGeo = cachedGeo('knob', function () { return new THREE.CylinderGeometry(12, 10, 16, 16); });
       var knobMesh = new THREE.Mesh(knobGeo, handleMat);
       knobMesh.rotation.x = Math.PI / 2;
       knobMesh.position.z = 8;
-      knobMesh.castShadow = true;
       hGroup.add(knobMesh);
 
-      var stemGeo = new THREE.CylinderGeometry(4.5, 4.5, 8, 12);
+      var stemGeo = cachedGeo('knob_stem', function () { return new THREE.CylinderGeometry(4.5, 4.5, 8, 12); });
       var stemMesh = new THREE.Mesh(stemGeo, handleMat);
       stemMesh.rotation.x = Math.PI / 2;
       stemMesh.position.z = 2;
       hGroup.add(stemMesh);
     } else if (ht === 'tbar') {
-      var barGeo = new THREE.CylinderGeometry(5.5, 5.5, 50, 12);
+      var barGeo = cachedGeo('tbar', function () { return new THREE.CylinderGeometry(5.5, 5.5, 50, 12); });
       var barMesh = new THREE.Mesh(barGeo, handleMat);
       if (!isVertical) barMesh.rotation.z = Math.PI / 2;
       barMesh.position.z = 15;
-      barMesh.castShadow = true;
       hGroup.add(barMesh);
 
-      var stemGeo2 = new THREE.CylinderGeometry(4.5, 4.5, 14, 12);
+      var stemGeo2 = cachedGeo('tbar_stem', function () { return new THREE.CylinderGeometry(4.5, 4.5, 14, 12); });
       var stemMesh2 = new THREE.Mesh(stemGeo2, handleMat);
       stemMesh2.rotation.x = Math.PI / 2;
       stemMesh2.position.z = 7;
       hGroup.add(stemMesh2);
     } else if (ht === 'edge') {
-      var ew = isVertical ? 10 : len;
-      var eh = isVertical ? len : 8;
-      var edgeGeo = new THREE.BoxGeometry(ew, eh, 22);
+      var ew = isVertical ? 10 : Math.round(len);
+      var eh = isVertical ? Math.round(len) : 8;
+      var edgeGeo = cachedGeo('edge|' + ew + '|' + eh, function () { return new THREE.BoxGeometry(ew, eh, 22); });
       var edgeMesh = new THREE.Mesh(edgeGeo, handleMat);
       edgeMesh.position.z = 4;
-      edgeMesh.castShadow = true;
       hGroup.add(edgeMesh);
     } else if (ht === 'gprof' || ht === 'jprof' || ht === 'gola' || ht === 'profile') {
-      var pw = isVertical ? 8 : (len * 1.5);
-      var ph = isVertical ? (len * 1.5) : 8;
-      var profGeo = new THREE.BoxGeometry(pw, ph, 14);
+      var pw = isVertical ? 8 : Math.round(len * 1.5);
+      var ph = isVertical ? Math.round(len * 1.5) : 8;
+      var profGeo = cachedGeo('prof|' + pw + '|' + ph, function () { return new THREE.BoxGeometry(pw, ph, 14); });
       var profMesh = new THREE.Mesh(profGeo, handleMat);
       profMesh.position.z = 2;
       hGroup.add(profMesh);
     } else if (ht === 'cup') {
-      var cupGeo = new THREE.CylinderGeometry(18, 18, 12, 16, 1, false, 0, Math.PI);
+      var cupGeo = cachedGeo('cup', function () { return new THREE.CylinderGeometry(18, 18, 12, 16, 1, false, 0, Math.PI); });
       var cupMesh = new THREE.Mesh(cupGeo, handleMat);
       cupMesh.rotation.x = Math.PI / 2;
       cupMesh.position.z = 8;
-      cupMesh.castShadow = true;
       hGroup.add(cupMesh);
     } else {
       // Standard Bar Pull / IBH
-      var bw = isVertical ? 12 : len;
-      var bh = isVertical ? len : 12;
-      var mainBarGeo = new THREE.BoxGeometry(bw, bh, 12);
+      var bw = isVertical ? 12 : Math.round(len);
+      var bh = isVertical ? Math.round(len) : 12;
+      var mainBarGeo = cachedGeo('bar|' + bw + '|' + bh, function () { return new THREE.BoxGeometry(bw, bh, 12); });
       var mainBarMesh = new THREE.Mesh(mainBarGeo, handleMat);
       mainBarMesh.position.z = 14;
-      mainBarMesh.castShadow = true;
       hGroup.add(mainBarMesh);
 
-      var footGeo = new THREE.CylinderGeometry(4, 4, 12, 10);
+      var footGeo = cachedGeo('bar_foot', function () { return new THREE.CylinderGeometry(4, 4, 12, 10); });
       var foot1 = new THREE.Mesh(footGeo, handleMat);
       foot1.rotation.x = Math.PI / 2;
       var foot2 = new THREE.Mesh(footGeo, handleMat);
@@ -5490,7 +5555,6 @@
         ].forEach(function (lp) {
           var lm = new THREE.Mesh(legGeo, legMat);
           lm.position.set(lp[0], actualPlinthH / 2, lp[1]);
-          lm.castShadow = true;
           lm.userData = { isFurniturePart: true, parentGroup: fg, furnitureId: furn.id };
           fg.add(lm);
         });
@@ -5754,14 +5818,14 @@
     // 5. Oven Support Shelf (Bottom support at Y = plinthH + bottomH)
     var ovenBotShelf = new THREE.Mesh(new THREE.BoxGeometry(innerW, 18, innerD), carcassMat);
     ovenBotShelf.position.set(0, plinthH + bottomH - 9, -10);
-    ovenBotShelf.castShadow = true; ovenBotShelf.receiveShadow = true;
+    ovenBotShelf.receiveShadow = true;
     ovenBotShelf.userData = { isFurniturePart: true, parentGroup: fg, furnitureId: furn.id };
     fg.add(ovenBotShelf);
 
     // 6. Oven Top Shelf (Top divider at Y = plinthH + bottomH + ovenH)
     var ovenTopShelf = new THREE.Mesh(new THREE.BoxGeometry(innerW, 18, innerD), carcassMat);
     ovenTopShelf.position.set(0, plinthH + bottomH + ovenH - 9, -10);
-    ovenTopShelf.castShadow = true; ovenTopShelf.receiveShadow = true;
+    ovenTopShelf.receiveShadow = true;
     ovenTopShelf.userData = { isFurniturePart: true, parentGroup: fg, furnitureId: furn.id };
     fg.add(ovenTopShelf);
 
@@ -6133,6 +6197,120 @@
     return sg;
   };
 
+  ArchitecturalRenderer.prototype.buildLightFixtureMesh = function (lightObj) {
+    if (!lightObj || !lightObj.pos || typeof THREE === 'undefined') return null;
+    var lg = new THREE.Group();
+    lg.name = 'LightFixture_' + lightObj.id;
+    var lType = lightObj.type || 'spot';
+    var elev = (lightObj.elevation !== undefined && isFinite(parseFloat(lightObj.elevation))) ? parseFloat(lightObj.elevation) : 2760;
+    var enabled = lightObj.enabled !== false;
+    var inten = enabled ? Math.max(0, parseFloat(lightObj.intensity) || 1.6) : 0;
+    var dist = Math.max(800, parseFloat(lightObj.distance) || 4500);
+    var angleRad = Math.max(15, Math.min(85, parseFloat(lightObj.angleDeg) || 60)) * Math.PI / 180;
+    var colHexStr = lightObj.color || (Core.kelvinToHex ? Core.kelvinToHex(lightObj.kelvin || 3000) : '#FFE8C4');
+    var lightColor = new THREE.Color(colHexStr);
+
+    var housingMat = new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.35, metalness: 0.75 });
+    var lensMat = new THREE.MeshStandardMaterial({
+      color: lightColor,
+      emissive: enabled ? lightColor : new THREE.Color(0x000000),
+      emissiveIntensity: enabled ? 1.65 : 0.0,
+      roughness: 0.25
+    });
+
+    if (lType === 'area_fill') {
+      var panelW = Math.max(400, parseFloat(lightObj.width) || 1400);
+      var panelFrame = new THREE.Mesh(new THREE.BoxGeometry(panelW, 14, 320), housingMat);
+      panelFrame.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      lg.add(panelFrame);
+      var panelLens = new THREE.Mesh(new THREE.BoxGeometry(panelW - 24, 6, 290), lensMat);
+      panelLens.position.y = -6;
+      panelLens.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      lg.add(panelLens);
+
+      if (typeof THREE.PointLight !== 'undefined') {
+        var areaPt = new THREE.PointLight(lightColor, inten * 1.15, Math.max(6000, dist), 1.0);
+        areaPt.visible = enabled && inten > 0;
+        areaPt.position.set(0, -120, 0);
+        areaPt.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
+        lg.add(areaPt);
+      }
+    } else if (lType === 'linear_led') {
+      var barW = Math.max(200, parseFloat(lightObj.width) || 1200);
+      var channel = new THREE.Mesh(new THREE.BoxGeometry(barW, 18, 28), housingMat);
+      channel.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      lg.add(channel);
+      var diffuser = new THREE.Mesh(new THREE.BoxGeometry(barW - 12, 6, 20), lensMat);
+      diffuser.position.y = -8;
+      diffuser.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      lg.add(diffuser);
+
+      if (typeof THREE.PointLight !== 'undefined') {
+        var pt = new THREE.PointLight(lightColor, inten, dist, 1.0);
+        pt.visible = enabled && inten > 0;
+        pt.position.set(0, -40, 0);
+        pt.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
+        lg.add(pt);
+      }
+    } else if (lType === 'pendant') {
+      var cordH = Math.max(50, 2800 - elev);
+      var canopy = new THREE.Mesh(new THREE.CylinderGeometry(45, 45, 16, 16), housingMat);
+      canopy.position.y = cordH;
+      lg.add(canopy);
+      var cord = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, cordH, 8), housingMat);
+      cord.position.y = cordH / 2;
+      lg.add(cord);
+      var shade = new THREE.Mesh(new THREE.CylinderGeometry(75, 135, 150, 24, 1, false), housingMat);
+      shade.position.y = 40;
+      lg.add(shade);
+      var bulb = new THREE.Mesh(new THREE.CylinderGeometry(42, 42, 32, 16), lensMat);
+      bulb.position.y = -20;
+      lg.add(bulb);
+
+      lg.traverse(function (c) {
+        if (c.isMesh) c.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      });
+      if (typeof THREE.PointLight !== 'undefined') {
+        var pLight = new THREE.PointLight(lightColor, inten, dist, 1.0);
+        pLight.visible = enabled && inten > 0;
+        pLight.position.set(0, -55, 0);
+        pLight.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
+        lg.add(pLight);
+      }
+    } else {
+      // 'spot' or 'wall_sconce'
+      var trim = new THREE.Mesh(new THREE.CylinderGeometry(52, 52, 14, 18), housingMat);
+      var lens = new THREE.Mesh(new THREE.CylinderGeometry(38, 38, 6, 18), lensMat);
+      lens.position.y = -5;
+      trim.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      lens.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      lg.add(trim);
+      lg.add(lens);
+
+      if (typeof THREE.SpotLight !== 'undefined') {
+        var spot = new THREE.SpotLight(lightColor, inten, dist, angleRad, 0.85, 1.0);
+        spot.visible = enabled && inten > 0;
+        spot.position.set(0, -20, 0);
+        spot.target.position.set(0, -2400, (lType === 'wall_sconce' ? 450 : 0));
+        spot.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
+        lg.add(spot);
+        lg.add(spot.target);
+      }
+    }
+
+    lg.position.set(lightObj.pos.x, elev, lightObj.pos.y);
+    lg.rotation.y = -(lightObj.rotY || 0);
+    lg.userData = {
+      isPlacedLight: true,
+      isFurniture: true,
+      isFurnitureGroup: true,
+      furnitureId: lightObj.id,
+      lightId: lightObj.id,
+      light: lightObj
+    };
+    return lg;
+  };
+
   ArchitecturalRenderer.prototype.buildRollingShutterCabinetMesh = function (furn, fg, dims, carcassMat, counterMat) {
     var W = dims.W || 600;
     var H = dims.H || 1200;
@@ -6183,7 +6361,7 @@
       var shelfY = shi * (H / (numShelves + 1));
       var sMesh = new THREE.Mesh(shelfGeo, boxMat);
       sMesh.position.set(0, shelfY, -10);
-      sMesh.castShadow = true; sMesh.receiveShadow = true;
+      sMesh.receiveShadow = true;
       sMesh.userData = { isFurniturePart: true, parentGroup: fg, furnitureId: furn.id };
       fg.add(sMesh);
     }
@@ -6245,7 +6423,7 @@
       var slatY = 18 + k * (slatH + slatGap) + slatH / 2;
       var slatMesh = new THREE.Mesh(slatGeo, slatMat);
       slatMesh.position.set(0, slatY, D / 2 - 7);
-      slatMesh.castShadow = true; slatMesh.receiveShadow = true;
+      slatMesh.receiveShadow = true;
       slatMesh.userData = {
         isFurniturePart: true,
         isShutter: true,
@@ -6269,7 +6447,6 @@
     var gripGeo = new THREE.BoxGeometry(slatW + 6, 36, 18);
     var gripMesh = new THREE.Mesh(gripGeo, gripMat);
     gripMesh.position.set(0, 36, D / 2 - 6);
-    gripMesh.castShadow = true;
     gripMesh.userData = {
       isFurniturePart: true,
       isShutter: true,
@@ -6382,13 +6559,23 @@
         (name && name.toLowerCase().indexOf('base') !== -1)
       );
 
-      // Carcass Materials (Resolves finish name, laminate code, or hex + rich wood grains)
+      // Carcass Materials (Resolves finish name, laminate code, hex + custom PBR finish/roughness/metalness)
       var carcassRaw = (furn.unitConfig && furn.unitConfig.carcass) ||
         (furn.materials && furn.materials.carcass && furn.materials.carcass.finish) ||
         furn.carcassColor ||
         'MDF 6601';
+      var carcassPbr = (furn.unitConfig && furn.unitConfig.carcassPbr) || (furn.materials && furn.materials.carcass) || null;
+      var carcassArg = (carcassPbr && (carcassPbr.pbrFinish || carcassPbr.roughness !== undefined || carcassPbr.metalness !== undefined))
+        ? {
+            finish: carcassRaw,
+            pbrFinish: carcassPbr.pbrFinish || 'auto',
+            roughness: carcassPbr.roughness,
+            metalness: carcassPbr.metalness,
+            clearcoat: carcassPbr.clearcoat
+          }
+        : carcassRaw;
       var carcassIsGloss = String(carcassRaw).toLowerCase().indexOf('gloss') !== -1;
-      var carcassMat = ArchitecturalRenderer.resolveLaminateMaterial(carcassRaw, 0xEDEBE4, carcassIsGloss);
+      var carcassMat = ArchitecturalRenderer.resolveLaminateMaterial(carcassArg, 0xEDEBE4, carcassIsGloss);
 
       // Door style & type
       var isGLUnit = /(^|\b|_|-|\s)gl(\b|_|-|\s|\d+|$)/i.test(String(name || '') + ' ' + String(furn.code || '') + ' ' + String(furn.id || ''));
@@ -6436,14 +6623,23 @@
       var innerW = dims.W - 36;
       var innerD = dims.D - 20;
 
-      // Helper: Material for individual shutter s (Prioritizes user's edited finish + rich wood grains)
+      // Helper: Material for individual shutter s (Prioritizes user's edited finish + per-unit PBR finish/roughness/metalness)
       function getShutterMaterial(sIdx) {
         var matFin = (furn.unitConfig && furn.unitConfig.shutterCol) ||
           (furn.materials && furn.materials.shutter && furn.materials.shutter.finish) ||
           (furn.shutterMaterials && furn.shutterMaterials[sIdx]) ||
           (furn.shutterColors && furn.shutterColors[sIdx]) ||
           'MDF 7707';
-
+        var shPbr = (furn.unitConfig && furn.unitConfig.shutterPbr) || (furn.materials && furn.materials.shutter) || null;
+        if (shPbr && (shPbr.pbrFinish || shPbr.roughness !== undefined || shPbr.metalness !== undefined)) {
+          return ArchitecturalRenderer.resolveLaminateMaterial({
+            finish: matFin,
+            pbrFinish: shPbr.pbrFinish || 'auto',
+            roughness: shPbr.roughness,
+            metalness: shPbr.metalness,
+            clearcoat: shPbr.clearcoat
+          }, 0x2E3F5C);
+        }
         return ArchitecturalRenderer.resolveLaminateMaterial(matFin, 0x2E3F5C);
       }
 
@@ -6673,7 +6869,7 @@
         var divGeo = new THREE.BoxGeometry(18, bodyH - 36, innerD - 10);
         var divMesh = new THREE.Mesh(divGeo, carcassMat);
         divMesh.position.set(dividerX, plinthH + bodyH / 2, -10);
-        divMesh.castShadow = true; divMesh.receiveShadow = true;
+        divMesh.receiveShadow = true;
         divMesh.userData = { isFurniturePart: true, parentGroup: fg, furnitureId: furn.id };
         fg.add(divMesh);
       }
@@ -6704,7 +6900,7 @@
           var topShelfGeo = new THREE.BoxGeometry(innerW, 18, innerD - 20);
           var topShelfMesh = new THREE.Mesh(topShelfGeo, carcassMat);
           topShelfMesh.position.set(0, topShelfY, -10);
-          topShelfMesh.castShadow = true; topShelfMesh.receiveShadow = true;
+          topShelfMesh.receiveShadow = true;
           topShelfMesh.userData = { isFurniturePart: true, parentGroup: fg, furnitureId: furn.id };
           fg.add(topShelfMesh);
         } else {
@@ -6713,7 +6909,7 @@
             var shelfGeo = new THREE.BoxGeometry(innerW, 18, innerD - 20);
             var shelfMesh = new THREE.Mesh(shelfGeo, carcassMat);
             shelfMesh.position.set(0, shelfY, -10);
-            shelfMesh.castShadow = true; shelfMesh.receiveShadow = true;
+            shelfMesh.receiveShadow = true;
             shelfMesh.userData = { isFurniturePart: true, parentGroup: fg, furnitureId: furn.id };
             fg.add(shelfMesh);
           }
@@ -6728,7 +6924,6 @@
         var rodMesh = new THREE.Mesh(rodGeo, rodMat);
         rodMesh.rotation.z = Math.PI / 2;
         rodMesh.position.set(0, plinthH + bodyH - 140, 0);
-        rodMesh.castShadow = true;
         rodMesh.userData = { isFurniturePart: true, parentGroup: fg, furnitureId: furn.id };
         fg.add(rodMesh);
 
@@ -6815,13 +7010,13 @@
           // Divider shelves above and below internal drawers
           var dShelfTop = new THREE.Mesh(new THREE.BoxGeometry(innerW, 18, innerD - 15), carcassMat);
           dShelfTop.position.set(0, drawerBaseY + totalDrawersH + 9, -10);
-          dShelfTop.castShadow = true; dShelfTop.receiveShadow = true;
+          dShelfTop.receiveShadow = true;
           dShelfTop.userData = { isFurniturePart: true, parentGroup: fg, furnitureId: furn.id };
           fg.add(dShelfTop);
 
           var dShelfBot = new THREE.Mesh(new THREE.BoxGeometry(innerW, 18, innerD - 15), carcassMat);
           dShelfBot.position.set(0, drawerBaseY - 9, -10);
-          dShelfBot.castShadow = true; dShelfBot.receiveShadow = true;
+          dShelfBot.receiveShadow = true;
           dShelfBot.userData = { isFurniturePart: true, parentGroup: fg, furnitureId: furn.id };
           fg.add(dShelfBot);
 
@@ -6829,7 +7024,7 @@
           if (isInternalSideBySide) {
             var dPart = new THREE.Mesh(new THREE.BoxGeometry(18, drawerH + 6, innerD - 15), carcassMat);
             dPart.position.set(0, drawerCenterY, -10);
-            dPart.castShadow = true; dPart.receiveShadow = true;
+            dPart.receiveShadow = true;
             dPart.userData = { isFurniturePart: true, parentGroup: fg, furnitureId: furn.id };
             fg.add(dPart);
           }
@@ -7783,6 +7978,16 @@
         var transmission = (typeof mat.transmission === 'number') ? parseFloat(mat.transmission.toFixed(3)) : 0.0;
         var ior = (typeof mat.ior === 'number') ? parseFloat(mat.ior.toFixed(3)) : 1.45;
         var clearcoat = (typeof mat.clearcoat === 'number') ? parseFloat(mat.clearcoat.toFixed(3)) : 0.0;
+        var clearcoatRoughness = (typeof mat.clearcoatRoughness === 'number') ? parseFloat(mat.clearcoatRoughness.toFixed(3)) : 0.08;
+        var emissiveCol = [0, 0, 0];
+        if (mat.emissive && typeof mat.emissive.r === 'number') {
+          emissiveCol = [
+            parseFloat(mat.emissive.r.toFixed(3)),
+            parseFloat(mat.emissive.g.toFixed(3)),
+            parseFloat(mat.emissive.b.toFixed(3))
+          ];
+        }
+        var emissiveIntensity = (typeof mat.emissiveIntensity === 'number') ? parseFloat(mat.emissiveIntensity.toFixed(3)) : 0.0;
 
         materials[matKey] = {
           name: mat.name || ('Material_' + Object.keys(materials).length),
@@ -7792,6 +7997,9 @@
           transmission: transmission,
           ior: ior,
           clearcoat: clearcoat,
+          clearcoatRoughness: clearcoatRoughness,
+          emissive: emissiveCol,
+          emissiveIntensity: emissiveIntensity,
           opacity: (typeof mat.opacity === 'number') ? mat.opacity : 1.0
         };
       }
@@ -7964,8 +8172,31 @@
       }
     });
 
+    var pLights = (project && project.plan && project.plan.lights) || [];
+    var customLights = pLights.filter(function (lt) { return lt && lt.pos && lt.enabled !== false; }).map(function (lt) {
+      var elevM = ((lt.elevation !== undefined && isFinite(parseFloat(lt.elevation))) ? parseFloat(lt.elevation) : 2760) / 1000;
+      return {
+        id: lt.id,
+        type: lt.type || 'spot',
+        name: lt.name || 'Light',
+        pos: [
+          parseFloat((lt.pos.x / 1000).toFixed(4)),
+          parseFloat((-lt.pos.y / 1000).toFixed(4)),
+          parseFloat(elevM.toFixed(4))
+        ],
+        kelvin: lt.kelvin || 3000,
+        color: lt.color || (Core.kelvinToHex ? Core.kelvinToHex(lt.kelvin || 3000) : '#FFE8C4'),
+        intensity: (lt.intensity !== undefined ? parseFloat(lt.intensity) : 1.6),
+        distance: parseFloat((((lt.distance || 4500)) / 1000).toFixed(3)),
+        angleDeg: lt.angleDeg || 60,
+        width: parseFloat((((lt.width || 1200)) / 1000).toFixed(3)),
+        rotY: lt.rotY || 0
+      };
+    });
+
+    var curTod = (typeof window !== 'undefined' && window.current3DTimeOfDay) ? window.current3DTimeOfDay : 'day';
     var cyclesExportData = {
-      version: '1.0',
+      version: '1.1',
       generator: 'Studio@IB Blender Cycles Exporter',
       timestamp: new Date().toISOString(),
       project: {
@@ -7978,12 +8209,15 @@
         engine: 'CYCLES'
       },
       lighting: {
+        timeOfDay: curTod,
         daylightPercent: (opts.daylightPercent !== undefined ? opts.daylightPercent : 20),
         interiorFillWatts: (opts.interiorFillWatts !== undefined ? opts.interiorFillWatts : 10),
-        exposureEV: (opts.exposureEV !== undefined ? opts.exposureEV : 0.0)
+        exposureEV: (opts.exposureEV !== undefined ? opts.exposureEV : 0.0),
+        customLights: customLights
       },
       camera: camData,
       windows: windows,
+      lights: customLights,
       materials: materials,
       objects: objects
     };

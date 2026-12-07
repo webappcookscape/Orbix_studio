@@ -1132,6 +1132,56 @@
     };
   }
 
+  function kelvinToHex(kelvin) {
+    var k = Math.max(1800, Math.min(9000, parseFloat(kelvin) || 3000));
+    var t = (k - 2700) / (6500 - 2700);
+    t = Math.max(0, Math.min(1, t));
+    // Warm 2700K (#FFD49E) -> Neutral 4000K (#FFF4E4) -> Crisp Daylight 6500K (#EAF4FF)
+    var r, g, b;
+    if (t <= 0.45) {
+      var lt = t / 0.45;
+      r = 255;
+      g = Math.round(212 + (244 - 212) * lt);
+      b = Math.round(158 + (228 - 158) * lt);
+    } else {
+      var ht = (t - 0.45) / 0.55;
+      r = Math.round(255 + (234 - 255) * ht);
+      g = 244;
+      b = Math.round(228 + (255 - 228) * ht);
+    }
+    var toHex = function (n) { var s = Math.max(0, Math.min(255, n)).toString(16); return s.length < 2 ? '0' + s : s; };
+    return '#' + toHex(r) + toHex(g) + toHex(b);
+  }
+
+  function createLightPlacement(opts) {
+    opts = opts || {};
+    var type = opts.type || 'spot'; // 'spot' | 'pendant' | 'linear_led' | 'wall_sconce' | 'area_fill'
+    var defaultName = type === 'pendant' ? 'Pendant Lamp'
+      : (type === 'linear_led' ? 'Linear Profile LED'
+        : (type === 'wall_sconce' ? 'Wall Sconce'
+          : (type === 'area_fill' ? 'Area Daylight / Cove Fill' : 'Recessed Spotlight')));
+    var defaultElev = (type === 'wall_sconce') ? 1900 : (type === 'pendant' ? 2350 : (type === 'area_fill' ? 2550 : 2760));
+    var defaultKelvin = (type === 'area_fill') ? 4500 : 3000;
+    var defaultDist = (type === 'area_fill') ? 7500 : 4500;
+    var defaultW = (type === 'area_fill') ? 1400 : 1200;
+    var kelvin = (opts.kelvin !== undefined && isFinite(parseFloat(opts.kelvin))) ? parseFloat(opts.kelvin) : defaultKelvin;
+    return {
+      id: opts.id || uid('light'),
+      type: type,
+      name: opts.name || defaultName,
+      pos: opts.pos ? { x: opts.pos.x, y: opts.pos.y } : { x: 0, y: 0 },
+      elevation: (opts.elevation !== undefined && isFinite(parseFloat(opts.elevation))) ? parseFloat(opts.elevation) : defaultElev,
+      rotY: opts.rotY || 0,
+      kelvin: kelvin,
+      color: opts.color || kelvinToHex(kelvin),
+      intensity: (opts.intensity !== undefined && isFinite(parseFloat(opts.intensity))) ? parseFloat(opts.intensity) : 1.6,
+      distance: (opts.distance !== undefined && isFinite(parseFloat(opts.distance))) ? parseFloat(opts.distance) : defaultDist,
+      angleDeg: (opts.angleDeg !== undefined && isFinite(parseFloat(opts.angleDeg))) ? parseFloat(opts.angleDeg) : 60,
+      width: (opts.width !== undefined && isFinite(parseFloat(opts.width))) ? parseFloat(opts.width) : defaultW,
+      enabled: opts.enabled !== false
+    };
+  }
+
   /* ─────────────────────────────────────────────────────────────────────────────
      Architectural Staircase Generation & Geometry Helpers
      Auto-calculates Start ➔ Turn (Landing) ➔ End (Ceiling Level) Steps
@@ -1625,7 +1675,8 @@
         openings: [],
         rooms: [],
         furniture: [],
-        stairs: []
+        stairs: [],
+        lights: []
       },
       rateCard: JSON.parse(JSON.stringify(DEFAULT_RATE_CARD)),
       quotationHistory: []
@@ -3297,8 +3348,9 @@
     if (!data.schemaVersion) {
       data.schemaVersion = '1.0.0';
     }
-    if (!data.plan) data.plan = { walls: [], openings: [], rooms: [], furniture: [], stairs: [] };
+    if (!data.plan) data.plan = { walls: [], openings: [], rooms: [], furniture: [], stairs: [], lights: [] };
     if (!data.plan.stairs) data.plan.stairs = [];
+    if (!data.plan.lights) data.plan.lights = [];
     if (!data.plan.floors || !Array.isArray(data.plan.floors) || data.plan.floors.length === 0) {
       data.plan.floors = [
         { id: 'ground', name: 'Ground Floor', level: 0, elevation: 0, isDefault: true }
@@ -8510,6 +8562,8 @@
     autoSplitWallAtJunctions: autoSplitWallAtJunctions,
     createStaircasePlacement: createStaircasePlacement,
     getStaircasePolygon: getStaircasePolygon,
+    createLightPlacement: createLightPlacement,
+    kelvinToHex: kelvinToHex,
     wallLength: wallLength,
     wallAngle: wallAngle,
     wallDirection: wallDirection,
