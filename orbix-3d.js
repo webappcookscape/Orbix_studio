@@ -1345,7 +1345,30 @@
     var floorsData = plan.floorsData || {};
     var viewMode = this.viewFloorMode || (typeof window !== 'undefined' && window.studioFloorMode ? window.studioFloorMode : 'all');
 
-    if (viewMode === 'all' && floors.length > 1) {
+    var findFloorForRoom = function (isoId) {
+      if (!isoId) return null;
+      for (var fi = 0; fi < floors.length; fi++) {
+        var fItem = floors[fi];
+        var fD = (fItem.id === activeFloorId) ? plan : (floorsData[fItem.id] || {});
+        var fRooms = fD.rooms || [];
+        if (fRooms.some(function (r) { return r && r.id === isoId; })) {
+          return { floor: fItem, data: fD };
+        }
+      }
+      return null;
+    };
+
+    var isoFloorMatch = targetIsoId ? findFloorForRoom(targetIsoId) : null;
+    if (isoFloorMatch) {
+      var isoFl = isoFloorMatch.floor;
+      var isoFlElev = (viewMode === 'all' && floors.length > 1)
+        ? (isoFl.elevation !== undefined ? isoFl.elevation : (isoFl.level * 2800))
+        : 0;
+      var floorGrp = this.buildFloorGroup(isoFloorMatch.data, isoFlElev, isoFl.id, targetIsoId);
+      if (floorGrp) {
+        this.group.add(floorGrp);
+      }
+    } else if (viewMode === 'all' && floors.length > 1) {
       // Build full stacked multi-storey building!
       for (var flIdx = 0; flIdx < floors.length; flIdx++) {
         var fl = floors[flIdx];
@@ -1458,14 +1481,39 @@
         }
         if (furnMesh) {
           if (typeof self._associateFurnitureWall === 'function') {
-            self._associateFurnitureWall(furnMesh, furn, walls);
+            var assocWalls = (floorGrp && floorGrp.userData && floorGrp.userData.isolatedWalls) ? floorGrp.userData.isolatedWalls : walls;
+            self._associateFurnitureWall(furnMesh, furn, assocWalls);
           }
           floorGrp.add(furnMesh);
         }
       }
     };
 
-    if (viewMode === 'all' && floors.length > 1) {
+    var findFloorForRoomRebuild = function (isoId) {
+      if (!isoId) return null;
+      for (var fi = 0; fi < floors.length; fi++) {
+        var fItem = floors[fi];
+        var fD = (fItem.id === activeFloorId) ? plan : (floorsData[fItem.id] || {});
+        var fRooms = fD.rooms || [];
+        if (fRooms.some(function (r) { return r && r.id === isoId; })) {
+          return { floor: fItem, data: fD };
+        }
+      }
+      return null;
+    };
+
+    var isoFloorRebuild = targetIsoId ? findFloorForRoomRebuild(targetIsoId) : null;
+    if (isoFloorRebuild) {
+      var isoFlR = isoFloorRebuild.floor;
+      var isoFlElevR = (viewMode === 'all' && floors.length > 1)
+        ? (isoFlR.elevation !== undefined ? isoFlR.elevation : (isoFlR.level * 2800))
+        : 0;
+      var floorGrp = this.buildFloorGroup(isoFloorRebuild.data, isoFlElevR, isoFlR.id, targetIsoId, { skipFurniture: true });
+      if (floorGrp) {
+        attachFloorFurniture(isoFloorRebuild.data, floorGrp, targetIsoId);
+        this.group.add(floorGrp);
+      }
+    } else if (viewMode === 'all' && floors.length > 1) {
       for (var flIdx = 0; flIdx < floors.length; flIdx++) {
         var fl = floors[flIdx];
         var flElev = fl.elevation !== undefined ? fl.elevation : (fl.level * 2800);
@@ -1501,6 +1549,117 @@
   /* ─────────────────────────────────────────────────────────────────────────────
      Build Individual Floor Geometry Group (Extruded Walls, Floors, Ceilings, Units)
      ───────────────────────────────────────────────────────────────────────────── */
+  ArchitecturalRenderer.prototype._isolateRoomArchitecture = function (targetRoom, walls, openings, stairs) {
+    var roomPoly = (targetRoom && targetRoom.polygon) ? targetRoom.polygon : [];
+    var isoWalls = [];
+    var isoOpenings = [];
+    var isoStairs = (stairs || []).slice();
+    if (roomPoly.length < 3) {
+      return { walls: walls || [], openings: openings || [], stairs: isoStairs };
+    }
+
+    var opsByOrigWall = {};
+    for (var oi = 0; oi < (openings || []).length; oi++) {
+      var op = openings[oi];
+      if (!op || !op.wallId) continue;
+      if (!opsByOrigWall[op.wallId]) opsByOrigWall[op.wallId] = [];
+      opsByOrigWall[op.wallId].push(op);
+    }
+
+    var clipIdx = 0;
+    for (var wi = 0; wi < (walls || []).length; wi++) {
+      var w = walls[wi];
+      if (!w || !w.start || !w.end || w.isDivider) continue;
+      var wdx = w.end.x - w.start.x;
+      var wdy = w.end.y - w.start.y;
+      var wLen = Math.hypot(wdx, wdy);
+      if (wLen < 1) continue;
+      var ux = wdx / wLen, uy = wdy / wLen;
+      var nx = -uy, ny = ux;
+      var perpTol = Math.max(120, (w.thickness || 150) * 0.75);
+
+      var spans = [];
+      for (var pi = 0; pi < roomPoly.length; pi++) {
+        var pA = roomPoly[pi];
+        var pB = roomPoly[(pi + 1) % roomPoly.length];
+        var edx = pB.x - pA.x;
+        var edy = pB.y - pA.y;
+        var eLen = Math.hypot(edx, edy);
+        if (eLen < 1) continue;
+        var cross = Math.abs(ux * (edy / eLen) - uy * (edx / eLen));
+        if (cross > 0.12) continue;
+        var perpA = Math.abs((pA.x - w.start.x) * nx + (pA.y - w.start.y) * ny);
+        var perpB = Math.abs((pB.x - w.start.x) * nx + (pB.y - w.start.y) * ny);
+        if (Math.max(perpA, perpB) > perpTol) continue;
+
+        var sA = (pA.x - w.start.x) * ux + (pA.y - w.start.y) * uy;
+        var sB = (pB.x - w.start.x) * ux + (pB.y - w.start.y) * uy;
+        var segLo = Math.max(0, Math.min(sA, sB));
+        var segHi = Math.min(wLen, Math.max(sA, sB));
+        if (segHi - segLo > 20) {
+          spans.push([segLo, segHi]);
+        }
+      }
+
+      if (spans.length === 0) continue;
+      spans.sort(function (a, b) { return a[0] - b[0]; });
+      var mergedSpans = [spans[0].slice()];
+      for (var si = 1; si < spans.length; si++) {
+        var last = mergedSpans[mergedSpans.length - 1];
+        if (spans[si][0] <= last[1] + 20) {
+          last[1] = Math.max(last[1], spans[si][1]);
+        } else {
+          mergedSpans.push(spans[si].slice());
+        }
+      }
+
+      var origOps = opsByOrigWall[w.id] || [];
+      for (var mi = 0; mi < mergedSpans.length; mi++) {
+        var s0 = mergedSpans[mi][0];
+        var s1 = mergedSpans[mi][1];
+        if (s0 <= 5 && s1 >= wLen - 5) {
+          isoWalls.push(w);
+          for (var k = 0; k < origOps.length; k++) isoOpenings.push(origOps[k]);
+        } else {
+          var clippedId = (w.id || 'wall') + '__iso_' + (++clipIdx);
+          var clippedWall = Object.assign({}, w, {
+            id: clippedId,
+            origWallId: w.id,
+            start: { x: w.start.x + ux * s0, y: w.start.y + uy * s0 },
+            end: { x: w.start.x + ux * s1, y: w.start.y + uy * s1 }
+          });
+          var clippedLen = s1 - s0;
+          if (Array.isArray(w.dadoSegments)) {
+            clippedWall.dadoSegments = w.dadoSegments.map(function (ds) {
+              var ds0 = Math.max(0, (ds.startOffset || 0) - s0);
+              var ds1 = Math.min(clippedLen, (ds.endOffset || 0) - s0);
+              if (ds1 - ds0 <= 5) return null;
+              return Object.assign({}, ds, { startOffset: ds0, endOffset: ds1 });
+            }).filter(Boolean);
+          }
+          isoWalls.push(clippedWall);
+          for (var k = 0; k < origOps.length; k++) {
+            var oOp = origOps[k];
+            var oHalf = (oOp.width || 900) / 2;
+            if ((oOp.offset + oHalf) > s0 + 5 && (oOp.offset - oHalf) < s1 - 5) {
+              isoOpenings.push(Object.assign({}, oOp, {
+                wallId: clippedId,
+                offset: oOp.offset - s0
+              }));
+            }
+          }
+        }
+      }
+    }
+
+    isoStairs = isoStairs.filter(function (st) {
+      if (!st || !st.pos) return false;
+      return Core.Vec2.pointInPolygon(st.pos, roomPoly);
+    });
+
+    return { walls: isoWalls, openings: isoOpenings, stairs: isoStairs };
+  };
+
   ArchitecturalRenderer.prototype.buildFloorGroup = function (floorData, floorElevation, floorId, targetIsoId, opts) {
     floorData = floorData || {};
     opts = opts || {};
@@ -1513,9 +1672,10 @@
     var openings = floorData.openings || [];
     var rooms = floorData.rooms || [];
     var furniture = floorData.furniture || [];
+    var stairs = (floorData && floorData.stairs) || [];
     this._activeBuildRooms = rooms;
 
-    // Room Isolation Mode: select a particular room and view that room only!
+    // Room Isolation Mode: select a particular room and view strictly that room's 4 enclosing walls & contents
     var targetRoom = null;
     if (targetIsoId) {
       targetRoom = rooms.find(function (r) { return r.id === targetIsoId; });
@@ -1525,23 +1685,13 @@
       // 1. Isolate room floor
       rooms = [targetRoom];
 
-      // 2. Isolate perimeter walls of that room
+      // 2. Isolate & clip strictly to the target room's enclosing perimeter walls (even when merged across rooms)
       var roomPoly = targetRoom.polygon;
-      walls = walls.filter(function (w) {
-        if (!w || !w.start || !w.end) return false;
-        var midW = { x: (w.start.x + w.end.x) / 2, y: (w.start.y + w.end.y) / 2 };
-        for (var pi = 0; pi < roomPoly.length; pi++) {
-          var pA = roomPoly[pi];
-          var pB = roomPoly[(pi + 1) % roomPoly.length];
-          var segDx = pB.x - pA.x, segDy = pB.y - pA.y;
-          var segLen = Math.hypot(segDx, segDy);
-          if (segLen < 1) continue;
-          var t = Math.max(0, Math.min(1, ((midW.x - pA.x) * segDx + (midW.y - pA.y) * segDy) / (segLen * segLen)));
-          var projX = pA.x + t * segDx, projY = pA.y + t * segDy;
-          if (Math.hypot(midW.x - projX, midW.y - projY) < 120) return true;
-        }
-        return false;
-      });
+      var isoArch = this._isolateRoomArchitecture(targetRoom, walls, openings, stairs);
+      walls = isoArch.walls;
+      openings = isoArch.openings;
+      stairs = isoArch.stairs;
+      floorGroup.userData.isolatedWalls = walls;
 
       // 3. Isolate furniture inside target room
       furniture = furniture.filter(function (f) {
@@ -1602,7 +1752,6 @@
     }
 
     // 2b. Build Architectural Staircases in 3D
-    var stairs = (floorData && floorData.stairs) || [];
     for (var sIdx = 0; sIdx < stairs.length; sIdx++) {
       var stairObj = stairs[sIdx];
       var stairMeshGroup = this.buildStaircaseMesh(stairObj);

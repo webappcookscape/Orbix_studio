@@ -3769,6 +3769,7 @@
 
     var furnList = plan.furniture || [];
     var activeId = furn.id;
+    var isDraggingExisting = !!(activeId && furnList.some(function (item) { return item && item.id === activeId; }));
     var isCivilOrPanel = furn.category === 'wall_paneling' ||
       (furn.name && /ledge|rcc|civil|panel|column|pillar|post|structural/i.test(furn.name)) ||
       (furn.id && /ledge|rcc|civil|column|pillar|post|structural/i.test(furn.id)) ||
@@ -4516,17 +4517,22 @@
       var sign = sDist >= 0 ? 1 : -1;
       var normOut = { x: sign * wNorm.x, y: sign * wNorm.y };
 
-      // Room Interior Awareness: Lock orientation strictly to cursor's room on partition walls
+      // Room Interior Awareness: Lock orientation strictly to cursor's room on partition walls.
+      // Probe slightly inward along the wall span (away from endpoints) and past the wall face
+      // so corner joints never land right on top of a perpendicular polygon boundary edge.
+      var tProbe = (wLen > 200) ? Math.max(0.15, Math.min(0.85, tClamped)) : 0.5;
+      var probeBase = { x: w.start.x + tProbe * dx, y: w.start.y + tProbe * dy };
+      var probeDist = halfT + Math.min(180, Math.max(40, halfD));
       if (cursorRoom && cursorRoom.polygon) {
-        var testPos = { x: proj.x + wNorm.x * (flushDist + 20), y: proj.y + wNorm.y * (flushDist + 20) };
-        var testNeg = { x: proj.x - wNorm.x * (flushDist + 20), y: proj.y - wNorm.y * (flushDist + 20) };
+        var testPos = { x: probeBase.x + wNorm.x * probeDist, y: probeBase.y + wNorm.y * probeDist };
+        var testNeg = { x: probeBase.x - wNorm.x * probeDist, y: probeBase.y - wNorm.y * probeDist };
         var posInCur = Core.Vec2.pointInPolygon(testPos, cursorRoom.polygon);
         var negInCur = Core.Vec2.pointInPolygon(testNeg, cursorRoom.polygon);
         if (posInCur && !negInCur) normOut = { x: wNorm.x, y: wNorm.y };
         else if (negInCur && !posInCur) normOut = { x: -wNorm.x, y: -wNorm.y };
       } else if (rooms.length > 0) {
-        var testPos = { x: proj.x + wNorm.x * (flushDist + 20), y: proj.y + wNorm.y * (flushDist + 20) };
-        var testNeg = { x: proj.x - wNorm.x * (flushDist + 20), y: proj.y - wNorm.y * (flushDist + 20) };
+        var testPos = { x: probeBase.x + wNorm.x * probeDist, y: probeBase.y + wNorm.y * probeDist };
+        var testNeg = { x: probeBase.x - wNorm.x * probeDist, y: probeBase.y - wNorm.y * probeDist };
         var posInRoom = rooms.some(function (r) { return r.polygon && Core.Vec2.pointInPolygon(testPos, r.polygon); });
         var negInRoom = rooms.some(function (r) { return r.polygon && Core.Vec2.pointInPolygon(testNeg, r.polygon); });
         if (posInRoom && !negInRoom) normOut = { x: wNorm.x, y: wNorm.y };
@@ -4544,9 +4550,9 @@
       // or when unit back edge kisses within 12mm of flush contact; never jump units inside open space.
       var distToWallBody = Math.max(0, perpDist - halfT);
       var onWallBand = (!isFreeSnapMode && distToWallBody <= 110 && longDist <= 50) ||
-        (isFreeSnapMode && !activeId && perpDist <= halfT && t >= 0 && t <= 1);
+        (isFreeSnapMode && !isDraggingExisting && perpDist <= halfT && t >= 0 && t <= 1);
       var snapDist = Math.hypot(Math.abs(perpDist - flushDist), longDist);
-      var wallPickScore = onWallBand ? Math.min(snapDist, Math.hypot(distToWallBody, longDist)) : snapDist;
+      var wallPickScore = onWallBand ? (Math.min(snapDist, Math.hypot(distToWallBody, longDist)) + perpDist * 0.001) : snapDist;
       var inWallZone = onWallBand || (perpDist < flushDist + wallSnapLimit && t >= -0.15 && t <= 1.15 && snapDist < wallSnapLimit);
 
       // Wall Snatching: only when cursor is on wall or unit is within magnetic snap distance opposite the wall span
@@ -4603,10 +4609,68 @@
       var candT = (bestWallSnap.proj.x - bwWall.start.x) * bwDir.x + (bestWallSnap.proj.y - bwWall.start.y) * bwDir.y;
       var halfActiveW = fW / 2;
 
-      // A. Clear wall bounds [tMin, tMax] based on physical wall span
+      // A. Clear wall bounds [tMin, tMax] accounting for wall joints (corner / T-junction / collinear splits)
       var bwLen = Core.wallLength(bwWall);
-      var tMin = halfActiveW;
-      var tMax = Math.max(halfActiveW, bwLen - halfActiveW);
+      var bwHalfT = (bwWall.thickness || 150) / 2;
+      var wallSpanStart = 0;
+      var wallSpanEnd = bwLen;
+      var hasCollinearStart = false;
+      var hasCollinearEnd = false;
+      var hasPerpStart = false;
+      var hasPerpEnd = false;
+
+      for (var jwi = 0; jwi < walls.length; jwi++) {
+        var ow = walls[jwi];
+        if (!ow || !ow.start || !ow.end || ow === bwWall || ow.isDivider) continue;
+        var owDx = ow.end.x - ow.start.x;
+        var owDy = ow.end.y - ow.start.y;
+        var owLen = Math.hypot(owDx, owDy);
+        if (owLen < 1) continue;
+        var s0 = (ow.start.x - bwWall.start.x) * bwDir.x + (ow.start.y - bwWall.start.y) * bwDir.y;
+        var n0 = (ow.start.x - bwWall.start.x) * bwNorm.x + (ow.start.y - bwWall.start.y) * bwNorm.y;
+        var s1 = (ow.end.x - bwWall.start.x) * bwDir.x + (ow.end.y - bwWall.start.y) * bwDir.y;
+        var n1 = (ow.end.x - bwWall.start.x) * bwNorm.x + (ow.end.y - bwWall.start.y) * bwNorm.y;
+        var cross = Math.abs(bwDir.x * (owDy / owLen) - bwDir.y * (owDx / owLen));
+
+        if (cross < 0.18 && Math.abs(n0) < 40 && Math.abs(n1) < 40) {
+          if ((s0 < -40 && Math.abs(s1) < 40) || (s1 < -40 && Math.abs(s0) < 40)) hasCollinearStart = true;
+          if ((s0 > bwLen + 40 && Math.abs(s1 - bwLen) < 40) || (s1 > bwLen + 40 && Math.abs(s0 - bwLen) < 40)) hasCollinearEnd = true;
+        } else if (cross >= 0.25) {
+          var owHalfT = (ow.thickness || 150) / 2;
+          var minN = Math.min(n0, n1);
+          var maxN = Math.max(n0, n1);
+          // Only walls that physically meet/cross bwWall and extend into the unit's room side block along this face
+          if (maxN > bwHalfT + 40 && minN <= bwHalfT + 60) {
+            var nTarget = Math.max(minN, Math.min(maxN, bwHalfT));
+            var frac = (Math.abs(n1 - n0) > 1) ? Math.max(0, Math.min(1, (nTarget - n0) / (n1 - n0))) : 0.5;
+            var sJoin = s0 + frac * (s1 - s0);
+            if (sJoin >= -60 && sJoin <= bwLen + 60) {
+              var projHalfT = owHalfT / Math.max(0.5, cross);
+              if (sJoin <= 80) {
+                wallSpanStart = Math.max(wallSpanStart, sJoin + projHalfT);
+                hasPerpStart = true;
+              } else if (sJoin >= bwLen - 80) {
+                wallSpanEnd = Math.min(wallSpanEnd, sJoin - projHalfT);
+                hasPerpEnd = true;
+              } else if (!isDecorF) {
+                if (candT <= sJoin) {
+                  wallSpanEnd = Math.min(wallSpanEnd, sJoin - projHalfT);
+                  hasPerpEnd = true;
+                } else {
+                  wallSpanStart = Math.max(wallSpanStart, sJoin + projHalfT);
+                  hasPerpStart = true;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      var effSpanStart = (hasCollinearStart && !hasPerpStart) ? -1e6 : wallSpanStart;
+      var effSpanEnd = (hasCollinearEnd && !hasPerpEnd) ? 1e6 : wallSpanEnd;
+      var effSpanLen = effSpanEnd - effSpanStart;
+      var tMin = effSpanStart + halfActiveW;
+      var tMax = (effSpanLen >= fW) ? (effSpanEnd - halfActiveW) : ((effSpanStart + effSpanEnd) / 2);
 
       // Exact millimeter edge offset in 'wall' snap mode
       if (this.furnitureSnapMode === 'wall' && this.wallOffsetMm !== null && isFinite(this.wallOffsetMm)) {
@@ -4623,16 +4687,15 @@
         }
       }
 
-      // Allow user to freely position anywhere along the wall span right up to and across corners without artificial clamping
-      var snapCornerStartT = halfActiveW;
-      var snapCornerEndT = Math.max(halfActiveW, bwLen - halfActiveW);
+      // Corner guide right at the inner corner / T-junction wall joint (within 25mm) — disabled in Free mode
+      var snapCornerStartT = tMin;
+      var snapCornerEndT = tMax;
       var isCornerSnap = false;
-      // Gentle guide right at the corner edge (within 25mm) — disabled in Free mode
-      if (!isFreeSnapMode && Math.abs(candT - snapCornerStartT) < 25) {
+      if (!isFreeSnapMode && effSpanLen >= fW && (!hasCollinearStart || hasPerpStart) && Math.abs(candT - snapCornerStartT) < 25) {
         candT = snapCornerStartT;
         bestWallSnap.badgeLabel = '✓ Snapped Flush to Corner Edge';
         isCornerSnap = true;
-      } else if (!isFreeSnapMode && Math.abs(candT - snapCornerEndT) < 25) {
+      } else if (!isFreeSnapMode && effSpanLen >= fW && (!hasCollinearEnd || hasPerpEnd) && Math.abs(candT - snapCornerEndT) < 25) {
         candT = snapCornerEndT;
         bestWallSnap.badgeLabel = '✓ Snapped Flush to Corner Edge';
         isCornerSnap = true;
@@ -4658,19 +4721,24 @@
         var opW = wOp.width || (wOp.type === 'window' ? 1200 : 900);
         var halfOpW = opW / 2;
         var opCenter = wOp.offset;
-        var opSill = (wOp.sillHeight !== undefined) ? wOp.sillHeight : ((wOp.elevation !== undefined) ? wOp.elevation : (wOp.type === 'window' ? 900 : 0));
-        var opH = wOp.height || (wOp.type === 'window' ? 1200 : 2100);
+        var rawSill = (wOp.sillHeight !== undefined && wOp.sillHeight !== null && wOp.sillHeight !== '')
+          ? wOp.sillHeight
+          : ((wOp.elevation !== undefined && wOp.elevation !== null && wOp.elevation !== '') ? wOp.elevation : (wOp.type === 'window' ? 900 : 0));
+        var opSill = isFinite(parseFloat(rawSill)) ? parseFloat(rawSill) : (wOp.type === 'window' ? 900 : 0);
+        var opH = parseFloat(wOp.height) || (wOp.type === 'window' ? 1200 : 2100);
         var opTop = opSill + opH;
 
         if (wOp.type === 'window') {
-          if ((isSinkOrCounterFixture || isBaseUnit) && opSill >= 700) {
+          var fitsUnderWindow = ((isSinkOrCounterFixture || isBaseUnit) && opSill >= 700) || (fTop <= opSill + 20 && fElev < opSill);
+          var fitsAboveWindow = (fElev >= opTop - 20);
+          if (fitsUnderWindow) {
             // Base unit / sink fits cleanly under window!
-            // Provide magnetic snap centered directly under the window:
-            if (!isFreeSnapMode && !isCornerSnap && Math.abs(candT - opCenter) < 140) {
+            // Provide gentle magnetic snap centered directly under the window:
+            if (!isFreeSnapMode && !isCornerSnap && Math.abs(candT - opCenter) < 45) {
               candT = opCenter;
               bestWallSnap.badgeLabel = '✓ Centered Under Window';
             }
-          } else {
+          } else if (!fitsAboveWindow) {
             // Wall unit, tall cabinet, or low-sill window: cannot overlap window!
             occupiedIntervals.push({
               start: opCenter - halfOpW,
@@ -4679,8 +4747,8 @@
               halfW: halfOpW,
               isWindow: true
             });
-            // Magnetic snap to left or right casing of window frame:
-            if (!isCornerSnap) {
+            // Magnetic snap to left or right casing of window frame (disabled in Free mode):
+            if (!isFreeSnapMode && !isCornerSnap) {
               var flushLeft = opCenter - halfOpW - halfActiveW;
               var flushRight = opCenter + halfOpW + halfActiveW;
               if (Math.abs(candT - flushLeft) < 120) {
@@ -4693,23 +4761,25 @@
             }
           }
         } else if (wOp.type === 'door') {
-          // Door openings cannot have units inside
-          occupiedIntervals.push({
-            start: opCenter - halfOpW,
-            end: opCenter + halfOpW,
-            center: opCenter,
-            halfW: halfOpW,
-            isDoor: true
-          });
-          if (!isCornerSnap) {
-            var dFlushLeft = opCenter - halfOpW - halfActiveW;
-            var dFlushRight = opCenter + halfOpW + halfActiveW;
-            if (Math.abs(candT - dFlushLeft) < 120) {
-              candT = dFlushLeft;
-              bestWallSnap.badgeLabel = '✓ Snapped Flush to Door Frame';
-            } else if (Math.abs(candT - dFlushRight) < 120) {
-              candT = dFlushRight;
-              bestWallSnap.badgeLabel = '✓ Snapped Flush to Door Frame';
+          // Door openings cannot have units inside unless loft/cabinet sits completely above door head
+          if (fElev < opTop - 20) {
+            occupiedIntervals.push({
+              start: opCenter - halfOpW,
+              end: opCenter + halfOpW,
+              center: opCenter,
+              halfW: halfOpW,
+              isDoor: true
+            });
+            if (!isFreeSnapMode && !isCornerSnap) {
+              var dFlushLeft = opCenter - halfOpW - halfActiveW;
+              var dFlushRight = opCenter + halfOpW + halfActiveW;
+              if (Math.abs(candT - dFlushLeft) < 120) {
+                candT = dFlushLeft;
+                bestWallSnap.badgeLabel = '✓ Snapped Flush to Door Frame';
+              } else if (Math.abs(candT - dFlushRight) < 120) {
+                candT = dFlushRight;
+                bestWallSnap.badgeLabel = '✓ Snapped Flush to Door Frame';
+              }
             }
           }
         }
@@ -4829,12 +4899,14 @@
               collided = true;
               didShift = true;
               shiftedAgainst = occ;
+              var pushPosT = occ.end + halfActiveW;
+              var pushNegT = occ.start - halfActiveW;
+              var posFits = (effSpanLen < fW) || (pushPosT >= tMin - 1 && pushPosT <= tMax + 1);
+              var negFits = (effSpanLen < fW) || (pushNegT >= tMin - 1 && pushNegT <= tMax + 1);
               if (candT >= occ.center) {
-                // Push to positive side of existing unit (flush against it)
-                candT = occ.end + halfActiveW;
+                candT = (posFits || !negFits) ? pushPosT : pushNegT;
               } else {
-                // Push to negative side of existing unit (flush against it)
-                candT = occ.start - halfActiveW;
+                candT = (negFits || !posFits) ? pushNegT : pushPosT;
               }
             } else {
               // Gentle magnetic side-by-side snap when within 35mm contact zone
@@ -4851,11 +4923,16 @@
               }
             }
           }
-          // Clamp within physical wall bounds
-          if (bwLen >= fW) {
-            candT = Math.max(halfActiveW, Math.min(bwLen - halfActiveW, candT));
+          // Clamp within clear physical wall / joint inner corner bounds
+          if (effSpanLen >= fW && !bestWallSnap.isExactOffset) {
+            candT = Math.max(tMin, Math.min(tMax, candT));
           }
           if (!collided) break;
+        }
+      } else if (!isCivilOrPanel && !isFreeMode && isFreeSnapMode && !bestWallSnap.isExactOffset && !isDecorF && (hasPerpStart || hasPerpEnd)) {
+        // Even in Snap: Free, prevent wall-snapped units at wall joints/corners from sticking through perpendicular walls
+        if (effSpanLen >= fW) {
+          candT = Math.max(tMin, Math.min(tMax, candT));
         }
       }
 

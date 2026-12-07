@@ -29702,6 +29702,7 @@ body.role-employee #adminCreateEmpBox,
 
     var furnList = plan.furniture || [];
     var activeId = furn.id;
+    var isDraggingExisting = !!(activeId && furnList.some(function (item) { return item && item.id === activeId; }));
     var isCivilOrPanel = furn.category === 'wall_paneling' ||
       (furn.name && /ledge|rcc|civil|panel|column|pillar|post|structural/i.test(furn.name)) ||
       (furn.id && /ledge|rcc|civil|column|pillar|post|structural/i.test(furn.id)) ||
@@ -30449,17 +30450,22 @@ body.role-employee #adminCreateEmpBox,
       var sign = sDist >= 0 ? 1 : -1;
       var normOut = { x: sign * wNorm.x, y: sign * wNorm.y };
 
-      // Room Interior Awareness: Lock orientation strictly to cursor's room on partition walls
+      // Room Interior Awareness: Lock orientation strictly to cursor's room on partition walls.
+      // Probe slightly inward along the wall span (away from endpoints) and past the wall face
+      // so corner joints never land right on top of a perpendicular polygon boundary edge.
+      var tProbe = (wLen > 200) ? Math.max(0.15, Math.min(0.85, tClamped)) : 0.5;
+      var probeBase = { x: w.start.x + tProbe * dx, y: w.start.y + tProbe * dy };
+      var probeDist = halfT + Math.min(180, Math.max(40, halfD));
       if (cursorRoom && cursorRoom.polygon) {
-        var testPos = { x: proj.x + wNorm.x * (flushDist + 20), y: proj.y + wNorm.y * (flushDist + 20) };
-        var testNeg = { x: proj.x - wNorm.x * (flushDist + 20), y: proj.y - wNorm.y * (flushDist + 20) };
+        var testPos = { x: probeBase.x + wNorm.x * probeDist, y: probeBase.y + wNorm.y * probeDist };
+        var testNeg = { x: probeBase.x - wNorm.x * probeDist, y: probeBase.y - wNorm.y * probeDist };
         var posInCur = Core.Vec2.pointInPolygon(testPos, cursorRoom.polygon);
         var negInCur = Core.Vec2.pointInPolygon(testNeg, cursorRoom.polygon);
         if (posInCur && !negInCur) normOut = { x: wNorm.x, y: wNorm.y };
         else if (negInCur && !posInCur) normOut = { x: -wNorm.x, y: -wNorm.y };
       } else if (rooms.length > 0) {
-        var testPos = { x: proj.x + wNorm.x * (flushDist + 20), y: proj.y + wNorm.y * (flushDist + 20) };
-        var testNeg = { x: proj.x - wNorm.x * (flushDist + 20), y: proj.y - wNorm.y * (flushDist + 20) };
+        var testPos = { x: probeBase.x + wNorm.x * probeDist, y: probeBase.y + wNorm.y * probeDist };
+        var testNeg = { x: probeBase.x - wNorm.x * probeDist, y: probeBase.y - wNorm.y * probeDist };
         var posInRoom = rooms.some(function (r) { return r.polygon && Core.Vec2.pointInPolygon(testPos, r.polygon); });
         var negInRoom = rooms.some(function (r) { return r.polygon && Core.Vec2.pointInPolygon(testNeg, r.polygon); });
         if (posInRoom && !negInRoom) normOut = { x: wNorm.x, y: wNorm.y };
@@ -30477,9 +30483,9 @@ body.role-employee #adminCreateEmpBox,
       // or when unit back edge kisses within 12mm of flush contact; never jump units inside open space.
       var distToWallBody = Math.max(0, perpDist - halfT);
       var onWallBand = (!isFreeSnapMode && distToWallBody <= 110 && longDist <= 50) ||
-        (isFreeSnapMode && !activeId && perpDist <= halfT && t >= 0 && t <= 1);
+        (isFreeSnapMode && !isDraggingExisting && perpDist <= halfT && t >= 0 && t <= 1);
       var snapDist = Math.hypot(Math.abs(perpDist - flushDist), longDist);
-      var wallPickScore = onWallBand ? Math.min(snapDist, Math.hypot(distToWallBody, longDist)) : snapDist;
+      var wallPickScore = onWallBand ? (Math.min(snapDist, Math.hypot(distToWallBody, longDist)) + perpDist * 0.001) : snapDist;
       var inWallZone = onWallBand || (perpDist < flushDist + wallSnapLimit && t >= -0.15 && t <= 1.15 && snapDist < wallSnapLimit);
 
       // Wall Snatching: only when cursor is on wall or unit is within magnetic snap distance opposite the wall span
@@ -30536,10 +30542,68 @@ body.role-employee #adminCreateEmpBox,
       var candT = (bestWallSnap.proj.x - bwWall.start.x) * bwDir.x + (bestWallSnap.proj.y - bwWall.start.y) * bwDir.y;
       var halfActiveW = fW / 2;
 
-      // A. Clear wall bounds [tMin, tMax] based on physical wall span
+      // A. Clear wall bounds [tMin, tMax] accounting for wall joints (corner / T-junction / collinear splits)
       var bwLen = Core.wallLength(bwWall);
-      var tMin = halfActiveW;
-      var tMax = Math.max(halfActiveW, bwLen - halfActiveW);
+      var bwHalfT = (bwWall.thickness || 150) / 2;
+      var wallSpanStart = 0;
+      var wallSpanEnd = bwLen;
+      var hasCollinearStart = false;
+      var hasCollinearEnd = false;
+      var hasPerpStart = false;
+      var hasPerpEnd = false;
+
+      for (var jwi = 0; jwi < walls.length; jwi++) {
+        var ow = walls[jwi];
+        if (!ow || !ow.start || !ow.end || ow === bwWall || ow.isDivider) continue;
+        var owDx = ow.end.x - ow.start.x;
+        var owDy = ow.end.y - ow.start.y;
+        var owLen = Math.hypot(owDx, owDy);
+        if (owLen < 1) continue;
+        var s0 = (ow.start.x - bwWall.start.x) * bwDir.x + (ow.start.y - bwWall.start.y) * bwDir.y;
+        var n0 = (ow.start.x - bwWall.start.x) * bwNorm.x + (ow.start.y - bwWall.start.y) * bwNorm.y;
+        var s1 = (ow.end.x - bwWall.start.x) * bwDir.x + (ow.end.y - bwWall.start.y) * bwDir.y;
+        var n1 = (ow.end.x - bwWall.start.x) * bwNorm.x + (ow.end.y - bwWall.start.y) * bwNorm.y;
+        var cross = Math.abs(bwDir.x * (owDy / owLen) - bwDir.y * (owDx / owLen));
+
+        if (cross < 0.18 && Math.abs(n0) < 40 && Math.abs(n1) < 40) {
+          if ((s0 < -40 && Math.abs(s1) < 40) || (s1 < -40 && Math.abs(s0) < 40)) hasCollinearStart = true;
+          if ((s0 > bwLen + 40 && Math.abs(s1 - bwLen) < 40) || (s1 > bwLen + 40 && Math.abs(s0 - bwLen) < 40)) hasCollinearEnd = true;
+        } else if (cross >= 0.25) {
+          var owHalfT = (ow.thickness || 150) / 2;
+          var minN = Math.min(n0, n1);
+          var maxN = Math.max(n0, n1);
+          // Only walls that physically meet/cross bwWall and extend into the unit's room side block along this face
+          if (maxN > bwHalfT + 40 && minN <= bwHalfT + 60) {
+            var nTarget = Math.max(minN, Math.min(maxN, bwHalfT));
+            var frac = (Math.abs(n1 - n0) > 1) ? Math.max(0, Math.min(1, (nTarget - n0) / (n1 - n0))) : 0.5;
+            var sJoin = s0 + frac * (s1 - s0);
+            if (sJoin >= -60 && sJoin <= bwLen + 60) {
+              var projHalfT = owHalfT / Math.max(0.5, cross);
+              if (sJoin <= 80) {
+                wallSpanStart = Math.max(wallSpanStart, sJoin + projHalfT);
+                hasPerpStart = true;
+              } else if (sJoin >= bwLen - 80) {
+                wallSpanEnd = Math.min(wallSpanEnd, sJoin - projHalfT);
+                hasPerpEnd = true;
+              } else if (!isDecorF) {
+                if (candT <= sJoin) {
+                  wallSpanEnd = Math.min(wallSpanEnd, sJoin - projHalfT);
+                  hasPerpEnd = true;
+                } else {
+                  wallSpanStart = Math.max(wallSpanStart, sJoin + projHalfT);
+                  hasPerpStart = true;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      var effSpanStart = (hasCollinearStart && !hasPerpStart) ? -1e6 : wallSpanStart;
+      var effSpanEnd = (hasCollinearEnd && !hasPerpEnd) ? 1e6 : wallSpanEnd;
+      var effSpanLen = effSpanEnd - effSpanStart;
+      var tMin = effSpanStart + halfActiveW;
+      var tMax = (effSpanLen >= fW) ? (effSpanEnd - halfActiveW) : ((effSpanStart + effSpanEnd) / 2);
 
       // Exact millimeter edge offset in 'wall' snap mode
       if (this.furnitureSnapMode === 'wall' && this.wallOffsetMm !== null && isFinite(this.wallOffsetMm)) {
@@ -30556,16 +30620,15 @@ body.role-employee #adminCreateEmpBox,
         }
       }
 
-      // Allow user to freely position anywhere along the wall span right up to and across corners without artificial clamping
-      var snapCornerStartT = halfActiveW;
-      var snapCornerEndT = Math.max(halfActiveW, bwLen - halfActiveW);
+      // Corner guide right at the inner corner / T-junction wall joint (within 25mm) — disabled in Free mode
+      var snapCornerStartT = tMin;
+      var snapCornerEndT = tMax;
       var isCornerSnap = false;
-      // Gentle guide right at the corner edge (within 25mm) — disabled in Free mode
-      if (!isFreeSnapMode && Math.abs(candT - snapCornerStartT) < 25) {
+      if (!isFreeSnapMode && effSpanLen >= fW && (!hasCollinearStart || hasPerpStart) && Math.abs(candT - snapCornerStartT) < 25) {
         candT = snapCornerStartT;
         bestWallSnap.badgeLabel = '✓ Snapped Flush to Corner Edge';
         isCornerSnap = true;
-      } else if (!isFreeSnapMode && Math.abs(candT - snapCornerEndT) < 25) {
+      } else if (!isFreeSnapMode && effSpanLen >= fW && (!hasCollinearEnd || hasPerpEnd) && Math.abs(candT - snapCornerEndT) < 25) {
         candT = snapCornerEndT;
         bestWallSnap.badgeLabel = '✓ Snapped Flush to Corner Edge';
         isCornerSnap = true;
@@ -30591,19 +30654,24 @@ body.role-employee #adminCreateEmpBox,
         var opW = wOp.width || (wOp.type === 'window' ? 1200 : 900);
         var halfOpW = opW / 2;
         var opCenter = wOp.offset;
-        var opSill = (wOp.sillHeight !== undefined) ? wOp.sillHeight : ((wOp.elevation !== undefined) ? wOp.elevation : (wOp.type === 'window' ? 900 : 0));
-        var opH = wOp.height || (wOp.type === 'window' ? 1200 : 2100);
+        var rawSill = (wOp.sillHeight !== undefined && wOp.sillHeight !== null && wOp.sillHeight !== '')
+          ? wOp.sillHeight
+          : ((wOp.elevation !== undefined && wOp.elevation !== null && wOp.elevation !== '') ? wOp.elevation : (wOp.type === 'window' ? 900 : 0));
+        var opSill = isFinite(parseFloat(rawSill)) ? parseFloat(rawSill) : (wOp.type === 'window' ? 900 : 0);
+        var opH = parseFloat(wOp.height) || (wOp.type === 'window' ? 1200 : 2100);
         var opTop = opSill + opH;
 
         if (wOp.type === 'window') {
-          if ((isSinkOrCounterFixture || isBaseUnit) && opSill >= 700) {
+          var fitsUnderWindow = ((isSinkOrCounterFixture || isBaseUnit) && opSill >= 700) || (fTop <= opSill + 20 && fElev < opSill);
+          var fitsAboveWindow = (fElev >= opTop - 20);
+          if (fitsUnderWindow) {
             // Base unit / sink fits cleanly under window!
-            // Provide magnetic snap centered directly under the window:
-            if (!isFreeSnapMode && !isCornerSnap && Math.abs(candT - opCenter) < 140) {
+            // Provide gentle magnetic snap centered directly under the window:
+            if (!isFreeSnapMode && !isCornerSnap && Math.abs(candT - opCenter) < 45) {
               candT = opCenter;
               bestWallSnap.badgeLabel = '✓ Centered Under Window';
             }
-          } else {
+          } else if (!fitsAboveWindow) {
             // Wall unit, tall cabinet, or low-sill window: cannot overlap window!
             occupiedIntervals.push({
               start: opCenter - halfOpW,
@@ -30612,8 +30680,8 @@ body.role-employee #adminCreateEmpBox,
               halfW: halfOpW,
               isWindow: true
             });
-            // Magnetic snap to left or right casing of window frame:
-            if (!isCornerSnap) {
+            // Magnetic snap to left or right casing of window frame (disabled in Free mode):
+            if (!isFreeSnapMode && !isCornerSnap) {
               var flushLeft = opCenter - halfOpW - halfActiveW;
               var flushRight = opCenter + halfOpW + halfActiveW;
               if (Math.abs(candT - flushLeft) < 120) {
@@ -30626,23 +30694,25 @@ body.role-employee #adminCreateEmpBox,
             }
           }
         } else if (wOp.type === 'door') {
-          // Door openings cannot have units inside
-          occupiedIntervals.push({
-            start: opCenter - halfOpW,
-            end: opCenter + halfOpW,
-            center: opCenter,
-            halfW: halfOpW,
-            isDoor: true
-          });
-          if (!isCornerSnap) {
-            var dFlushLeft = opCenter - halfOpW - halfActiveW;
-            var dFlushRight = opCenter + halfOpW + halfActiveW;
-            if (Math.abs(candT - dFlushLeft) < 120) {
-              candT = dFlushLeft;
-              bestWallSnap.badgeLabel = '✓ Snapped Flush to Door Frame';
-            } else if (Math.abs(candT - dFlushRight) < 120) {
-              candT = dFlushRight;
-              bestWallSnap.badgeLabel = '✓ Snapped Flush to Door Frame';
+          // Door openings cannot have units inside unless loft/cabinet sits completely above door head
+          if (fElev < opTop - 20) {
+            occupiedIntervals.push({
+              start: opCenter - halfOpW,
+              end: opCenter + halfOpW,
+              center: opCenter,
+              halfW: halfOpW,
+              isDoor: true
+            });
+            if (!isFreeSnapMode && !isCornerSnap) {
+              var dFlushLeft = opCenter - halfOpW - halfActiveW;
+              var dFlushRight = opCenter + halfOpW + halfActiveW;
+              if (Math.abs(candT - dFlushLeft) < 120) {
+                candT = dFlushLeft;
+                bestWallSnap.badgeLabel = '✓ Snapped Flush to Door Frame';
+              } else if (Math.abs(candT - dFlushRight) < 120) {
+                candT = dFlushRight;
+                bestWallSnap.badgeLabel = '✓ Snapped Flush to Door Frame';
+              }
             }
           }
         }
@@ -30762,12 +30832,14 @@ body.role-employee #adminCreateEmpBox,
               collided = true;
               didShift = true;
               shiftedAgainst = occ;
+              var pushPosT = occ.end + halfActiveW;
+              var pushNegT = occ.start - halfActiveW;
+              var posFits = (effSpanLen < fW) || (pushPosT >= tMin - 1 && pushPosT <= tMax + 1);
+              var negFits = (effSpanLen < fW) || (pushNegT >= tMin - 1 && pushNegT <= tMax + 1);
               if (candT >= occ.center) {
-                // Push to positive side of existing unit (flush against it)
-                candT = occ.end + halfActiveW;
+                candT = (posFits || !negFits) ? pushPosT : pushNegT;
               } else {
-                // Push to negative side of existing unit (flush against it)
-                candT = occ.start - halfActiveW;
+                candT = (negFits || !posFits) ? pushNegT : pushPosT;
               }
             } else {
               // Gentle magnetic side-by-side snap when within 35mm contact zone
@@ -30784,11 +30856,16 @@ body.role-employee #adminCreateEmpBox,
               }
             }
           }
-          // Clamp within physical wall bounds
-          if (bwLen >= fW) {
-            candT = Math.max(halfActiveW, Math.min(bwLen - halfActiveW, candT));
+          // Clamp within clear physical wall / joint inner corner bounds
+          if (effSpanLen >= fW && !bestWallSnap.isExactOffset) {
+            candT = Math.max(tMin, Math.min(tMax, candT));
           }
           if (!collided) break;
+        }
+      } else if (!isCivilOrPanel && !isFreeMode && isFreeSnapMode && !bestWallSnap.isExactOffset && !isDecorF && (hasPerpStart || hasPerpEnd)) {
+        // Even in Snap: Free, prevent wall-snapped units at wall joints/corners from sticking through perpendicular walls
+        if (effSpanLen >= fW) {
+          candT = Math.max(tMin, Math.min(tMax, candT));
         }
       }
 
@@ -37125,7 +37202,30 @@ body.role-employee #adminCreateEmpBox,
     var floorsData = plan.floorsData || {};
     var viewMode = this.viewFloorMode || (typeof window !== 'undefined' && window.studioFloorMode ? window.studioFloorMode : 'all');
 
-    if (viewMode === 'all' && floors.length > 1) {
+    var findFloorForRoom = function (isoId) {
+      if (!isoId) return null;
+      for (var fi = 0; fi < floors.length; fi++) {
+        var fItem = floors[fi];
+        var fD = (fItem.id === activeFloorId) ? plan : (floorsData[fItem.id] || {});
+        var fRooms = fD.rooms || [];
+        if (fRooms.some(function (r) { return r && r.id === isoId; })) {
+          return { floor: fItem, data: fD };
+        }
+      }
+      return null;
+    };
+
+    var isoFloorMatch = targetIsoId ? findFloorForRoom(targetIsoId) : null;
+    if (isoFloorMatch) {
+      var isoFl = isoFloorMatch.floor;
+      var isoFlElev = (viewMode === 'all' && floors.length > 1)
+        ? (isoFl.elevation !== undefined ? isoFl.elevation : (isoFl.level * 2800))
+        : 0;
+      var floorGrp = this.buildFloorGroup(isoFloorMatch.data, isoFlElev, isoFl.id, targetIsoId);
+      if (floorGrp) {
+        this.group.add(floorGrp);
+      }
+    } else if (viewMode === 'all' && floors.length > 1) {
       // Build full stacked multi-storey building!
       for (var flIdx = 0; flIdx < floors.length; flIdx++) {
         var fl = floors[flIdx];
@@ -37238,14 +37338,39 @@ body.role-employee #adminCreateEmpBox,
         }
         if (furnMesh) {
           if (typeof self._associateFurnitureWall === 'function') {
-            self._associateFurnitureWall(furnMesh, furn, walls);
+            var assocWalls = (floorGrp && floorGrp.userData && floorGrp.userData.isolatedWalls) ? floorGrp.userData.isolatedWalls : walls;
+            self._associateFurnitureWall(furnMesh, furn, assocWalls);
           }
           floorGrp.add(furnMesh);
         }
       }
     };
 
-    if (viewMode === 'all' && floors.length > 1) {
+    var findFloorForRoomRebuild = function (isoId) {
+      if (!isoId) return null;
+      for (var fi = 0; fi < floors.length; fi++) {
+        var fItem = floors[fi];
+        var fD = (fItem.id === activeFloorId) ? plan : (floorsData[fItem.id] || {});
+        var fRooms = fD.rooms || [];
+        if (fRooms.some(function (r) { return r && r.id === isoId; })) {
+          return { floor: fItem, data: fD };
+        }
+      }
+      return null;
+    };
+
+    var isoFloorRebuild = targetIsoId ? findFloorForRoomRebuild(targetIsoId) : null;
+    if (isoFloorRebuild) {
+      var isoFlR = isoFloorRebuild.floor;
+      var isoFlElevR = (viewMode === 'all' && floors.length > 1)
+        ? (isoFlR.elevation !== undefined ? isoFlR.elevation : (isoFlR.level * 2800))
+        : 0;
+      var floorGrp = this.buildFloorGroup(isoFloorRebuild.data, isoFlElevR, isoFlR.id, targetIsoId, { skipFurniture: true });
+      if (floorGrp) {
+        attachFloorFurniture(isoFloorRebuild.data, floorGrp, targetIsoId);
+        this.group.add(floorGrp);
+      }
+    } else if (viewMode === 'all' && floors.length > 1) {
       for (var flIdx = 0; flIdx < floors.length; flIdx++) {
         var fl = floors[flIdx];
         var flElev = fl.elevation !== undefined ? fl.elevation : (fl.level * 2800);
@@ -37281,6 +37406,117 @@ body.role-employee #adminCreateEmpBox,
   /* ─────────────────────────────────────────────────────────────────────────────
      Build Individual Floor Geometry Group (Extruded Walls, Floors, Ceilings, Units)
      ───────────────────────────────────────────────────────────────────────────── */
+  ArchitecturalRenderer.prototype._isolateRoomArchitecture = function (targetRoom, walls, openings, stairs) {
+    var roomPoly = (targetRoom && targetRoom.polygon) ? targetRoom.polygon : [];
+    var isoWalls = [];
+    var isoOpenings = [];
+    var isoStairs = (stairs || []).slice();
+    if (roomPoly.length < 3) {
+      return { walls: walls || [], openings: openings || [], stairs: isoStairs };
+    }
+
+    var opsByOrigWall = {};
+    for (var oi = 0; oi < (openings || []).length; oi++) {
+      var op = openings[oi];
+      if (!op || !op.wallId) continue;
+      if (!opsByOrigWall[op.wallId]) opsByOrigWall[op.wallId] = [];
+      opsByOrigWall[op.wallId].push(op);
+    }
+
+    var clipIdx = 0;
+    for (var wi = 0; wi < (walls || []).length; wi++) {
+      var w = walls[wi];
+      if (!w || !w.start || !w.end || w.isDivider) continue;
+      var wdx = w.end.x - w.start.x;
+      var wdy = w.end.y - w.start.y;
+      var wLen = Math.hypot(wdx, wdy);
+      if (wLen < 1) continue;
+      var ux = wdx / wLen, uy = wdy / wLen;
+      var nx = -uy, ny = ux;
+      var perpTol = Math.max(120, (w.thickness || 150) * 0.75);
+
+      var spans = [];
+      for (var pi = 0; pi < roomPoly.length; pi++) {
+        var pA = roomPoly[pi];
+        var pB = roomPoly[(pi + 1) % roomPoly.length];
+        var edx = pB.x - pA.x;
+        var edy = pB.y - pA.y;
+        var eLen = Math.hypot(edx, edy);
+        if (eLen < 1) continue;
+        var cross = Math.abs(ux * (edy / eLen) - uy * (edx / eLen));
+        if (cross > 0.12) continue;
+        var perpA = Math.abs((pA.x - w.start.x) * nx + (pA.y - w.start.y) * ny);
+        var perpB = Math.abs((pB.x - w.start.x) * nx + (pB.y - w.start.y) * ny);
+        if (Math.max(perpA, perpB) > perpTol) continue;
+
+        var sA = (pA.x - w.start.x) * ux + (pA.y - w.start.y) * uy;
+        var sB = (pB.x - w.start.x) * ux + (pB.y - w.start.y) * uy;
+        var segLo = Math.max(0, Math.min(sA, sB));
+        var segHi = Math.min(wLen, Math.max(sA, sB));
+        if (segHi - segLo > 20) {
+          spans.push([segLo, segHi]);
+        }
+      }
+
+      if (spans.length === 0) continue;
+      spans.sort(function (a, b) { return a[0] - b[0]; });
+      var mergedSpans = [spans[0].slice()];
+      for (var si = 1; si < spans.length; si++) {
+        var last = mergedSpans[mergedSpans.length - 1];
+        if (spans[si][0] <= last[1] + 20) {
+          last[1] = Math.max(last[1], spans[si][1]);
+        } else {
+          mergedSpans.push(spans[si].slice());
+        }
+      }
+
+      var origOps = opsByOrigWall[w.id] || [];
+      for (var mi = 0; mi < mergedSpans.length; mi++) {
+        var s0 = mergedSpans[mi][0];
+        var s1 = mergedSpans[mi][1];
+        if (s0 <= 5 && s1 >= wLen - 5) {
+          isoWalls.push(w);
+          for (var k = 0; k < origOps.length; k++) isoOpenings.push(origOps[k]);
+        } else {
+          var clippedId = (w.id || 'wall') + '__iso_' + (++clipIdx);
+          var clippedWall = Object.assign({}, w, {
+            id: clippedId,
+            origWallId: w.id,
+            start: { x: w.start.x + ux * s0, y: w.start.y + uy * s0 },
+            end: { x: w.start.x + ux * s1, y: w.start.y + uy * s1 }
+          });
+          var clippedLen = s1 - s0;
+          if (Array.isArray(w.dadoSegments)) {
+            clippedWall.dadoSegments = w.dadoSegments.map(function (ds) {
+              var ds0 = Math.max(0, (ds.startOffset || 0) - s0);
+              var ds1 = Math.min(clippedLen, (ds.endOffset || 0) - s0);
+              if (ds1 - ds0 <= 5) return null;
+              return Object.assign({}, ds, { startOffset: ds0, endOffset: ds1 });
+            }).filter(Boolean);
+          }
+          isoWalls.push(clippedWall);
+          for (var k = 0; k < origOps.length; k++) {
+            var oOp = origOps[k];
+            var oHalf = (oOp.width || 900) / 2;
+            if ((oOp.offset + oHalf) > s0 + 5 && (oOp.offset - oHalf) < s1 - 5) {
+              isoOpenings.push(Object.assign({}, oOp, {
+                wallId: clippedId,
+                offset: oOp.offset - s0
+              }));
+            }
+          }
+        }
+      }
+    }
+
+    isoStairs = isoStairs.filter(function (st) {
+      if (!st || !st.pos) return false;
+      return Core.Vec2.pointInPolygon(st.pos, roomPoly);
+    });
+
+    return { walls: isoWalls, openings: isoOpenings, stairs: isoStairs };
+  };
+
   ArchitecturalRenderer.prototype.buildFloorGroup = function (floorData, floorElevation, floorId, targetIsoId, opts) {
     floorData = floorData || {};
     opts = opts || {};
@@ -37293,9 +37529,10 @@ body.role-employee #adminCreateEmpBox,
     var openings = floorData.openings || [];
     var rooms = floorData.rooms || [];
     var furniture = floorData.furniture || [];
+    var stairs = (floorData && floorData.stairs) || [];
     this._activeBuildRooms = rooms;
 
-    // Room Isolation Mode: select a particular room and view that room only!
+    // Room Isolation Mode: select a particular room and view strictly that room's 4 enclosing walls & contents
     var targetRoom = null;
     if (targetIsoId) {
       targetRoom = rooms.find(function (r) { return r.id === targetIsoId; });
@@ -37305,23 +37542,13 @@ body.role-employee #adminCreateEmpBox,
       // 1. Isolate room floor
       rooms = [targetRoom];
 
-      // 2. Isolate perimeter walls of that room
+      // 2. Isolate & clip strictly to the target room's enclosing perimeter walls (even when merged across rooms)
       var roomPoly = targetRoom.polygon;
-      walls = walls.filter(function (w) {
-        if (!w || !w.start || !w.end) return false;
-        var midW = { x: (w.start.x + w.end.x) / 2, y: (w.start.y + w.end.y) / 2 };
-        for (var pi = 0; pi < roomPoly.length; pi++) {
-          var pA = roomPoly[pi];
-          var pB = roomPoly[(pi + 1) % roomPoly.length];
-          var segDx = pB.x - pA.x, segDy = pB.y - pA.y;
-          var segLen = Math.hypot(segDx, segDy);
-          if (segLen < 1) continue;
-          var t = Math.max(0, Math.min(1, ((midW.x - pA.x) * segDx + (midW.y - pA.y) * segDy) / (segLen * segLen)));
-          var projX = pA.x + t * segDx, projY = pA.y + t * segDy;
-          if (Math.hypot(midW.x - projX, midW.y - projY) < 120) return true;
-        }
-        return false;
-      });
+      var isoArch = this._isolateRoomArchitecture(targetRoom, walls, openings, stairs);
+      walls = isoArch.walls;
+      openings = isoArch.openings;
+      stairs = isoArch.stairs;
+      floorGroup.userData.isolatedWalls = walls;
 
       // 3. Isolate furniture inside target room
       furniture = furniture.filter(function (f) {
@@ -37382,7 +37609,6 @@ body.role-employee #adminCreateEmpBox,
     }
 
     // 2b. Build Architectural Staircases in 3D
-    var stairs = (floorData && floorData.stairs) || [];
     for (var sIdx = 0; sIdx < stairs.length; sIdx++) {
       var stairObj = stairs[sIdx];
       var stairMeshGroup = this.buildStaircaseMesh(stairObj);
