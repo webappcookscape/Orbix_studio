@@ -1,6 +1,6 @@
 {
-  "name": "Orbix Studio — 3D Cupboard CAD & Production Studio",
-  "short_name": "Orbix Studio",
+  "name": "Studio@IB — 3D Cupboard CAD & Production Studio",
+  "short_name": "Studio@IB",
   "description": "3D Cupboard CAD, 2D Floor Planner, Cutting Lists, Nesting, BOQ & CNC Drilling for Interior Designers and Modular Factories",
   "start_url": "./",
   "scope": "./",

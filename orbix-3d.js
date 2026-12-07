@@ -7375,8 +7375,8 @@
       '<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">',
       '  <asset>',
       '    <contributor>',
-      '      <author>Orbix Studio</author>',
-      '      <authoring_tool>Orbix Studio 3D CAD to Trimble SketchUp Exporter</authoring_tool>',
+      '      <author>Studio@IB</author>',
+      '      <authoring_tool>Studio@IB 3D CAD to Trimble SketchUp Exporter</authoring_tool>',
       '    </contributor>',
       '    <created>' + now + '</created>',
       '    <modified>' + now + '</modified>',
@@ -7708,7 +7708,7 @@
 
     var cyclesExportData = {
       version: '1.0',
-      generator: 'Orbix Studio Blender Cycles Exporter',
+      generator: 'Studio@IB Blender Cycles Exporter',
       timestamp: new Date().toISOString(),
       project: {
         title: title

@@ -76,7 +76,7 @@
     if (installBtn) {
       installBtn.addEventListener('click', function () {
         if (!deferredPrompt) {
-          alert('To install Orbix Studio:\n\n• On Chrome/Edge: Click the install icon in your address bar.\n• On iOS Safari: Tap Share -> "Add to Home Screen".');
+          alert('To install Studio@IB:\n\n• On Chrome/Edge: Click the install icon in your address bar.\n• On iOS Safari: Tap Share -> "Add to Home Screen".');
           return;
         }
         deferredPrompt.prompt();

@@ -48,7 +48,7 @@ function createWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 700,
-    title: 'Orbix Studio — 3D Interior Cupboard CAD',
+    title: 'Studio@IB — 3D Interior Cupboard CAD',
     backgroundColor: '#0F172A',
     autoHideMenuBar: true,
     show: false,
@@ -117,13 +117,13 @@ function createWindow() {
       label: 'Help',
       submenu: [
         {
-          label: 'About Orbix Studio CAD',
+          label: 'About Studio@IB CAD',
           click: () => {
             const { dialog } = require('electron');
             dialog.showMessageBox(mainWindow, {
               type: 'info',
-              title: 'Orbix Studio CAD',
-              message: 'Orbix Studio — 3D Photorealistic Interior CAD Engine',
+              title: 'Studio@IB CAD',
+              message: 'Studio@IB — 3D Photorealistic Interior CAD Engine',
               detail: 'Desktop Edition running on local hardware acceleration with automated VPS cloud synchronization.'
             });
           }

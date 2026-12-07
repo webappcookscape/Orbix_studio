@@ -849,7 +849,7 @@
             '<b>✅ Quotation Approved</b>' +
             (r.approvedBy ? (' by <b>' + esc(r.approvedBy) + '</b>') : '') +
             (r.approvedAt ? (' on ' + esc(new Date(r.approvedAt).toLocaleString('en-IN'))) : '') +
-            '. The designer can now generate the full password-protected client link, PPTX &amp; PDF from Orbix Studio.' +
+            '. The designer can now generate the full password-protected client link, PPTX &amp; PDF from Studio@IB.' +
             (r.approvalRemarks ? ('<div style="margin-top:4px;">Remarks: <i>' + esc(r.approvalRemarks) + '</i></div>') : '') +
             '</div>';
         }
@@ -1044,7 +1044,7 @@
         // 3. Head Approval Confirmation (Full width)
         html += '<section class="approval-box">' +
           '<h3>' + (isApproved ? 'Update Approved Discounts / Re-Approve' : 'Head Approval Confirmation') + '</h3>' +
-          '<p>Verify the variant totals &amp; discounts above, then click Approve to unlock client link generation, PPTX &amp; PDF downloads inside Orbix Studio.</p>' +
+          '<p>Verify the variant totals &amp; discounts above, then click Approve to unlock client link generation, PPTX &amp; PDF downloads inside Studio@IB.</p>' +
           '<div class="approval-grid">' +
           '  <div class="field"><label for="headNameInput">Approved By (Head Name)</label><input id="headNameInput" type="text" value="' + esc(r.approvedBy || 'Business Head') + '" placeholder="e.g. Sangathamizh"></div>' +
           '  <div class="field"><label for="headRemarksInput">Approval Remarks (Optional)</label><input id="headRemarksInput" type="text" value="' + esc(r.approvalRemarks || '') + '" placeholder="e.g. Approved 5% discount on woodwork"></div>' +

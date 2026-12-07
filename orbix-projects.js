@@ -4316,7 +4316,7 @@
             password: password,
             role: role,
             designation: title,
-            company: 'Orbix Studio',
+            company: 'Studio@IB',
             avatar: initials
           };
 

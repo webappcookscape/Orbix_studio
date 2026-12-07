@@ -1,7 +1,7 @@
 {
   "name": "orbix-studio-cad",
   "version": "1.0.0",
-  "description": "Orbix Studio — 3D Interior Cupboard CAD & Production Planning with PostgreSQL and Prisma",
+  "description": "Studio@IB — 3D Interior Cupboard CAD & Production Planning with PostgreSQL and Prisma",
   "main": "electron-main.js",
   "scripts": {
     "start": "node server/server.js",
@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "com.orbixstudio.cad",
-    "productName": "Orbix Studio CAD",
+    "productName": "Studio@IB CAD",
     "directories": {
       "output": "dist-desktop"
     },
