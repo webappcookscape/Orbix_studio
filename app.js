@@ -3260,9 +3260,24 @@
     var lastWallVisibility = {};
     var lastCutModeForFurn = '';
     var lastCutHomeUuid = '';
+    var lastDoorTopView = null;
+    var lastDoorHomeUuid = '';
+    function updateDoorTopViewState(homeObj, forceUpdate) {
+      if (!homeObj) return;
+      var isTopView = (cam.pitch <= -58);
+      if (!forceUpdate && lastDoorTopView === isTopView && lastDoorHomeUuid === homeObj.uuid) return;
+      lastDoorTopView = isTopView;
+      lastDoorHomeUuid = homeObj.uuid;
+      homeObj.traverse(function (o) {
+        if (!o || !o.userData) return;
+        if (o.userData.isDoorTopView) o.visible = isTopView;
+        else if (o.userData.isDoorClosedView) o.visible = !isTopView;
+      });
+    }
     function updateWallCutaway(force) {
       var homeObj = scene ? scene.getObjectByName('OrbixHome3D') : null;
       if (!homeObj) return;
+      updateDoorTopViewState(homeObj, !!force);
 
       var mode = window.OrbixWallMode || 'single_auto';
       if (mode === 'cutaway') mode = 'single_auto';
@@ -7494,9 +7509,19 @@
     cam.pitch = -2;
     camApply();
   }
+  function applyTopCamera() {
+    cam.yaw = 0;
+    cam.pitch = -85;
+    cam.zoom = 0;
+    if (GL.ok && GL.frame) GL.frame('home');
+    camApply(true);
+    if (GL.ok && GL.settle) GL.settle();
+  }
 
   var frontBtnEl = $("#frontBtn");
   if (frontBtnEl) frontBtnEl.addEventListener("click", applyFrontCamera);
+  var topBtnEl = $("#topBtn");
+  if (topBtnEl) topBtnEl.addEventListener("click", applyTopCamera);
 
   (function () {
     var b = $("#viewFocusUnitBtn"); if (!b) return;

@@ -736,6 +736,31 @@
     };
   }
 
+  function resolveDoorSwingNormalSign(wall, op, rooms) {
+    var swing = String((op && op.swing) || 'in-left').toLowerCase();
+    var isRightHinge = swing.indexOf('right') !== -1;
+    var isOut = swing.indexOf('out') === 0;
+    var inSign = 1;
+    if (wall && wall.start && wall.end && Array.isArray(rooms) && rooms.length > 0) {
+      var wDir = wallDirection(wall);
+      var wNorm = wallNormal(wall);
+      var off = (op && op.offset !== undefined) ? op.offset : (wallLength(wall) / 2);
+      var cx = wall.start.x + wDir.x * off;
+      var cy = wall.start.y + wDir.y * off;
+      var probeDist = Math.max(220, ((op && op.width) ? op.width * 0.35 : 260));
+      var posPt = { x: cx + wNorm.x * probeDist, y: cy + wNorm.y * probeDist };
+      var negPt = { x: cx - wNorm.x * probeDist, y: cy - wNorm.y * probeDist };
+      var posIn = rooms.some(function (r) { return r && r.polygon && Vec2.pointInPolygon(posPt, r.polygon); });
+      var negIn = rooms.some(function (r) { return r && r.polygon && Vec2.pointInPolygon(negPt, r.polygon); });
+      if (negIn && !posIn) inSign = -1;
+    }
+    return {
+      swingSign: isOut ? -inSign : inSign,
+      inSign: inSign,
+      isRightHinge: isRightHinge
+    };
+  }
+
   function inferRoomType(name, explicitType) {
     var n = String(name || '').toLowerCase();
     if (/kitchen/i.test(n)) return 'kitchen';
@@ -8525,6 +8550,7 @@
     sanitizeIconId: sanitizeIconId,
     registerDecorsCatalog: registerDecorsCatalog,
     healCollinearWalls: healCollinearWalls,
+    resolveDoorSwingNormalSign: resolveDoorSwingNormalSign,
     formatFeetInches: formatFeetInches,
     toValidHexColor: toValidHexColor
   };

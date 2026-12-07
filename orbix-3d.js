@@ -1513,6 +1513,7 @@
     var openings = floorData.openings || [];
     var rooms = floorData.rooms || [];
     var furniture = floorData.furniture || [];
+    this._activeBuildRooms = rooms;
 
     // Room Isolation Mode: select a particular room and view that room only!
     var targetRoom = null;
@@ -2097,7 +2098,10 @@
 
         // 4. Construct Door / Window Frame and Leaf in the cutout
         if (vOp.type === 'door') {
-          var doorGroup = this.buildDoor3D(vOp.raw, opWidth, opHeight, wThick);
+          var swingInfo = (Core && typeof Core.resolveDoorSwingNormalSign === 'function')
+            ? Core.resolveDoorSwingNormalSign(wall, vOp.raw, this._activeBuildRooms || [])
+            : { swingSign: 1, isRightHinge: (String((vOp.raw && vOp.raw.swing) || 'in-left').indexOf('right') !== -1) };
+          var doorGroup = this.buildDoor3D(vOp.raw, opWidth, opHeight, wThick, swingInfo);
           doorGroup.position.set(opStart, 0, 0);
           group.add(doorGroup);
         } else {
@@ -2146,11 +2150,17 @@
 
   /* ─────────────────────────────────────────────────────────────────────────────
      Build 3D Door (Frame, Leaves: Single Closed, Double, Sliding, Frame-Only)
+     Also attaches a Top-View-only 2D-style open door leaf + 90° swing arc overlay.
      ───────────────────────────────────────────────────────────────────────────── */
-  ArchitecturalRenderer.prototype.buildDoor3D = function (op, width, height, wallThick) {
+  ArchitecturalRenderer.prototype.buildDoor3D = function (op, width, height, wallThick, swingInfo) {
     var dg = new THREE.Group();
     var frameT = 60, frameD = wallThick + 10;
     var dType = (op && op.doorType) || 'single_closed';
+    var swing = (op && op.swing) || 'in-left';
+    var isRight = swingInfo ? !!swingInfo.isRightHinge : (swing.indexOf('right') !== -1);
+    var swingSign = (swingInfo && (swingInfo.swingSign === -1 || swingInfo.swingSign === 1))
+      ? swingInfo.swingSign
+      : (swing.indexOf('out') === 0 ? -1 : 1);
 
     // Left & Right Jambs
     var jambGeo = new THREE.BoxGeometry(frameT, height, frameD);
@@ -2174,8 +2184,51 @@
     head.receiveShadow = true;
     dg.add(head);
 
+    var arcMat = new THREE.MeshBasicMaterial({
+      color: 0x1E293B,
+      side: THREE.DoubleSide
+    });
+    var addSwingArc = function (parentGrp, hingeX, arcRadius, zSign, hingeOnRight) {
+      if (typeof THREE.RingGeometry !== 'function' || arcRadius <= 30) return;
+      var startAng = 0;
+      if (!hingeOnRight) {
+        startAng = (zSign > 0) ? (1.5 * Math.PI) : 0;
+      } else {
+        startAng = (zSign > 0) ? Math.PI : (0.5 * Math.PI);
+      }
+      var dashCount = 7;
+      var totalSweep = Math.PI * 0.5;
+      var segStep = totalSweep / dashCount;
+      var dashSweep = segStep * 0.62;
+      var rIn = Math.max(10, arcRadius - 14);
+      var rOut = arcRadius + 6;
+      for (var di = 0; di < dashCount; di++) {
+        var rGeo = new THREE.RingGeometry(rIn, rOut, 4, 1, startAng + di * segStep, dashSweep);
+        var rMesh = new THREE.Mesh(rGeo, arcMat);
+        rMesh.rotation.x = -Math.PI / 2;
+        rMesh.position.set(hingeX, 8, 0);
+        rMesh.userData = { isDoorTopView: true };
+        parentGrp.add(rMesh);
+      }
+    };
+
+    var topViewGrp = new THREE.Group();
+    topViewGrp.userData = { isDoorTopView: true };
+    topViewGrp.visible = false;
+    dg.add(topViewGrp);
+
     // Subtype 1: ONLY DOOR FRAME (cased opening without door leaves)
     if (dType === 'frame_only') {
+      var thrCount = 6;
+      var usableW = Math.max(60, width - frameT * 2);
+      var stepX = usableW / thrCount;
+      for (var ti = 0; ti < thrCount; ti++) {
+        var tGeo = new THREE.BoxGeometry(stepX * 0.55, 4, 16);
+        var tMesh = new THREE.Mesh(tGeo, arcMat);
+        tMesh.position.set(frameT + ti * stepX + stepX * 0.35, 8, 0);
+        tMesh.userData = { isDoorTopView: true };
+        topViewGrp.add(tMesh);
+      }
       return dg;
     }
 
@@ -2185,7 +2238,7 @@
     var handleGeo = new THREE.CylinderGeometry(7, 7, 130, 12);
     var handleMat = this.materials.doorHandle || this.materials.doorWood;
 
-    // Subtype 2: DOUBLE DOOR (two meeting leaves closed flush)
+    // Subtype 2: DOUBLE DOOR (two meeting leaves closed flush in 3D, open 90° + twin arcs in Top View)
     if (dType === 'double') {
       var halfW = (leafW - 4) / 2;
       var dLeafGeo = new THREE.BoxGeometry(halfW, leafH, leafThick);
@@ -2193,11 +2246,13 @@
       var leftLeaf = new THREE.Mesh(dLeafGeo, this.materials.doorWood);
       leftLeaf.position.set(frameT + halfW / 2, leafH / 2, 0);
       leftLeaf.castShadow = true; leftLeaf.receiveShadow = true;
+      leftLeaf.userData = { isDoorClosedView: true };
       dg.add(leftLeaf);
 
       var rightLeaf = new THREE.Mesh(dLeafGeo, this.materials.doorWood);
       rightLeaf.position.set(width - frameT - halfW / 2, leafH / 2, 0);
       rightLeaf.castShadow = true; rightLeaf.receiveShadow = true;
+      rightLeaf.userData = { isDoorClosedView: true };
       dg.add(rightLeaf);
 
       // Left & right meeting brass handles
@@ -2207,13 +2262,30 @@
         hFront.position.set(hX, leafH * 0.48, leafThick / 2 + 12);
         hFront.rotation.x = Math.PI / 2;
         hFront.castShadow = true;
+        hFront.userData = { isDoorClosedView: true };
         dg.add(hFront);
 
         var hBack = new THREE.Mesh(handleGeo, handleMat);
         hBack.position.set(hX, leafH * 0.48, -leafThick / 2 - 12);
         hBack.rotation.x = Math.PI / 2;
+        hBack.userData = { isDoorClosedView: true };
         dg.add(hBack);
       });
+
+      // Top View overlay: open twin leaves + twin 90° swing arcs
+      var openHalfGeo = new THREE.BoxGeometry(leafThick, leafH, halfW);
+      var openLeft = new THREE.Mesh(openHalfGeo, this.materials.doorWood);
+      openLeft.position.set(frameT + leafThick / 2, leafH / 2, swingSign * (halfW / 2));
+      openLeft.userData = { isDoorTopView: true };
+      topViewGrp.add(openLeft);
+
+      var openRight = new THREE.Mesh(openHalfGeo, this.materials.doorWood);
+      openRight.position.set(width - frameT - leafThick / 2, leafH / 2, swingSign * (halfW / 2));
+      openRight.userData = { isDoorTopView: true };
+      topViewGrp.add(openRight);
+
+      addSwingArc(topViewGrp, frameT, halfW, swingSign, false);
+      addSwingArc(topViewGrp, width - frameT, halfW, swingSign, true);
 
       return dg;
     }
@@ -2250,32 +2322,69 @@
       pull2.position.set(width - frameT - slideW + 35, (leafH - 10) * 0.5, -33);
       dg.add(pull2);
 
+      // Top View indicator track bars
+      var sTrackGeo = new THREE.BoxGeometry(slideW, 4, 14);
+      var sTrack1 = new THREE.Mesh(sTrackGeo, arcMat);
+      sTrack1.position.set(frameT + slideW / 2, 8, 22);
+      sTrack1.userData = { isDoorTopView: true };
+      topViewGrp.add(sTrack1);
+      var sTrack2 = new THREE.Mesh(sTrackGeo, arcMat);
+      sTrack2.position.set(width - frameT - slideW / 2, 8, -22);
+      sTrack2.userData = { isDoorTopView: true };
+      topViewGrp.add(sTrack2);
+
       return dg;
     }
 
-    // Subtype 4: SINGLE DOOR — ALWAYS CLOSED
+    // Subtype 4: SINGLE DOOR — Closed in 3D perspective, 2D open leaf + 90° swing arc in Top View
     var leafGeo = new THREE.BoxGeometry(leafW, leafH, leafThick);
     var leafMesh = new THREE.Mesh(leafGeo, this.materials.doorWood);
     leafMesh.position.set(width / 2, leafH / 2, 0);
     leafMesh.castShadow = true;
     leafMesh.receiveShadow = true;
+    leafMesh.userData = { isDoorClosedView: true };
     dg.add(leafMesh);
 
     // Architectural Door Handle Hardware (closed state)
-    var swing = (op && op.swing) || 'in-left';
-    var isRight = swing.indexOf('right') !== -1;
     var handleX = isRight ? frameT + 45 : width - frameT - 45;
 
     var handleMesh = new THREE.Mesh(handleGeo, handleMat);
     handleMesh.position.set(handleX, leafH * 0.48, leafThick / 2 + 12);
     handleMesh.rotation.x = Math.PI / 2;
     handleMesh.castShadow = true;
+    handleMesh.userData = { isDoorClosedView: true };
     dg.add(handleMesh);
 
     var backHandle = new THREE.Mesh(handleGeo, handleMat);
     backHandle.position.set(handleX, leafH * 0.48, -leafThick / 2 - 12);
     backHandle.rotation.x = Math.PI / 2;
+    backHandle.userData = { isDoorClosedView: true };
     dg.add(backHandle);
+
+    // Top View overlay: open 90° door leaf + 90° dashed swing arc
+    var hingeX = isRight ? (width - frameT) : frameT;
+    var openLeafX = isRight ? (hingeX - leafThick / 2) : (hingeX + leafThick / 2);
+    var openLeafGeo = new THREE.BoxGeometry(leafThick, leafH, leafW);
+    var openLeafMesh = new THREE.Mesh(openLeafGeo, this.materials.doorWood);
+    openLeafMesh.position.set(openLeafX, leafH / 2, swingSign * (leafW / 2));
+    openLeafMesh.castShadow = true;
+    openLeafMesh.receiveShadow = true;
+    openLeafMesh.userData = { isDoorTopView: true };
+    topViewGrp.add(openLeafMesh);
+
+    var openHandleZ = swingSign * Math.max(30, leafW - 55);
+    var openH1 = new THREE.Mesh(handleGeo, handleMat);
+    openH1.position.set(openLeafX + leafThick / 2 + 12, leafH * 0.48, openHandleZ);
+    openH1.rotation.z = Math.PI / 2;
+    openH1.userData = { isDoorTopView: true };
+    topViewGrp.add(openH1);
+    var openH2 = new THREE.Mesh(handleGeo, handleMat);
+    openH2.position.set(openLeafX - leafThick / 2 - 12, leafH * 0.48, openHandleZ);
+    openH2.rotation.z = Math.PI / 2;
+    openH2.userData = { isDoorTopView: true };
+    topViewGrp.add(openH2);
+
+    addSwingArc(topViewGrp, hingeX, leafW, swingSign, isRight);
 
     return dg;
   };

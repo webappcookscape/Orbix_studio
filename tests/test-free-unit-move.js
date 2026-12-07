@@ -88,19 +88,35 @@ assert.strictEqual(snapRes.pos.x, 1237);
 assert.strictEqual(snapRes.pos.y, 1613);
 console.log('✓ Test 2 Passed: 2D Shift+drag grabs wall-adjacent units cleanly & Free Placement preserves exact 1mm coordinates');
 
-// 3. Runtime 2D test: Snap: Free MUST still snap cleanly when placing directly on walls or near existing units!
+// 3. Runtime 2D test: Snap: Free places freely near walls/units without jumping away,
+//    while still snapping when placing a new unit directly ON a wall or kissing within 12mm of an edge!
 editor.isShiftDown = false;
 editor.isAltDown = false;
-const unitNew = Core.createFurniturePlacement({
-  id: 'u_new',
+const unitNewPreset = {
   name: 'Base Cabinet 600',
   pos: { x: 0, y: 0, z: 0 },
   rotY: 0,
   dimensions: { W: 600, H: 850, D: 600 }
-});
-const snapOnWall = editor.snapFurniture(unitNew, { x: 2400, y: 15 }, 0);
-assert.strictEqual(snapOnWall.type, 'wall_snap', 'Snap: Free hovering on a wall must snap flush onto the wall');
+};
+// Clicking strictly on the wall body (y=15 inside halfT=75) when placing a new unit snaps flush onto the wall
+const snapOnWall = editor.snapFurniture(unitNewPreset, { x: 2400, y: 15 }, 0);
+assert.strictEqual(snapOnWall.type, 'wall_snap', 'Placing new unit directly on a wall must snap flush onto the wall');
 assert.strictEqual(Math.round(snapOnWall.pos.y), 375, 'Flush center y must be halfT(75) + halfD(300) = 375');
+
+// Placing/moving inside room near a wall (e.g. 30mm off flush -> y=405, or at y=120 inside room) MUST stay exactly where user puts it (no dragging away!)
+const unitExisting = Core.createFurniturePlacement({
+  id: 'u_existing',
+  name: 'Base Cabinet 600',
+  pos: { x: 2400, y: 405, z: 0 },
+  rotY: 0,
+  dimensions: { W: 600, H: 850, D: 600 }
+});
+const nearWallNoJump = editor.snapFurniture(unitExisting, { x: 2400, y: 405 }, 0);
+assert.strictEqual(nearWallNoJump.type, 'free_placement', 'Moving unit 30mm off wall in Snap: Free must NOT drag back to wall');
+assert.strictEqual(nearWallNoJump.pos.y, 405);
+const nearWallBodyNoJump = editor.snapFurniture(unitNewPreset, { x: 2400, y: 120 }, 0);
+assert.strictEqual(nearWallBodyNoJump.type, 'free_placement', 'Placing inside room at y=120 (> halfT=75) must stay at y=120 without 255mm jump');
+assert.strictEqual(nearWallBodyNoJump.pos.y, 120);
 
 const freeUnitA = Core.createFurniturePlacement({
   id: 'u_island_a',
@@ -110,12 +126,17 @@ const freeUnitA = Core.createFurniturePlacement({
   dimensions: { W: 900, H: 850, D: 600 }
 });
 project.plan.furniture.push(freeUnitA);
-// Bring unitNew near right side of freeUnitA (ideal center x = 1000 + 450 + 300 = 1750, y = 1600)
-const snapNearUnit = editor.snapFurniture(unitNew, { x: 1775, y: 1610 }, 0);
-assert.strictEqual(snapNearUnit.type, 'unit_joint', 'Snap: Free near an existing unit must snap flush side-by-side');
-assert.strictEqual(Math.round(snapNearUnit.pos.x), 1750);
-assert.strictEqual(Math.round(snapNearUnit.pos.y), 1600);
-console.log('✓ Test 3 Passed: Snap: Free snaps flush onto walls and adjacent to units while keeping open space free');
+// At 35mm gap from freeUnitA (1750 + 35 = 1785): MUST stay exact (no jump!)
+const gapNearUnit = editor.snapFurniture(unitNewPreset, { x: 1785, y: 1610 }, 0);
+assert.strictEqual(gapNearUnit.type, 'free_placement', '35mm gap from another unit in Snap: Free must stay exact without dragging');
+assert.strictEqual(gapNearUnit.pos.x, 1785);
+assert.strictEqual(gapNearUnit.pos.y, 1610);
+// Kissing within 12mm of right edge (1758, 1605) kisses cleanly flush to 1750
+const kissNearUnit = editor.snapFurniture(unitNewPreset, { x: 1758, y: 1605 }, 0);
+assert.strictEqual(kissNearUnit.type, 'unit_joint', 'Touching within 12mm of parallel unit edge kisses flush');
+assert.strictEqual(Math.round(kissNearUnit.pos.x), 1750);
+assert.strictEqual(Math.round(kissNearUnit.pos.y), 1600);
+console.log('✓ Test 3 Passed: Snap: Free places freely without dragging/jumping near walls or units');
 
 // 4. Countertop Matte runtime check
 const Arch3D = require('../orbix-3d.js');

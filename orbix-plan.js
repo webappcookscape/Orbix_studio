@@ -3844,8 +3844,8 @@
     var fTop = fElev + fH;
 
     var bestJoint = null;
-    var minJointDist = isFreeSnapMode ? 65 : 75; // mm magnetic snap threshold (gentle, natural contact zone)
-    var plumbDistLimit = isFreeSnapMode ? 90 : 160;
+    var minJointDist = isFreeSnapMode ? 12 : 75; // In Snap: Free only kiss within 12mm when practically touching; zero long-range pull
+    var plumbDistLimit = isFreeSnapMode ? 0 : 160;
 
     // Unit-to-unit jointing & multi-point magnetic snapping is only evaluated for regular woodwork cabinets
     // In 'wall' snap mode, adjacent unit jointing is bypassed to lock strictly to wall face
@@ -3892,6 +3892,7 @@
         var vO = { x: -Math.sin(oRot), y: Math.cos(oRot) };
 
         if (isDifferentBand) {
+          if (isFreeSnapMode) continue;
           // ─── PLUMB STACKING (Wall unit above base unit, or base unit below wall unit) ───
           // In 2D, back face should be flush with other's back face against the wall:
           var backFlushPos = {
@@ -3971,7 +3972,7 @@
             (other.name && /l[-_ ]*shaped.*corner|\bwbcm\b/i.test(other.name))
           );
 
-          if (otherIsLCorner) {
+          if (!isFreeSnapMode && otherIsLCorner) {
             var oDims = other.dimensions || {};
             var cW = (other.unitConfig && other.unitConfig.corner && other.unitConfig.corner.legW) || oDims.W || 900;
             var cD = (other.unitConfig && other.unitConfig.corner && other.unitConfig.corner.legD) || oDims.W || 900;
@@ -4019,12 +4020,12 @@
             continue;
           }
 
-          if (furnIsLCorner) {
+          if (furnIsLCorner && !isFreeSnapMode) {
             // An active L-corner being placed is handled by 90° corner detection & flush wall mounting
             continue;
           }
 
-          if (!isPerp) {
+          if (!isPerp && (!isFreeSnapMode || angleDiff < 0.25 || angleDiff > Math.PI * 2 - 0.25)) {
             // A. Parallel Side-by-Side: Active unit Left joints to Other unit Right (Front shutter and back flush)
             var dOffset = (fD === oD) ? 0 : ((fD - oD) / 2);
             var rightJointPos = {
@@ -4065,24 +4066,26 @@
             }
 
             // C. Back-to-Back Island Joint
-            var backJointPos = {
-              x: oPos.x - ((oD + fD) / 2) * vO.x,
-              y: oPos.y - ((oD + fD) / 2) * vO.y
-            };
-            var dBack = Math.hypot(pos.x - backJointPos.x, pos.y - backJointPos.y);
-            if (dBack < minJointDist && dBack < (bestJoint ? bestJoint.dist : 9999)) {
-              bestJoint = {
-                pos: backJointPos,
-                rotY: (oRot + Math.PI) % (Math.PI * 2),
-                type: 'unit_joint',
-                side: 'back',
-                target: other,
-                dist: dBack,
-                badgeLabel: '✓ Back-to-Back Island Joint',
-                snapPoint: backJointPos
+            if (!isFreeSnapMode) {
+              var backJointPos = {
+                x: oPos.x - ((oD + fD) / 2) * vO.x,
+                y: oPos.y - ((oD + fD) / 2) * vO.y
               };
+              var dBack = Math.hypot(pos.x - backJointPos.x, pos.y - backJointPos.y);
+              if (dBack < minJointDist && dBack < (bestJoint ? bestJoint.dist : 9999)) {
+                bestJoint = {
+                  pos: backJointPos,
+                  rotY: (oRot + Math.PI) % (Math.PI * 2),
+                  type: 'unit_joint',
+                  side: 'back',
+                  target: other,
+                  dist: dBack,
+                  badgeLabel: '✓ Back-to-Back Island Joint',
+                  snapPoint: backJointPos
+                };
+              }
             }
-          } else {
+          } else if (!isFreeSnapMode) {
             // Perpendicular L-Corner Jointing
             var perpRot = Math.abs(angleDiff - Math.PI / 2) < 0.45 ? (oRot + Math.PI / 2) : (oRot - Math.PI / 2);
 
@@ -4125,7 +4128,8 @@
             }
           }
 
-          // Multi-point corner-to-corner & midpoint magnetic snapping (4 corners + 4 midpoints)
+          // Multi-point corner-to-corner & midpoint magnetic snapping (disabled in Free mode so units stay where placed)
+          if (!isFreeSnapMode) {
           var otherPts = this.getFurnitureJointPoints(other);
           var actTest = { pos: pos, rotY: rotY, dimensions: fDims };
           var actPts = this.getFurnitureJointPoints(actTest);
@@ -4159,6 +4163,7 @@
               }
             }
           }
+          }
         }
       }
     }
@@ -4180,7 +4185,7 @@
     var rooms = plan.rooms || [];
     var bestWallSnap = null;
     var isFreeMode = isRawFreeOverride;
-    var wallSnapLimit = isRawFreeOverride ? 0 : (isFreeSnapMode ? 55 : (isDecorF ? 80 : 250));
+    var wallSnapLimit = isRawFreeOverride ? 0 : (isFreeSnapMode ? 12 : (isDecorF ? 80 : 250));
     var bestWallScore = wallSnapLimit;
     var halfD = fD / 2;
     var halfW = fW / 2;
@@ -4401,7 +4406,7 @@
       }
     }
 
-    if (furnIsLCorner) {
+    if (furnIsLCorner && !isFreeSnapMode) {
       // Corner unit footprint dimensions are legW x legD
       var fDims = furn.dimensions || {};
       var isWallCornerU = Core.isWallUnit ? Core.isWallUnit(furn.category, furn.name, furn.code || furn.catalogItemId, furn.costCategory) : (furn.elevation >= 1000 || (furn.unitConfig && furn.unitConfig.ctype === 'kwall'));
@@ -4535,9 +4540,11 @@
       if (t < 0) longDist = -t * wLen;
       else if (t > 1) longDist = (t - 1) * wLen;
 
-      // Combined distance: allow placing both by hovering directly on/near the wall body OR bringing unit center near flushDist
+      // In Snap: Free, only snap to a wall when clicking directly inside the wall core during new placement,
+      // or when unit back edge kisses within 12mm of flush contact; never jump units inside open space.
       var distToWallBody = Math.max(0, perpDist - halfT);
-      var onWallBand = (distToWallBody <= (isFreeSnapMode ? 55 : 110) && longDist <= 50);
+      var onWallBand = (!isFreeSnapMode && distToWallBody <= 110 && longDist <= 50) ||
+        (isFreeSnapMode && !activeId && perpDist <= halfT && t >= 0 && t <= 1);
       var snapDist = Math.hypot(Math.abs(perpDist - flushDist), longDist);
       var wallPickScore = onWallBand ? Math.min(snapDist, Math.hypot(distToWallBody, longDist)) : snapDist;
       var inWallZone = onWallBand || (perpDist < flushDist + wallSnapLimit && t >= -0.15 && t <= 1.15 && snapDist < wallSnapLimit);
@@ -4620,12 +4627,12 @@
       var snapCornerStartT = halfActiveW;
       var snapCornerEndT = Math.max(halfActiveW, bwLen - halfActiveW);
       var isCornerSnap = false;
-      // Gentle guide right at the corner edge (within 25mm), never jumping or blocking from far away
-      if (Math.abs(candT - snapCornerStartT) < 25) {
+      // Gentle guide right at the corner edge (within 25mm) — disabled in Free mode
+      if (!isFreeSnapMode && Math.abs(candT - snapCornerStartT) < 25) {
         candT = snapCornerStartT;
         bestWallSnap.badgeLabel = '✓ Snapped Flush to Corner Edge';
         isCornerSnap = true;
-      } else if (Math.abs(candT - snapCornerEndT) < 25) {
+      } else if (!isFreeSnapMode && Math.abs(candT - snapCornerEndT) < 25) {
         candT = snapCornerEndT;
         bestWallSnap.badgeLabel = '✓ Snapped Flush to Corner Edge';
         isCornerSnap = true;
@@ -4659,7 +4666,7 @@
           if ((isSinkOrCounterFixture || isBaseUnit) && opSill >= 700) {
             // Base unit / sink fits cleanly under window!
             // Provide magnetic snap centered directly under the window:
-            if (!isCornerSnap && Math.abs(candT - opCenter) < 140) {
+            if (!isFreeSnapMode && !isCornerSnap && Math.abs(candT - opCenter) < 140) {
               candT = opCenter;
               bestWallSnap.badgeLabel = '✓ Centered Under Window';
             }
@@ -4806,8 +4813,8 @@
       }
 
       // If candidate overlaps any occupied interval, push it flush to the nearest edge
-      // Ledges, civil panels, and wall panelings mount freely without being pushed away
-      if (!isCivilOrPanel && !isFreeMode) {
+      // Disabled in Free placement / Free snap modes so units stay strictly where the user puts them
+      if (!isCivilOrPanel && !isFreeMode && !isFreeSnapMode) {
         var origCandT = candT;
         var didShift = false;
         var shiftedAgainst = null;
@@ -6539,6 +6546,61 @@
       ctx.moveTo(j2_1.x, j2_1.y); ctx.lineTo(j2_2.x, j2_2.y); ctx.lineTo(j2_3.x, j2_3.y); ctx.lineTo(j2_4.x, j2_4.y);
       ctx.closePath(); ctx.fill(); ctx.stroke();
 
+      var roomsList = (this.project && this.project.plan && this.project.plan.rooms) || [];
+      var swingMeta = (Core && typeof Core.resolveDoorSwingNormalSign === 'function')
+        ? Core.resolveDoorSwingNormalSign(w, op, roomsList)
+        : { swingSign: (String(op.swing || 'in-left').indexOf('out') === 0 ? -1 : 1), isRightHinge: (String(op.swing || 'in-left').indexOf('right') !== -1) };
+      var swingSign = swingMeta.swingSign;
+      var isRightHinge = swingMeta.isRightHinge;
+
+      var draw2DDoorLeafAndArc = function (hingeWorld, closedDir, leafLenMm) {
+        var openDir = { x: wNorm.x * swingSign, y: wNorm.y * swingSign };
+        var leafThickMm = 34;
+        var o1 = selfEditor.worldToScreen(hingeWorld);
+        var o2 = selfEditor.worldToScreen({ x: hingeWorld.x + openDir.x * leafLenMm, y: hingeWorld.y + openDir.y * leafLenMm });
+        var o3 = selfEditor.worldToScreen({
+          x: hingeWorld.x + openDir.x * leafLenMm + closedDir.x * leafThickMm,
+          y: hingeWorld.y + openDir.y * leafLenMm + closedDir.y * leafThickMm
+        });
+        var o4 = selfEditor.worldToScreen({ x: hingeWorld.x + closedDir.x * leafThickMm, y: hingeWorld.y + closedDir.y * leafThickMm });
+
+        // Open architectural door leaf
+        ctx.fillStyle = isSelected ? 'rgba(37, 99, 235, 0.28)' : '#78350f';
+        ctx.strokeStyle = isSelected ? '#2563eb' : '#291102';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(o1.x, o1.y); ctx.lineTo(o2.x, o2.y); ctx.lineTo(o3.x, o3.y); ctx.lineTo(o4.x, o4.y);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Quarter-circle 90° swing arc
+        ctx.save();
+        ctx.strokeStyle = isSelected ? '#2563eb' : '#475569';
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        var steps = 16;
+        for (var ai = 0; ai <= steps; ai++) {
+          var ang = (ai / steps) * (Math.PI / 2);
+          var ax = hingeWorld.x + (closedDir.x * Math.cos(ang) + openDir.x * Math.sin(ang)) * leafLenMm;
+          var ay = hingeWorld.y + (closedDir.y * Math.cos(ang) + openDir.y * Math.sin(ang)) * leafLenMm;
+          var sp = selfEditor.worldToScreen({ x: ax, y: ay });
+          if (ai === 0) ctx.moveTo(sp.x, sp.y);
+          else ctx.lineTo(sp.x, sp.y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Handle dot near open tip
+        var hWorld = {
+          x: hingeWorld.x + openDir.x * Math.max(40, leafLenMm - 55) + closedDir.x * (leafThickMm * 0.5),
+          y: hingeWorld.y + openDir.y * Math.max(40, leafLenMm - 55) + closedDir.y * (leafThickMm * 0.5)
+        };
+        var sH = selfEditor.worldToScreen(hWorld);
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath(); ctx.arc(sH.x, sH.y, 3, 0, Math.PI * 2); ctx.fill();
+      };
+      var selfEditor = this;
+
       if (dType === 'frame_only') {
         // Cased Opening (Only Frame): no door leaf, clear open passage with dashed threshold
         ctx.strokeStyle = isSelected ? '#2563eb' : '#94a3b8';
@@ -6549,37 +6611,12 @@
         ctx.stroke();
         ctx.setLineDash([]);
       } else if (dType === 'double') {
-        // Double Door: two meeting leaves closed flush at the center
-        var leafT = 18;
-        var pMid1 = this.worldToScreen({ x: centerPt.x - wDir.x * 2 + wNorm.x * leafT, y: centerPt.y - wDir.y * 2 + wNorm.y * leafT });
-        var pMid1B = this.worldToScreen({ x: centerPt.x - wDir.x * 2 - wNorm.x * leafT, y: centerPt.y - wDir.y * 2 - wNorm.y * leafT });
-        var pMid2 = this.worldToScreen({ x: centerPt.x + wDir.x * 2 + wNorm.x * leafT, y: centerPt.y + wDir.y * 2 + wNorm.y * leafT });
-        var pMid2B = this.worldToScreen({ x: centerPt.x + wDir.x * 2 - wNorm.x * leafT, y: centerPt.y + wDir.y * 2 - wNorm.y * leafT });
-
-        ctx.fillStyle = isSelected ? 'rgba(37, 99, 235, 0.25)' : '#451a03';
-        ctx.strokeStyle = isSelected ? '#2563eb' : '#291102';
-        ctx.lineWidth = 2;
-
-        // Left closed leaf
-        var l1 = this.worldToScreen({ x: opStart.x + wDir.x * jambW + wNorm.x * leafT, y: opStart.y + wDir.y * jambW + wNorm.y * leafT });
-        var l2 = this.worldToScreen({ x: opStart.x + wDir.x * jambW - wNorm.x * leafT, y: opStart.y + wDir.y * jambW - wNorm.y * leafT });
-        ctx.beginPath();
-        ctx.moveTo(l1.x, l1.y); ctx.lineTo(pMid1.x, pMid1.y); ctx.lineTo(pMid1B.x, pMid1B.y); ctx.lineTo(l2.x, l2.y);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-
-        // Right closed leaf
-        var r1 = this.worldToScreen({ x: opEnd.x - wDir.x * jambW + wNorm.x * leafT, y: opEnd.y - wDir.y * jambW + wNorm.y * leafT });
-        var r2 = this.worldToScreen({ x: opEnd.x - wDir.x * jambW - wNorm.x * leafT, y: opEnd.y - wDir.y * jambW - wNorm.y * leafT });
-        ctx.beginPath();
-        ctx.moveTo(pMid2.x, pMid2.y); ctx.lineTo(r1.x, r1.y); ctx.lineTo(r2.x, r2.y); ctx.lineTo(pMid2B.x, pMid2B.y);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-
-        // Meeting handles at center
-        ctx.fillStyle = '#d97706';
-        var hL = this.worldToScreen({ x: centerPt.x - wDir.x * 35, y: centerPt.y - wDir.y * 35 });
-        var hR = this.worldToScreen({ x: centerPt.x + wDir.x * 35, y: centerPt.y + wDir.y * 35 });
-        ctx.beginPath(); ctx.arc(hL.x, hL.y, 3, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(hR.x, hR.y, 3, 0, Math.PI * 2); ctx.fill();
+        // Double Door: twin architectural open leaves + twin 90° swing arcs
+        var doubleLeafLen = Math.max(150, (op.width - jambW * 2 - 4) / 2);
+        var leftHingeW = { x: opStart.x + wDir.x * jambW, y: opStart.y + wDir.y * jambW };
+        var rightHingeW = { x: opEnd.x - wDir.x * jambW, y: opEnd.y - wDir.y * jambW };
+        draw2DDoorLeafAndArc(leftHingeW, wDir, doubleLeafLen);
+        draw2DDoorLeafAndArc(rightHingeW, { x: -wDir.x, y: -wDir.y }, doubleLeafLen);
 
       } else if (dType === 'sliding') {
         // Sliding Door: two overlapping bypass leaves with direction arrows
@@ -6606,29 +6643,13 @@
         ctx.fillText('◄►', midS2.x, midS2.y + 7);
 
       } else {
-        // Single Door — ALWAYS CLOSED
-        var leafT = 18;
-        var pL1 = this.worldToScreen({ x: opStart.x + wDir.x * jambW + wNorm.x * leafT, y: opStart.y + wDir.y * jambW + wNorm.y * leafT });
-        var pL2 = this.worldToScreen({ x: opEnd.x - wDir.x * jambW + wNorm.x * leafT, y: opEnd.y - wDir.y * jambW + wNorm.y * leafT });
-        var pL3 = this.worldToScreen({ x: opEnd.x - wDir.x * jambW - wNorm.x * leafT, y: opEnd.y - wDir.y * jambW - wNorm.y * leafT });
-        var pL4 = this.worldToScreen({ x: opStart.x + wDir.x * jambW - wNorm.x * leafT, y: opStart.y + wDir.y * jambW - wNorm.y * leafT });
-
-        ctx.fillStyle = isSelected ? 'rgba(37, 99, 235, 0.25)' : '#451a03';
-        ctx.strokeStyle = isSelected ? '#2563eb' : '#291102';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(pL1.x, pL1.y); ctx.lineTo(pL2.x, pL2.y); ctx.lineTo(pL3.x, pL3.y); ctx.lineTo(pL4.x, pL4.y);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-
-        // Handle indicator on opening side opposite hinge
-        var swing = op.swing || 'in-left';
-        var isRightHinge = swing.indexOf('right') !== -1;
-        var handleWorld = isRightHinge ?
-          { x: opStart.x + wDir.x * (jambW + 45), y: opStart.y + wDir.y * (jambW + 45) } :
-          { x: opEnd.x - wDir.x * (jambW + 45), y: opEnd.y - wDir.y * (jambW + 45) };
-        var sH = this.worldToScreen(handleWorld);
-        ctx.fillStyle = '#d97706';
-        ctx.beginPath(); ctx.arc(sH.x, sH.y, 3.5, 0, Math.PI * 2); ctx.fill();
+        // Single Door: architectural open leaf + 90° quarter-circle swing arc
+        var singleLeafLen = Math.max(200, op.width - jambW * 2);
+        var singleHingeW = isRightHinge
+          ? { x: opEnd.x - wDir.x * jambW, y: opEnd.y - wDir.y * jambW }
+          : { x: opStart.x + wDir.x * jambW, y: opStart.y + wDir.y * jambW };
+        var singleClosedDir = isRightHinge ? { x: -wDir.x, y: -wDir.y } : wDir;
+        draw2DDoorLeafAndArc(singleHingeW, singleClosedDir, singleLeafLen);
       }
     } else {
       // Windows: Sliding, Flap-Up, or Standard Fixed
