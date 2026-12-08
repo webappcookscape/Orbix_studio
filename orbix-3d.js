@@ -4338,8 +4338,8 @@
     // Countertop snap: ONLY small tabletop/kitchen items snap to underlying FLOOR-LEVEL base/counter units (never wall/tall units!)
     var canSnapCountertop = !isFloorStandingDecor && !isWallMountedDecor &&
       (elev === 0 || decorType === 'sink' || decorType === 'gas_hob' || decorType === 'kitchen_decor' ||
-       decorType === 'coffee_maker' || decorType === 'toaster' || decorType === 'kettle' ||
-       decorType === 'air_fryer' || decorType === 'wine_rack' || (decorType === 'microwave' && !isFloorOven));
+        decorType === 'coffee_maker' || decorType === 'toaster' || decorType === 'kettle' ||
+        decorType === 'air_fryer' || decorType === 'wine_rack' || (decorType === 'microwave' && !isFloorOven));
     if (canSnapCountertop && this.currentPlan && Array.isArray(this.currentPlan.furniture)) {
       var Core = (typeof window !== 'undefined' && window.OrbixCore) ? window.OrbixCore : null;
       var fX = (furn.pos && furn.pos.x) || 0;
@@ -6204,8 +6204,9 @@
     var lType = lightObj.type || 'spot';
     var elev = (lightObj.elevation !== undefined && isFinite(parseFloat(lightObj.elevation))) ? parseFloat(lightObj.elevation) : 2760;
     var enabled = lightObj.enabled !== false;
-    var inten = enabled ? Math.max(0, parseFloat(lightObj.intensity) || 1.6) : 0;
-    var dist = Math.max(800, parseFloat(lightObj.distance) || 4500);
+    var rawInten = (lightObj.intensity !== undefined && isFinite(parseFloat(lightObj.intensity))) ? parseFloat(lightObj.intensity) : 1.6;
+    var inten = enabled ? Math.max(0, rawInten) : 0;
+    var dist = Math.max(6500, parseFloat(lightObj.distance) || 6500);
     var angleRad = Math.max(15, Math.min(85, parseFloat(lightObj.angleDeg) || 60)) * Math.PI / 180;
     var colHexStr = lightObj.color || (Core.kelvinToHex ? Core.kelvinToHex(lightObj.kelvin || 2700) : '#FFBA63');
     var lightColor = new THREE.Color(colHexStr);
@@ -6214,22 +6215,22 @@
     var lensMat = new THREE.MeshStandardMaterial({
       color: lightColor,
       emissive: enabled ? lightColor : new THREE.Color(0x000000),
-      emissiveIntensity: enabled ? 1.65 : 0.0,
+      emissiveIntensity: enabled ? Math.max(1.2, Math.min(3.5, 1.3 + inten * 0.45)) : 0.0,
       roughness: 0.25
     });
 
     if (lType === 'area_fill') {
       var panelW = Math.max(400, parseFloat(lightObj.width) || 1400);
       var panelFrame = new THREE.Mesh(new THREE.BoxGeometry(panelW, 14, 320), housingMat);
-      panelFrame.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      panelFrame.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
       lg.add(panelFrame);
       var panelLens = new THREE.Mesh(new THREE.BoxGeometry(panelW - 24, 6, 290), lensMat);
       panelLens.position.y = -6;
-      panelLens.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      panelLens.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
       lg.add(panelLens);
 
       if (typeof THREE.PointLight !== 'undefined') {
-        var areaPt = new THREE.PointLight(lightColor, inten * 1.15, Math.max(6000, dist), 1.0);
+        var areaPt = new THREE.PointLight(lightColor, inten * 1.75, Math.max(8500, dist), 1.0);
         areaPt.visible = enabled && inten > 0;
         areaPt.position.set(0, -120, 0);
         areaPt.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
@@ -6238,17 +6239,17 @@
     } else if (lType === 'linear_led') {
       var barW = Math.max(200, parseFloat(lightObj.width) || 1200);
       var channel = new THREE.Mesh(new THREE.BoxGeometry(barW, 18, 28), housingMat);
-      channel.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      channel.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
       lg.add(channel);
       var diffuser = new THREE.Mesh(new THREE.BoxGeometry(barW - 12, 6, 20), lensMat);
       diffuser.position.y = -8;
-      diffuser.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      diffuser.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
       lg.add(diffuser);
 
       if (typeof THREE.PointLight !== 'undefined') {
-        var pt = new THREE.PointLight(lightColor, inten, dist, 1.0);
+        var pt = new THREE.PointLight(lightColor, inten * 1.55, Math.max(6000, dist), 1.0);
         pt.visible = enabled && inten > 0;
-        pt.position.set(0, -40, 0);
+        pt.position.set(0, -60, 0);
         pt.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
         lg.add(pt);
       }
@@ -6268,30 +6269,48 @@
       lg.add(bulb);
 
       lg.traverse(function (c) {
-        if (c.isMesh) c.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+        if (c.isMesh) c.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
       });
       if (typeof THREE.PointLight !== 'undefined') {
-        var pLight = new THREE.PointLight(lightColor, inten, dist, 1.0);
+        var pLight = new THREE.PointLight(lightColor, inten * 1.65, Math.max(6500, dist), 1.0);
         pLight.visible = enabled && inten > 0;
-        pLight.position.set(0, -55, 0);
+        pLight.position.set(0, -65, 0);
         pLight.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
         lg.add(pLight);
       }
+    } else if (lType === 'wall_sconce') {
+      var backplate = new THREE.Mesh(new THREE.BoxGeometry(90, 180, 20), housingMat);
+      backplate.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
+      lg.add(backplate);
+      var shadeBox = new THREE.Mesh(new THREE.CylinderGeometry(45, 65, 120, 18), lensMat);
+      shadeBox.position.set(0, 10, 48);
+      shadeBox.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
+      lg.add(shadeBox);
+
+      if (typeof THREE.SpotLight !== 'undefined') {
+        var sconceSpot = new THREE.SpotLight(lightColor, inten * 2.1, Math.max(6500, dist), angleRad, 0.85, 1.0);
+        sconceSpot.visible = enabled && inten > 0;
+        sconceSpot.position.set(0, -45, 55);
+        sconceSpot.target.position.set(0, -2400, 650);
+        sconceSpot.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
+        lg.add(sconceSpot);
+        lg.add(sconceSpot.target);
+      }
     } else {
-      // 'spot' or 'wall_sconce'
-      var trim = new THREE.Mesh(new THREE.CylinderGeometry(52, 52, 14, 18), housingMat);
-      var lens = new THREE.Mesh(new THREE.CylinderGeometry(38, 38, 6, 18), lensMat);
-      lens.position.y = -5;
-      trim.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
-      lens.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      // 'spot'
+      var trim = new THREE.Mesh(new THREE.CylinderGeometry(58, 58, 16, 20), housingMat);
+      var lens = new THREE.Mesh(new THREE.CylinderGeometry(42, 42, 8, 20), lensMat);
+      lens.position.y = -6;
+      trim.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
+      lens.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
       lg.add(trim);
       lg.add(lens);
 
       if (typeof THREE.SpotLight !== 'undefined') {
-        var spot = new THREE.SpotLight(lightColor, inten, dist, angleRad, 0.85, 1.0);
+        var spot = new THREE.SpotLight(lightColor, inten * 2.2, Math.max(6800, dist), angleRad, 0.78, 1.0);
         spot.visible = enabled && inten > 0;
-        spot.position.set(0, -20, 0);
-        spot.target.position.set(0, -2400, (lType === 'wall_sconce' ? 450 : 0));
+        spot.position.set(0, -35, 0);
+        spot.target.position.set(0, -2600, 0);
         spot.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
         lg.add(spot);
         lg.add(spot.target);
@@ -6308,7 +6327,56 @@
       lightId: lightObj.id,
       light: lightObj
     };
+    if (typeof lg.updateMatrix === 'function') lg.updateMatrix();
+    if (typeof lg.updateMatrixWorld === 'function') lg.updateMatrixWorld(true);
     return lg;
+  };
+
+  ArchitecturalRenderer.prototype.addOrUpdateLightMesh = function (lightObj) {
+    if (!this.scene || typeof THREE === 'undefined' || !lightObj || !lightObj.id) return null;
+    if (!this.group || (typeof this.scene.getObjectByName === 'function' && !this.scene.getObjectByName('OrbixHome3D'))) {
+      this.buildHome(this.currentProject || (typeof window !== 'undefined' && window.OrbixUI && window.OrbixUI.project));
+    }
+    if (!this.group) return null;
+    var targetParent = null;
+    var existing = [];
+    this.group.traverse(function (c) {
+      if (c && c.userData && c.userData.isPlacedLight && (c.userData.lightId === lightObj.id || c.userData.furnitureId === lightObj.id)) {
+        existing.push(c);
+      }
+    });
+    for (var i = 0; i < existing.length; i++) {
+      var em = existing[i];
+      if (!targetParent && em.parent) targetParent = em.parent;
+      if (em.parent) em.parent.remove(em);
+      if (typeof this.disposeGroup === 'function') this.disposeGroup(em);
+    }
+    if (!targetParent) {
+      var actFlId = (this.currentPlan && this.currentPlan.activeFloor) || 'ground';
+      targetParent = (typeof this.group.getObjectByName === 'function' ? this.group.getObjectByName('OrbixFloor_' + actFlId) : null) || this.group;
+    }
+    var newMesh = this.buildLightFixtureMesh(lightObj);
+    if (!newMesh) return null;
+    targetParent.add(newMesh);
+    this.group._cacheDirty = true;
+    return newMesh;
+  };
+
+  ArchitecturalRenderer.prototype.removeLightMesh = function (lightId) {
+    if (!this.group || !lightId) return false;
+    var existing = [];
+    this.group.traverse(function (c) {
+      if (c && c.userData && c.userData.isPlacedLight && (c.userData.lightId === lightId || c.userData.furnitureId === lightId)) {
+        existing.push(c);
+      }
+    });
+    for (var i = 0; i < existing.length; i++) {
+      var em = existing[i];
+      if (em.parent) em.parent.remove(em);
+      if (typeof this.disposeGroup === 'function') this.disposeGroup(em);
+    }
+    this.group._cacheDirty = true;
+    return existing.length > 0;
   };
 
   ArchitecturalRenderer.prototype.buildRollingShutterCabinetMesh = function (furn, fg, dims, carcassMat, counterMat) {
@@ -6567,12 +6635,12 @@
       var carcassPbr = (furn.unitConfig && furn.unitConfig.carcassPbr) || (furn.materials && furn.materials.carcass) || null;
       var carcassArg = (carcassPbr && (carcassPbr.pbrFinish || carcassPbr.roughness !== undefined || carcassPbr.metalness !== undefined))
         ? {
-            finish: carcassRaw,
-            pbrFinish: carcassPbr.pbrFinish || 'auto',
-            roughness: carcassPbr.roughness,
-            metalness: carcassPbr.metalness,
-            clearcoat: carcassPbr.clearcoat
-          }
+          finish: carcassRaw,
+          pbrFinish: carcassPbr.pbrFinish || 'auto',
+          roughness: carcassPbr.roughness,
+          metalness: carcassPbr.metalness,
+          clearcoat: carcassPbr.clearcoat
+        }
         : carcassRaw;
       var carcassIsGloss = String(carcassRaw).toLowerCase().indexOf('gloss') !== -1;
       var carcassMat = ArchitecturalRenderer.resolveLaminateMaterial(carcassArg, 0xEDEBE4, carcassIsGloss);
@@ -7462,7 +7530,7 @@
      ───────────────────────────────────────────────────────────────────────────── */
   ArchitecturalRenderer.prototype.addOrUpdateFurnitureMesh = function (furn, opts) {
     if (!this.scene || typeof THREE === 'undefined') return null;
-    if (!this.group || !this.scene.getObjectByName('OrbixHome3D')) {
+    if (!this.group || (typeof this.scene.getObjectByName === 'function' && !this.scene.getObjectByName('OrbixHome3D'))) {
       return this.buildHome(this.currentProject || (window.OrbixUI && window.OrbixUI.project));
     }
     if (!furn || !furn.id) return null;

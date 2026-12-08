@@ -26512,6 +26512,16 @@ body.role-employee #adminCreateEmpBox,
       }
     }
 
+    var lights = plan.lights || [];
+    for (var lti = 0; lti < lights.length; lti++) {
+      var lt = lights[lti];
+      if (!lt || !lt.pos) continue;
+      var lw = (lt.type === 'linear_led' || lt.type === 'area_fill') ? Math.max(220, (lt.width || 1200) * 0.5) : 220;
+      if (boxHits(lt.pos.x - lw, lt.pos.x + lw, lt.pos.y - 220, lt.pos.y + 220, minX, maxX, minY, maxY)) {
+        addHit('light', lt.id);
+      }
+    }
+
     var dims = plan.dimensions || [];
     for (var di = 0; di < dims.length; di++) {
       var dm = dims[di];
@@ -27872,21 +27882,39 @@ body.role-employee #adminCreateEmpBox,
           window.OrbixUI.saveToLocalStorage({ preserveTimestamp: true });
         }
       }
-      this.selected = [];
-      this.onSelectionChange(this.selected);
-      this.pushHistory(hasWallOrRoomOrOpening ? 'Delete' : 'Delete Furniture', hasWallOrRoomOrOpening ? null : { removedFurnIds: deletedFurnIds });
-      this.render();
+    var deletedLightIds = [];
+    for (var dii = 0; dii < this.selected.length; dii++) {
+      if (this.selected[dii].type === 'light' && this.selected[dii].id) {
+        deletedLightIds.push(this.selected[dii].id);
+      }
+    }
+    var hasNonFurnDelete = hasWallOrRoomOrOpening || deletedLightIds.length > 0;
+    this.selected = [];
+    this.onSelectionChange(this.selected);
+    this.pushHistory(hasNonFurnDelete ? 'Delete' : 'Delete Furniture', hasNonFurnDelete ? null : { removedFurnIds: deletedFurnIds });
+    this.render();
 
-      var isDesignActive = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
-      if (isDesignActive && typeof window !== 'undefined' && window.OrbixUI) {
-        if (deletedFurnIds.length > 0 && !hasWallOrRoomOrOpening && window.OrbixUI.archRenderer && typeof window.OrbixUI.archRenderer.removeFurnitureMesh === 'function') {
-          deletedFurnIds.forEach(function (fId) {
-            window.OrbixUI.archRenderer.removeFurnitureMesh(fId);
-          });
-        } else if (window.OrbixUI.render3DHome) {
-          window.OrbixUI.render3DHome();
-        }
-      } else if (typeof window !== 'undefined' && window.OrbixUI) {
+    var isDesignActive = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
+    if (typeof window !== 'undefined' && window.OrbixUI && deletedLightIds.length > 0) {
+      window.OrbixUI._structureDirty = true;
+      window.OrbixUI._3dDirty = true;
+    }
+    if (isDesignActive && typeof window !== 'undefined' && window.OrbixUI) {
+      if (deletedLightIds.length > 0 && window.OrbixUI.archRenderer && typeof window.OrbixUI.archRenderer.removeLightMesh === 'function') {
+        deletedLightIds.forEach(function (lId) {
+          window.OrbixUI.archRenderer.removeLightMesh(lId);
+        });
+      }
+      if (deletedFurnIds.length > 0 && !hasNonFurnDelete && window.OrbixUI.archRenderer && typeof window.OrbixUI.archRenderer.removeFurnitureMesh === 'function') {
+        deletedFurnIds.forEach(function (fId) {
+          window.OrbixUI.archRenderer.removeFurnitureMesh(fId);
+        });
+      } else if (!deletedLightIds.length || !window.OrbixUI.archRenderer || typeof window.OrbixUI.archRenderer.removeLightMesh !== 'function') {
+        if (window.OrbixUI.render3DHome) window.OrbixUI.render3DHome();
+      } else if (window.__cc && window.__cc.gl && window.__cc.gl.apply) {
+        window.__cc.gl.apply(true);
+      }
+    } else if (typeof window !== 'undefined' && window.OrbixUI) {
         if (deletedFurnIds.length > 0 && !hasWallOrRoomOrOpening) {
           deletedFurnIds.forEach(function (fId) {
             if (typeof window.OrbixUI.syncFurnitureDelta === 'function') {
@@ -28078,7 +28106,7 @@ body.role-employee #adminCreateEmpBox,
       for (var li = lightsList.length - 1; li >= 0; li--) {
         var ltObj = lightsList[li];
         if (!ltObj || !ltObj.pos) continue;
-        var hitRadius = (ltObj.type === 'linear_led') ? Math.max(260, (ltObj.width || 1200) * 0.55) : 260;
+        var hitRadius = (ltObj.type === 'linear_led' || ltObj.type === 'area_fill') ? Math.max(260, (ltObj.width || 1200) * 0.55) : 260;
         var ltHit = Vec2.dist(worldPt, ltObj.pos) < hitRadius;
         if (ltHit) {
           self.selected = [{ type: 'light', id: ltObj.id }];
@@ -28244,16 +28272,16 @@ body.role-employee #adminCreateEmpBox,
         });
         self.project.plan.lights = self.project.plan.lights || [];
         self.project.plan.lights.push(newLight);
-        self.pushHistory('Place Architectural Light', newLight);
+        if (typeof window !== 'undefined' && window.OrbixUI) {
+          window.OrbixUI._structureDirty = true;
+          window.OrbixUI._3dDirty = true;
+        }
+        self.pushHistory('Place Architectural Light');
         if (typeof self.setTool === 'function') self.setTool('select');
         else self.activeTool = 'select';
         self.selected = [{ type: 'light', id: newLight.id }];
         self.onSelectionChange(self.selected);
         self.render();
-        if (typeof window !== 'undefined' && window.OrbixUI) {
-          window.OrbixUI._structureDirty = true;
-          if (window.OrbixUI.render3DHome) window.OrbixUI.render3DHome(true);
-        }
         return;
       }
 
@@ -29069,9 +29097,14 @@ body.role-employee #adminCreateEmpBox,
           self.pushHistory('Move Staircase');
           if (typeof self.onPlanChange === 'function') self.onPlanChange();
         } else if (self.dragState.type === 'move_light') {
-          self.pushHistory('Move Architectural Light');
-          if (typeof window !== 'undefined' && window.OrbixUI) window.OrbixUI._structureDirty = true;
-          if (typeof self.onPlanChange === 'function') self.onPlanChange();
+          if (self.dragState.hasMoved) {
+            if (typeof window !== 'undefined' && window.OrbixUI) {
+              window.OrbixUI._structureDirty = true;
+              window.OrbixUI._3dDirty = true;
+            }
+            self.pushHistory('Move Architectural Light');
+            if (typeof self.onPlanChange === 'function') self.onPlanChange();
+          }
         }
         var wasMovingUnderlay = (self.dragState && self.dragState.type === 'move_underlay');
         self.dragState = null;
@@ -42526,8 +42559,9 @@ body.role-employee #adminCreateEmpBox,
     var lType = lightObj.type || 'spot';
     var elev = (lightObj.elevation !== undefined && isFinite(parseFloat(lightObj.elevation))) ? parseFloat(lightObj.elevation) : 2760;
     var enabled = lightObj.enabled !== false;
-    var inten = enabled ? Math.max(0, parseFloat(lightObj.intensity) || 1.6) : 0;
-    var dist = Math.max(800, parseFloat(lightObj.distance) || 4500);
+    var rawInten = (lightObj.intensity !== undefined && isFinite(parseFloat(lightObj.intensity))) ? parseFloat(lightObj.intensity) : 1.6;
+    var inten = enabled ? Math.max(0, rawInten) : 0;
+    var dist = Math.max(6500, parseFloat(lightObj.distance) || 6500);
     var angleRad = Math.max(15, Math.min(85, parseFloat(lightObj.angleDeg) || 60)) * Math.PI / 180;
     var colHexStr = lightObj.color || (Core.kelvinToHex ? Core.kelvinToHex(lightObj.kelvin || 2700) : '#FFBA63');
     var lightColor = new THREE.Color(colHexStr);
@@ -42536,22 +42570,22 @@ body.role-employee #adminCreateEmpBox,
     var lensMat = new THREE.MeshStandardMaterial({
       color: lightColor,
       emissive: enabled ? lightColor : new THREE.Color(0x000000),
-      emissiveIntensity: enabled ? 1.65 : 0.0,
+      emissiveIntensity: enabled ? Math.max(1.2, Math.min(3.5, 1.3 + inten * 0.45)) : 0.0,
       roughness: 0.25
     });
 
     if (lType === 'area_fill') {
       var panelW = Math.max(400, parseFloat(lightObj.width) || 1400);
       var panelFrame = new THREE.Mesh(new THREE.BoxGeometry(panelW, 14, 320), housingMat);
-      panelFrame.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      panelFrame.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
       lg.add(panelFrame);
       var panelLens = new THREE.Mesh(new THREE.BoxGeometry(panelW - 24, 6, 290), lensMat);
       panelLens.position.y = -6;
-      panelLens.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      panelLens.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
       lg.add(panelLens);
 
       if (typeof THREE.PointLight !== 'undefined') {
-        var areaPt = new THREE.PointLight(lightColor, inten * 1.15, Math.max(6000, dist), 1.0);
+        var areaPt = new THREE.PointLight(lightColor, inten * 1.75, Math.max(8500, dist), 1.0);
         areaPt.visible = enabled && inten > 0;
         areaPt.position.set(0, -120, 0);
         areaPt.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
@@ -42560,17 +42594,17 @@ body.role-employee #adminCreateEmpBox,
     } else if (lType === 'linear_led') {
       var barW = Math.max(200, parseFloat(lightObj.width) || 1200);
       var channel = new THREE.Mesh(new THREE.BoxGeometry(barW, 18, 28), housingMat);
-      channel.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      channel.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
       lg.add(channel);
       var diffuser = new THREE.Mesh(new THREE.BoxGeometry(barW - 12, 6, 20), lensMat);
       diffuser.position.y = -8;
-      diffuser.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      diffuser.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
       lg.add(diffuser);
 
       if (typeof THREE.PointLight !== 'undefined') {
-        var pt = new THREE.PointLight(lightColor, inten, dist, 1.0);
+        var pt = new THREE.PointLight(lightColor, inten * 1.55, Math.max(6000, dist), 1.0);
         pt.visible = enabled && inten > 0;
-        pt.position.set(0, -40, 0);
+        pt.position.set(0, -60, 0);
         pt.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
         lg.add(pt);
       }
@@ -42590,30 +42624,48 @@ body.role-employee #adminCreateEmpBox,
       lg.add(bulb);
 
       lg.traverse(function (c) {
-        if (c.isMesh) c.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+        if (c.isMesh) c.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
       });
       if (typeof THREE.PointLight !== 'undefined') {
-        var pLight = new THREE.PointLight(lightColor, inten, dist, 1.0);
+        var pLight = new THREE.PointLight(lightColor, inten * 1.65, Math.max(6500, dist), 1.0);
         pLight.visible = enabled && inten > 0;
-        pLight.position.set(0, -55, 0);
+        pLight.position.set(0, -65, 0);
         pLight.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
         lg.add(pLight);
       }
+    } else if (lType === 'wall_sconce') {
+      var backplate = new THREE.Mesh(new THREE.BoxGeometry(90, 180, 20), housingMat);
+      backplate.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
+      lg.add(backplate);
+      var shadeBox = new THREE.Mesh(new THREE.CylinderGeometry(45, 65, 120, 18), lensMat);
+      shadeBox.position.set(0, 10, 48);
+      shadeBox.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
+      lg.add(shadeBox);
+
+      if (typeof THREE.SpotLight !== 'undefined') {
+        var sconceSpot = new THREE.SpotLight(lightColor, inten * 2.1, Math.max(6500, dist), angleRad, 0.85, 1.0);
+        sconceSpot.visible = enabled && inten > 0;
+        sconceSpot.position.set(0, -45, 55);
+        sconceSpot.target.position.set(0, -2400, 650);
+        sconceSpot.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
+        lg.add(sconceSpot);
+        lg.add(sconceSpot.target);
+      }
     } else {
-      // 'spot' or 'wall_sconce'
-      var trim = new THREE.Mesh(new THREE.CylinderGeometry(52, 52, 14, 18), housingMat);
-      var lens = new THREE.Mesh(new THREE.CylinderGeometry(38, 38, 6, 18), lensMat);
-      lens.position.y = -5;
-      trim.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
-      lens.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id };
+      // 'spot'
+      var trim = new THREE.Mesh(new THREE.CylinderGeometry(58, 58, 16, 20), housingMat);
+      var lens = new THREE.Mesh(new THREE.CylinderGeometry(42, 42, 8, 20), lensMat);
+      lens.position.y = -6;
+      trim.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
+      lens.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
       lg.add(trim);
       lg.add(lens);
 
       if (typeof THREE.SpotLight !== 'undefined') {
-        var spot = new THREE.SpotLight(lightColor, inten, dist, angleRad, 0.85, 1.0);
+        var spot = new THREE.SpotLight(lightColor, inten * 2.2, Math.max(6800, dist), angleRad, 0.78, 1.0);
         spot.visible = enabled && inten > 0;
-        spot.position.set(0, -20, 0);
-        spot.target.position.set(0, -2400, (lType === 'wall_sconce' ? 450 : 0));
+        spot.position.set(0, -35, 0);
+        spot.target.position.set(0, -2600, 0);
         spot.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
         lg.add(spot);
         lg.add(spot.target);
@@ -42630,7 +42682,56 @@ body.role-employee #adminCreateEmpBox,
       lightId: lightObj.id,
       light: lightObj
     };
+    if (typeof lg.updateMatrix === 'function') lg.updateMatrix();
+    if (typeof lg.updateMatrixWorld === 'function') lg.updateMatrixWorld(true);
     return lg;
+  };
+
+  ArchitecturalRenderer.prototype.addOrUpdateLightMesh = function (lightObj) {
+    if (!this.scene || typeof THREE === 'undefined' || !lightObj || !lightObj.id) return null;
+    if (!this.group || (typeof this.scene.getObjectByName === 'function' && !this.scene.getObjectByName('OrbixHome3D'))) {
+      this.buildHome(this.currentProject || (typeof window !== 'undefined' && window.OrbixUI && window.OrbixUI.project));
+    }
+    if (!this.group) return null;
+    var targetParent = null;
+    var existing = [];
+    this.group.traverse(function (c) {
+      if (c && c.userData && c.userData.isPlacedLight && (c.userData.lightId === lightObj.id || c.userData.furnitureId === lightObj.id)) {
+        existing.push(c);
+      }
+    });
+    for (var i = 0; i < existing.length; i++) {
+      var em = existing[i];
+      if (!targetParent && em.parent) targetParent = em.parent;
+      if (em.parent) em.parent.remove(em);
+      if (typeof this.disposeGroup === 'function') this.disposeGroup(em);
+    }
+    if (!targetParent) {
+      var actFlId = (this.currentPlan && this.currentPlan.activeFloor) || 'ground';
+      targetParent = (typeof this.group.getObjectByName === 'function' ? this.group.getObjectByName('OrbixFloor_' + actFlId) : null) || this.group;
+    }
+    var newMesh = this.buildLightFixtureMesh(lightObj);
+    if (!newMesh) return null;
+    targetParent.add(newMesh);
+    this.group._cacheDirty = true;
+    return newMesh;
+  };
+
+  ArchitecturalRenderer.prototype.removeLightMesh = function (lightId) {
+    if (!this.group || !lightId) return false;
+    var existing = [];
+    this.group.traverse(function (c) {
+      if (c && c.userData && c.userData.isPlacedLight && (c.userData.lightId === lightId || c.userData.furnitureId === lightId)) {
+        existing.push(c);
+      }
+    });
+    for (var i = 0; i < existing.length; i++) {
+      var em = existing[i];
+      if (em.parent) em.parent.remove(em);
+      if (typeof this.disposeGroup === 'function') this.disposeGroup(em);
+    }
+    this.group._cacheDirty = true;
+    return existing.length > 0;
   };
 
   ArchitecturalRenderer.prototype.buildRollingShutterCabinetMesh = function (furn, fg, dims, carcassMat, counterMat) {
@@ -43784,7 +43885,7 @@ body.role-employee #adminCreateEmpBox,
      ───────────────────────────────────────────────────────────────────────────── */
   ArchitecturalRenderer.prototype.addOrUpdateFurnitureMesh = function (furn, opts) {
     if (!this.scene || typeof THREE === 'undefined') return null;
-    if (!this.group || !this.scene.getObjectByName('OrbixHome3D')) {
+    if (!this.group || (typeof this.scene.getObjectByName === 'function' && !this.scene.getObjectByName('OrbixHome3D'))) {
       return this.buildHome(this.currentProject || (window.OrbixUI && window.OrbixUI.project));
     }
     if (!furn || !furn.id) return null;
@@ -45901,13 +46002,35 @@ body.role-employee #adminCreateEmpBox,
       var add3DLightBtn = document.getElementById('add3DLightBtn');
       if (add3DLightBtn) {
         add3DLightBtn.addEventListener('click', function () {
-          var targetPlan = (self.project && self.project.plan) || (self.editor && self.editor.project && self.editor.project.plan);
+          var targetPlan = (typeof self.getPlan === 'function' ? self.getPlan() : null) ||
+            (self.project && self.project.plan) ||
+            (self.editor && self.editor.project && self.editor.project.plan);
           if (!targetPlan) return;
           var gl = window.GL || (window.__cc && window.__cc.gl);
           var glTarget = (gl && gl.getTarget) ? gl.getTarget() : null;
           var spawnPos = glTarget ? { x: Math.round(glTarget.x), y: Math.round(glTarget.z) } : { x: 1500, y: 1500 };
           var CoreMod = window.OrbixCore;
           if (!CoreMod || typeof CoreMod.createLightPlacement !== 'function') return;
+
+          // If viewing an isolated room and camera target sits outside its boundary, snap light to room center so it is visible immediately
+          if (self.currentIsolatedRoomId && Array.isArray(targetPlan.rooms)) {
+            var isoRoom = targetPlan.rooms.find(function (r) { return r && r.id === self.currentIsolatedRoomId; });
+            if (isoRoom && Array.isArray(isoRoom.polygon) && isoRoom.polygon.length >= 3) {
+              var inPoly = CoreMod.Vec2 && CoreMod.Vec2.pointInPolygon ? CoreMod.Vec2.pointInPolygon(spawnPos, isoRoom.polygon) : true;
+              if (!inPoly) {
+                var sumX = 0, sumY = 0;
+                for (var pi = 0; pi < isoRoom.polygon.length; pi++) {
+                  sumX += isoRoom.polygon[pi].x;
+                  sumY += isoRoom.polygon[pi].y;
+                }
+                spawnPos = {
+                  x: Math.round(sumX / isoRoom.polygon.length),
+                  y: Math.round(sumY / isoRoom.polygon.length)
+                };
+              }
+            }
+          }
+
           var newLight = CoreMod.createLightPlacement({
             type: 'spot',
             pos: spawnPos,
@@ -45917,13 +46040,42 @@ body.role-employee #adminCreateEmpBox,
           targetPlan.lights = targetPlan.lights || [];
           targetPlan.lights.push(newLight);
           if (self.editor) {
-            self.editor.pushHistory('Add Light in 3D');
+            window._suppress3DOnChange = true;
+            try {
+              self.editor.pushHistory('Add Light in 3D');
+            } finally {
+              window._suppress3DOnChange = false;
+            }
             self.editor.selected = [{ type: 'light', id: newLight.id }];
             self.editor.render();
           }
           self.saveToLocalStorage();
-          self._structureDirty = true;
-          if (self.render3DHome) self.render3DHome(true);
+          var builtLight = null;
+          if (self.archRenderer && self.archRenderer.group && typeof self.archRenderer.addOrUpdateLightMesh === 'function') {
+            builtLight = self.archRenderer.addOrUpdateLightMesh(newLight);
+            self._3dDirty = false;
+            if (gl) {
+              if (gl.gizmoSet && builtLight) gl.gizmoSet(builtLight, newLight.id);
+              if (gl.invalidateShadows) gl.invalidateShadows();
+              if (gl.apply) gl.apply(true);
+            }
+          } else {
+            self._structureDirty = true;
+            self._3dDirty = true;
+            if (self.render3DHome) self.render3DHome(true);
+            var sceneNow = gl && gl.getScene ? gl.getScene() : null;
+            if (sceneNow && gl && gl.gizmoSet) {
+              var homeNow = sceneNow.getObjectByName('OrbixHome3D');
+              if (homeNow) {
+                homeNow.traverse(function (o) {
+                  if (!builtLight && o.userData && o.userData.isPlacedLight && o.userData.lightId === newLight.id) {
+                    builtLight = o;
+                  }
+                });
+              }
+              if (builtLight) gl.gizmoSet(builtLight, newLight.id);
+            }
+          }
           self.renderInspector([{ type: 'light', id: newLight.id }]);
           if (typeof window.toast === 'function') {
             window.toast('💡 Added Architectural Light — drag in 2D/3D or adjust in Inspector');
@@ -47695,8 +47847,21 @@ body.role-employee #adminCreateEmpBox,
         var refreshLightScene = function () {
           if (selfLtUi.editor) selfLtUi.editor.render();
           selfLtUi.saveToLocalStorage();
-          selfLtUi._structureDirty = true;
-          if (selfLtUi.render3DHome) selfLtUi.render3DHome(true);
+          var gl = window.GL || (window.__cc && window.__cc.gl);
+          if (selfLtUi.archRenderer && selfLtUi.archRenderer.group && typeof selfLtUi.archRenderer.addOrUpdateLightMesh === 'function') {
+            var updatedMesh = selfLtUi.archRenderer.addOrUpdateLightMesh(lightItem);
+            if (gl) {
+              if (gl.gizmoSet && updatedMesh && (!gl.getGizmoFurnId || gl.getGizmoFurnId() === lightItem.id)) {
+                gl.gizmoSet(updatedMesh, lightItem.id);
+              }
+              if (gl.invalidateShadowsDebounced) gl.invalidateShadowsDebounced(40);
+              if (gl.apply) gl.apply(true);
+            }
+          } else {
+            selfLtUi._structureDirty = true;
+            selfLtUi._3dDirty = true;
+            if (selfLtUi.render3DHome) selfLtUi.render3DHome(true);
+          }
         };
         var elLtType = document.getElementById('inspLightType');
         if (elLtType) {
@@ -47774,8 +47939,24 @@ body.role-employee #adminCreateEmpBox,
             if (selfLtUi.editor) {
               selfLtUi.editor.selected = [];
               selfLtUi.editor.pushHistory('Delete Light');
+              selfLtUi.editor.render();
             }
-            refreshLightScene();
+            selfLtUi.saveToLocalStorage();
+            var gl = window.GL || (window.__cc && window.__cc.gl);
+            if (selfLtUi.archRenderer && typeof selfLtUi.archRenderer.removeLightMesh === 'function') {
+              selfLtUi.archRenderer.removeLightMesh(lightItem.id);
+              selfLtUi._structureDirty = true;
+              selfLtUi._3dDirty = true;
+              if (gl) {
+                if (gl.gizmoSet && gl.getGizmoFurnId && gl.getGizmoFurnId() === lightItem.id) gl.gizmoSet(null);
+                if (gl.invalidateShadows) gl.invalidateShadows();
+                if (gl.apply) gl.apply(true);
+              }
+            } else {
+              selfLtUi._structureDirty = true;
+              selfLtUi._3dDirty = true;
+              if (selfLtUi.render3DHome) selfLtUi.render3DHome(true);
+            }
             selfLtUi.renderInspector(null);
           });
         }
@@ -50253,9 +50434,16 @@ body.role-employee #adminCreateEmpBox,
           gl.gizmoSet(selGroup, furnId);
         }
       }
+      var isLightSel = !!(selGroup && selGroup.userData && selGroup.userData.isPlacedLight);
+      if (!isLightSel && furnId) {
+        var curP = this.getPlan ? this.getPlan() : (this.project && this.project.plan);
+        if (curP && Array.isArray(curP.lights) && curP.lights.some(function (lt) { return lt && lt.id === furnId; })) {
+          isLightSel = true;
+        }
+      }
       var is3DOn = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
       if (is3DOn && this.editor && furnId) {
-        this.editor.selected = [{ type: 'furniture', id: furnId }];
+        this.editor.selected = [{ type: isLightSel ? 'light' : 'furniture', id: furnId }];
         if (typeof this.renderInspector === 'function') {
           this.renderInspector(this.editor.selected);
         }
@@ -68072,9 +68260,10 @@ body.role-employee #adminCreateEmpBox,
       return null;
     }
     var floorPlane = null, hitV = null;
-    function floorPoint(clientX, clientY) {
+    function floorPoint(clientX, clientY, planeY) {
       if (!ray) { ray = new THREE.Raycaster(); ndc = new THREE.Vector2(); }
       if (!floorPlane) { floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0); hitV = new THREE.Vector3(); }
+      floorPlane.constant = -(Number(planeY) || 0);
       var r = stage.getBoundingClientRect();
       ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
@@ -68265,11 +68454,17 @@ body.role-employee #adminCreateEmpBox,
               }
             }
             if (actionOnly) return false;
+            var isLightHit = !!(
+              (part && part.userData && part.userData.isPlacedLight) ||
+              (furnAncestor && furnAncestor.userData && furnAncestor.userData.isPlacedLight) ||
+              (!fn && plan && Array.isArray(plan.lights) && plan.lights.some(function (lt) { return lt && lt.id === fId; }))
+            );
+            var hitSelType = isLightHit ? 'light' : 'furniture';
             if (window.OrbixUI && window.OrbixUI.editor) {
-              window.OrbixUI.editor.selected = [{ type: 'furniture', id: fId }];
+              window.OrbixUI.editor.selected = [{ type: hitSelType, id: fId }];
               if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector(window.OrbixUI.editor.selected);
             }
-            if (window.OrbixUI && typeof window.OrbixUI.selectFurnitureIn3DStudio === 'function') {
+            if (!isLightHit && window.OrbixUI && typeof window.OrbixUI.selectFurnitureIn3DStudio === 'function') {
               window.OrbixUI.selectFurnitureIn3DStudio(fId);
             }
             if (window.OrbixUI && typeof window.OrbixUI.highlight3DFurniture === 'function') {
@@ -68339,7 +68534,11 @@ body.role-employee #adminCreateEmpBox,
           cur = cur.parent;
         }
         if (matchedId) {
-          return { object: (matchedGroup || ho), id: matchedId, hitPoint: hits[i].point };
+          var isLightObj = !!(
+            (ho.userData && ho.userData.isPlacedLight) ||
+            (matchedGroup && matchedGroup.userData && matchedGroup.userData.isPlacedLight)
+          );
+          return { object: (matchedGroup || ho), id: matchedId, hitPoint: hits[i].point, isPlacedLight: isLightObj };
         }
 
         // Floors and ceilings do NOT block furniture selection
@@ -69536,7 +69735,18 @@ body.role-employee #adminCreateEmpBox,
 
       var plan = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function') ? window.OrbixUI.getPlan() : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
       var furn = plan && plan.furniture && plan.furniture.find(function (it) { return it.id === furnId; });
-      var dims = (furn && furn.dimensions) ? furn.dimensions : { W: 900, H: 850, D: 600 };
+      var ltItem = (!furn && plan && plan.lights) ? plan.lights.find(function (lt) { return lt && lt.id === furnId; }) : null;
+      var isLightTarget = !!(ltItem || (furnObj.userData && furnObj.userData.isPlacedLight));
+      var dims;
+      if (isLightTarget) {
+        var ltSrc = ltItem || (furnObj.userData && furnObj.userData.light) || {};
+        var ltType = ltSrc.type || 'spot';
+        var ltW = (ltType === 'linear_led' || ltType === 'area_fill') ? Math.max(300, parseFloat(ltSrc.width) || 1200) : 260;
+        var ltD = (ltType === 'area_fill') ? 340 : 260;
+        dims = { W: ltW, H: 140, D: ltD };
+      } else {
+        dims = (furn && furn.dimensions) ? furn.dimensions : { W: 900, H: 850, D: 600 };
+      }
       var hw = dims.W / 2;
       var hh = dims.H;
       var hd = dims.D / 2;
@@ -70649,9 +70859,10 @@ body.role-employee #adminCreateEmpBox,
         : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
       var ed = window.OrbixUI && window.OrbixUI.editor;
       var furn = (plan && plan.furniture) ? plan.furniture.find(function (it) { return it.id === furnId; }) : null;
+      var isLight = !!(opts.isLight || (!furn && plan && Array.isArray(plan.lights) && plan.lights.some(function (lt) { return lt && lt.id === furnId; })));
       var activeDims = dims || (furn && furn.dimensions) || { W: 900, H: 850, D: 600 };
 
-      var isFree = !!(opts.freeMove || opts.shiftKey || opts.allowSnap === false ||
+      var isFree = !!(isLight || opts.freeMove || opts.shiftKey || opts.allowSnap === false ||
         (ed && (ed.forceFreePlacement || ed.furnitureSnapMode === 'free')));
       if (isFree) {
         return {
@@ -70712,7 +70923,7 @@ body.role-employee #adminCreateEmpBox,
       var useExactPos = !!(wasSnapped || studioFreeMove);
       var finalX = useExactPos ? Math.round(obj.position.x) : (Math.round(obj.position.x / 25) * 25);
       var finalZ = useExactPos ? Math.round(obj.position.z) : (Math.round(obj.position.z / 25) * 25);
-      var finalY = Math.max(0, Math.min(3000, Math.round((obj.position.y || 0) / 50) * 50));
+      var finalY = Math.max(0, Math.min(3200, Math.round((obj.position.y || 0) / 50) * 50));
       obj.position.x = finalX;
       obj.position.z = finalZ;
       obj.position.y = finalY;
@@ -70751,10 +70962,12 @@ body.role-employee #adminCreateEmpBox,
             break;
           }
         }
-        if (!movedItem && obj.userData && obj.userData.isPlacedLight) {
+        var isLightMove = false;
+        if (!movedItem && ((obj.userData && obj.userData.isPlacedLight) || (plan.lights && plan.lights.some(function (lt) { return lt && lt.id === furnId; })))) {
           var lList = plan.lights || [];
           for (var li = 0; li < lList.length; li++) {
             if (lList[li] && lList[li].id === furnId) {
+              isLightMove = true;
               lList[li].pos.x = finalX;
               lList[li].pos.y = finalZ;
               lList[li].elevation = finalY;
@@ -70787,20 +71000,24 @@ body.role-employee #adminCreateEmpBox,
         }
         if (window.OrbixUI && window.OrbixUI.saveToLocalStorage) window.OrbixUI.saveToLocalStorage();
         if (window.OrbixProjects && window.OrbixProjects.saveActiveProject) window.OrbixProjects.saveActiveProject();
+        var commitSelType = isLightMove ? 'light' : 'furniture';
         if (window.OrbixUI && window.OrbixUI.editor) {
-          window.OrbixUI.editor.selected = [{ type: 'furniture', id: furnId }];
+          window.OrbixUI.editor.selected = [{ type: commitSelType, id: furnId }];
           window._suppress3DOnChange = true;
           try {
-            window.OrbixUI.editor.pushHistory(histLabel || 'Move Furniture (3D)', movedItem, { transformOnly: true });
+            var defaultHist = isLightMove ? 'Move Architectural Light (3D)' : 'Move Furniture (3D)';
+            var usedLabel = histLabel || defaultHist;
+            if (isLightMove && usedLabel.indexOf('Furniture') !== -1) usedLabel = 'Move Architectural Light (3D)';
+            window.OrbixUI.editor.pushHistory(usedLabel, isLightMove ? null : movedItem, isLightMove ? null : { transformOnly: true });
           } finally {
             window._suppress3DOnChange = false;
           }
           window.OrbixUI.editor.render();
         }
         if (window.OrbixUI && window.OrbixUI.renderBOQ) window.OrbixUI.renderBOQ();
-        if (window.OrbixUI && window.OrbixUI.renderInspector) window.OrbixUI.renderInspector([{ type: 'furniture', id: furnId }]);
+        if (window.OrbixUI && window.OrbixUI.renderInspector) window.OrbixUI.renderInspector([{ type: commitSelType, id: furnId }]);
         if (isYOnly && typeof toast === 'function') {
-          toast("Unit elevation set to " + finalY + " mm AFFL");
+          toast((isLightMove ? "Light elevation set to " : "Unit elevation set to ") + finalY + " mm AFFL");
         }
       }
     }
@@ -70833,13 +71050,17 @@ body.role-employee #adminCreateEmpBox,
         var gObj = GL.getGizmoTarget ? GL.getGizmoTarget() : null;
         var gId = GL.getGizmoFurnId ? GL.getGizmoFurnId() : null;
         if (gHit && gObj && gId) {
-          var startFlG = GL.floorPoint ? GL.floorPoint(e.clientX, e.clientY) : { x: gObj.position.x, z: gObj.position.z };
+          var gIsLight = !!(gObj.userData && gObj.userData.isPlacedLight);
+          var gPlaneY = gIsLight ? (gObj.position.y || 0) : 0;
+          var startFlG = GL.floorPoint ? GL.floorPoint(e.clientX, e.clientY, gPlaneY) : { x: gObj.position.x, z: gObj.position.z };
           gizmoDrag = {
             obj: gObj,
             id: gId,
+            isLight: gIsLight,
+            dragPlaneY: gPlaneY,
             axis: gHit.axis,
             dir: gHit.dir || 1,
-            dims: (gObj.userData && gObj.userData.furniture && gObj.userData.furniture.dimensions) || { W: 900, H: 850, D: 600 },
+            dims: gIsLight ? { W: 260, H: 140, D: 260 } : ((gObj.userData && gObj.userData.furniture && gObj.userData.furniture.dimensions) || { W: 900, H: 850, D: 600 }),
             startX: e.clientX,
             startY: e.clientY,
             startFloor: startFlG || { x: gObj.position.x, z: gObj.position.z },
@@ -70863,12 +71084,16 @@ body.role-employee #adminCreateEmpBox,
         var fHit = GL.pickFurniture(e.clientX, e.clientY);
         if (fHit && fHit.object && fHit.id) {
           var fObj = fHit.object;
-          var startFlF = GL.floorPoint ? GL.floorPoint(e.clientX, e.clientY) : { x: fObj.position.x, z: fObj.position.z };
+          var fIsLight = !!(fHit.isPlacedLight || (fObj.userData && fObj.userData.isPlacedLight));
+          var fPlaneY = fIsLight ? (fObj.position.y || 0) : 0;
+          var startFlF = GL.floorPoint ? GL.floorPoint(e.clientX, e.clientY, fPlaneY) : { x: fObj.position.x, z: fObj.position.z };
           GL.gizmoSet(fObj, fHit.id);
           furnDrag = {
             obj: fObj,
             id: fHit.id,
-            dims: (fObj.userData && fObj.userData.furniture && fObj.userData.furniture.dimensions) || { W: 900, H: 850, D: 600 },
+            isLight: fIsLight,
+            dragPlaneY: fPlaneY,
+            dims: fIsLight ? { W: 260, H: 140, D: 260 } : ((fObj.userData && fObj.userData.furniture && fObj.userData.furniture.dimensions) || { W: 900, H: 850, D: 600 }),
             startX: e.clientX,
             startY: e.clientY,
             startFloor: startFlF || { x: fObj.position.x, z: fObj.position.z },
@@ -70898,10 +71123,10 @@ body.role-employee #adminCreateEmpBox,
             gizmoDrag.moved = true;
             stage.style.cursor = "ns-resize";
           }
-          var newElev = Math.max(0, Math.min(3000, Math.round((gizmoDrag.startPosY + screenDy * 3.5) / 50) * 50));
+          var newElev = Math.max(0, Math.min(3200, Math.round((gizmoDrag.startPosY + screenDy * 3.5) / 50) * 50));
           gizmoDrag.obj.position.y = newElev;
         } else {
-          var curF = GL.floorPoint(e.clientX, e.clientY);
+          var curF = GL.floorPoint(e.clientX, e.clientY, gizmoDrag.dragPlaneY || 0);
           if (curF) {
             var dx = curF.x - gizmoDrag.startFloor.x;
             var dz = curF.z - gizmoDrag.startFloor.z;
@@ -70933,6 +71158,7 @@ body.role-employee #adminCreateEmpBox,
               var resG = constrainAndSnap3DUnit(gizmoDrag.id, candX, candZ, -(gizmoDrag.obj.rotation.y || 0), gizmoDrag.dims, {
                 allowSnap: false,
                 freeMove: true,
+                isLight: !!gizmoDrag.isLight,
                 shiftKey: e.shiftKey,
                 startPos: { x: gizmoDrag.startPos.x, y: gizmoDrag.startPos.z }
               });
@@ -70942,9 +71168,9 @@ body.role-employee #adminCreateEmpBox,
           }
         }
 
-        // Live collision/overlap check against adjacent units
+        // Live collision/overlap check against adjacent units (skip for architectural ceiling/wall lights)
         var planM = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function') ? window.OrbixUI.getPlan() : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
-        if (window.OrbixCore && window.OrbixCore.checkPlacementOverlap && planM) {
+        if (!gizmoDrag.isLight && window.OrbixCore && window.OrbixCore.checkPlacementOverlap && planM) {
           var testFurn = {
             id: gizmoDrag.id,
             pos: { x: gizmoDrag.obj.position.x, y: gizmoDrag.obj.position.z },
@@ -70965,7 +71191,7 @@ body.role-employee #adminCreateEmpBox,
       if (furnDrag) {
         e.stopImmediatePropagation();
         e.preventDefault();
-        var curF2 = GL.floorPoint(e.clientX, e.clientY);
+        var curF2 = GL.floorPoint(e.clientX, e.clientY, furnDrag.dragPlaneY || 0);
         if (curF2) {
           var fdx = curF2.x - furnDrag.startFloor.x;
           var fdz = curF2.z - furnDrag.startFloor.z;
@@ -70976,10 +71202,11 @@ body.role-employee #adminCreateEmpBox,
           if (furnDrag.moved) {
             var candFX = furnDrag.startPos.x + fdx;
             var candFZ = furnDrag.startPos.y + fdz;
-            var wantFree = !!(studioFreeMove || e.shiftKey);
+            var wantFree = !!(studioFreeMove || e.shiftKey || furnDrag.isLight);
             var resF = constrainAndSnap3DUnit(furnDrag.id, candFX, candFZ, -furnDrag.startRotY, furnDrag.dims, {
               allowSnap: !wantFree,
               freeMove: wantFree,
+              isLight: !!furnDrag.isLight,
               shiftKey: e.shiftKey,
               startPos: furnDrag.startPos
             });
@@ -70989,7 +71216,7 @@ body.role-employee #adminCreateEmpBox,
             furnDrag.snappedToWall = resF.snapped;
 
             var planM2 = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function') ? window.OrbixUI.getPlan() : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
-            if (window.OrbixCore && window.OrbixCore.checkPlacementOverlap && planM2) {
+            if (!furnDrag.isLight && window.OrbixCore && window.OrbixCore.checkPlacementOverlap && planM2) {
               var testF2 = {
                 id: furnDrag.id,
                 pos: { x: resF.x, y: resF.z },
@@ -71056,7 +71283,7 @@ body.role-employee #adminCreateEmpBox,
             rotY: -candRotY,
             dimensions: gd.dims
           };
-          var chkR = (!studioFreeMove && !e.shiftKey && window.OrbixCore && window.OrbixCore.checkPlacementOverlap && plan) ?
+          var chkR = (!gd.isLight && !studioFreeMove && !e.shiftKey && window.OrbixCore && window.OrbixCore.checkPlacementOverlap && plan) ?
             window.OrbixCore.checkPlacementOverlap(candFurnR, plan, gd.id) : { hasOverlap: false };
 
           if (chkR.hasOverlap) {
@@ -71066,37 +71293,58 @@ body.role-employee #adminCreateEmpBox,
             gd.obj.rotation.y = candRotY;
             if (typeof gd.obj.updateMatrix === 'function') gd.obj.updateMatrix();
             if (typeof gd.obj.updateMatrixWorld === 'function') gd.obj.updateMatrixWorld(true);
-            if (plan && plan.furniture) {
-              var fR = plan.furniture.find(function (it) { return it.id === gd.id; });
-              if (fR) {
-                fR.rotY = -candRotY;
-                if (gd.obj.userData && gd.obj.userData.furniture) {
-                  gd.obj.userData.furniture.rotY = fR.rotY;
-                }
-                if (window.OrbixUI && window.OrbixUI.archRenderer && typeof window.OrbixUI.archRenderer._associateFurnitureWall === 'function') {
-                  window.OrbixUI.archRenderer._associateFurnitureWall(gd.obj, fR, plan.walls || []);
-                }
-                if (GL.ok) {
-                  if (GL.fitShadowBounds) GL.fitShadowBounds();
-                  if (GL.updateWallCutaway) GL.updateWallCutaway(true);
-                  GL.gizmoSet(gd.obj, gd.id);
-                  GL.invalidateShadows();
-                  GL.apply(true);
-                }
-                if (window.OrbixUI.editor) {
-                  window.OrbixUI.editor.selected = [{ type: 'furniture', id: gd.id }];
-                  window._suppress3DOnChange = true;
-                  try {
-                    window.OrbixUI.editor.pushHistory('Rotate Furniture (Gizmo)', fR, { transformOnly: true });
-                  } finally {
-                    window._suppress3DOnChange = false;
-                  }
-                  window.OrbixUI.editor.render();
-                }
-                if (window.OrbixUI.saveToLocalStorage) window.OrbixUI.saveToLocalStorage();
-                if (window.OrbixProjects && window.OrbixProjects.saveActiveProject) window.OrbixProjects.saveActiveProject();
-                if (typeof toast === 'function') toast("Rotated 90°");
+            var ltR = (gd.isLight && plan && plan.lights) ? plan.lights.find(function (lt) { return lt && lt.id === gd.id; }) : null;
+            var fR = (!gd.isLight && plan && plan.furniture) ? plan.furniture.find(function (it) { return it.id === gd.id; }) : null;
+            if (ltR) {
+              ltR.rotY = -candRotY;
+              if (gd.obj.userData && gd.obj.userData.light) gd.obj.userData.light.rotY = ltR.rotY;
+              if (GL.ok) {
+                GL.gizmoSet(gd.obj, gd.id);
+                GL.invalidateShadows();
+                GL.apply(true);
               }
+              if (window.OrbixUI.editor) {
+                window.OrbixUI.editor.selected = [{ type: 'light', id: gd.id }];
+                window._suppress3DOnChange = true;
+                try {
+                  window.OrbixUI.editor.pushHistory('Rotate Architectural Light (Gizmo)');
+                } finally {
+                  window._suppress3DOnChange = false;
+                }
+                window.OrbixUI.editor.render();
+              }
+              if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector([{ type: 'light', id: gd.id }]);
+              if (window.OrbixUI.saveToLocalStorage) window.OrbixUI.saveToLocalStorage();
+              if (window.OrbixProjects && window.OrbixProjects.saveActiveProject) window.OrbixProjects.saveActiveProject();
+              if (typeof toast === 'function') toast("Light rotated 90°");
+            } else if (fR) {
+              fR.rotY = -candRotY;
+              if (gd.obj.userData && gd.obj.userData.furniture) {
+                gd.obj.userData.furniture.rotY = fR.rotY;
+              }
+              if (window.OrbixUI && window.OrbixUI.archRenderer && typeof window.OrbixUI.archRenderer._associateFurnitureWall === 'function') {
+                window.OrbixUI.archRenderer._associateFurnitureWall(gd.obj, fR, plan.walls || []);
+              }
+              if (GL.ok) {
+                if (GL.fitShadowBounds) GL.fitShadowBounds();
+                if (GL.updateWallCutaway) GL.updateWallCutaway(true);
+                GL.gizmoSet(gd.obj, gd.id);
+                GL.invalidateShadows();
+                GL.apply(true);
+              }
+              if (window.OrbixUI.editor) {
+                window.OrbixUI.editor.selected = [{ type: 'furniture', id: gd.id }];
+                window._suppress3DOnChange = true;
+                try {
+                  window.OrbixUI.editor.pushHistory('Rotate Furniture (Gizmo)', fR, { transformOnly: true });
+                } finally {
+                  window._suppress3DOnChange = false;
+                }
+                window.OrbixUI.editor.render();
+              }
+              if (window.OrbixUI.saveToLocalStorage) window.OrbixUI.saveToLocalStorage();
+              if (window.OrbixProjects && window.OrbixProjects.saveActiveProject) window.OrbixProjects.saveActiveProject();
+              if (typeof toast === 'function') toast("Rotated 90°");
             }
           }
         } else if (gd.moved) {
@@ -71126,12 +71374,13 @@ body.role-employee #adminCreateEmpBox,
             toast('🧲 Unit attached flush to room wall');
           }
         } else {
+          var fdSelType = fd.isLight ? 'light' : 'furniture';
           if (window.OrbixUI && window.OrbixUI.editor) {
-            window.OrbixUI.editor.selected = [{ type: 'furniture', id: fd.id }];
+            window.OrbixUI.editor.selected = [{ type: fdSelType, id: fd.id }];
             if (window.OrbixUI.editor.render) window.OrbixUI.editor.render();
             if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector(window.OrbixUI.editor.selected);
           }
-          if (window.OrbixUI && typeof window.OrbixUI.selectFurnitureIn3DStudio === 'function') {
+          if (!fd.isLight && window.OrbixUI && typeof window.OrbixUI.selectFurnitureIn3DStudio === 'function') {
             window.OrbixUI.selectFurnitureIn3DStudio(fd.id);
           }
         }
@@ -71173,12 +71422,13 @@ body.role-employee #adminCreateEmpBox,
             }
           }
 
+          var dblType = fHit.isPlacedLight ? 'light' : 'furniture';
           if (window.OrbixUI && window.OrbixUI.editor) {
-            window.OrbixUI.editor.selected = [{ type: 'furniture', id: fHit.id }];
+            window.OrbixUI.editor.selected = [{ type: dblType, id: fHit.id }];
             if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector(window.OrbixUI.editor.selected);
           }
           if (typeof window.toast === 'function') {
-            window.toast('🎯 Focused on Unit: ' + (fHit.object.name || fHit.id));
+            window.toast((fHit.isPlacedLight ? '💡 Focused on Light: ' : '🎯 Focused on Unit: ') + (fHit.object.name || fHit.id));
           }
         }
       }
@@ -71252,13 +71502,14 @@ body.role-employee #adminCreateEmpBox,
         // 1. First priority: Check if a 3D furniture unit was clicked!
         var fHit = (GL.ok && GL.pickFurniture) ? GL.pickFurniture(e.clientX, e.clientY) : null;
         if (fHit && fHit.id) {
+          var upSelType = fHit.isPlacedLight ? 'light' : 'furniture';
           if (window.OrbixUI) {
             if (window.OrbixUI.editor) {
-              window.OrbixUI.editor.selected = [{ type: 'furniture', id: fHit.id }];
+              window.OrbixUI.editor.selected = [{ type: upSelType, id: fHit.id }];
               if (window.OrbixUI.editor.render) window.OrbixUI.editor.render();
               if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector(window.OrbixUI.editor.selected);
             }
-            if (typeof window.OrbixUI.selectFurnitureIn3DStudio === 'function') {
+            if (!fHit.isPlacedLight && typeof window.OrbixUI.selectFurnitureIn3DStudio === 'function') {
               window.OrbixUI.selectFurnitureIn3DStudio(fHit.id);
             }
             if (typeof window.OrbixUI.highlight3DFurniture === 'function') {

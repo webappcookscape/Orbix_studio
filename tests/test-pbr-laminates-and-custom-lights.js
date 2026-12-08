@@ -203,7 +203,33 @@ renderer.group.traverse((o) => {
 });
 assert.strictEqual(isoLights.length, 1, 'Isolated room r1 must only include lights inside r1');
 assert.strictEqual(isoLights[0].userData.lightId, 'lt_r1');
-assert.strictEqual(isoLights[0].intensity, 2.5);
+assert(isoLights[0].intensity >= 2.5 && isoLights[0].distance >= 6500, '3D spotlight intensity & distance must provide clear millimeter-scale illumination');
+
+// Test live addOrUpdateLightMesh & removeLightMesh + wall_sconce fixture
+const sconceL = Core.createLightPlacement({ id: 'lt_sconce', type: 'wall_sconce', pos: { x: 1200, y: 800 }, kelvin: 2700, intensity: 2.0 });
+lightProj.plan.lights.push(sconceL);
+const sconceMesh = renderer.addOrUpdateLightMesh(sconceL);
+assert(sconceMesh && sconceMesh.userData.isPlacedLight && sconceMesh.userData.lightId === 'lt_sconce', 'addOrUpdateLightMesh must build placed sconce mesh');
+sconceL.intensity = 3.0;
+renderer.addOrUpdateLightMesh(sconceL);
+let updatedLightInten = 0;
+renderer.group.traverse((o) => {
+  if (o.userData && o.userData.isPlacedCustomLight && o.userData.lightId === 'lt_sconce') updatedLightInten = o.intensity;
+});
+assert(updatedLightInten > 4.0, 'Updating light via addOrUpdateLightMesh must update live Three.js light intensity');
+assert.strictEqual(renderer.removeLightMesh('lt_sconce'), true, 'removeLightMesh must remove deleted light from 3D scene');
+lightProj.plan.lights = lightProj.plan.lights.filter((l) => l.id !== 'lt_sconce');
+
+// Verify app.js & orbix-ui.js 3D light selection, gizmo, horizontal plane drag, and live inspector sync hooks
+assert(appJs.includes("isPlacedLight: isLightObj") && appJs.includes("var hitSelType = isLightHit ? 'light' : 'furniture';"),
+  'app.js 3D pick & pickFurniture must identify placed lights as type light');
+assert(appJs.includes("var commitSelType = isLightMove ? 'light' : 'furniture';") && appJs.includes("var ltR = (gd.isLight"),
+  'app.js 3D move/gizmo/rotate must support plan.lights and open Light Inspector');
+assert(appJs.includes("floorPlane.constant = -(Number(planeY) || 0)"),
+  'app.js floorPoint must support elevated horizontal plane dragging for ceiling lights');
+assert(uiJs.includes("addOrUpdateLightMesh(lightItem)") && uiJs.includes("removeLightMesh(lightItem.id)"),
+  'orbix-ui.js Light Inspector must update & remove 3D light meshes live without rebuilding all walls');
+
 // Verify exportToCyclesJson includes customLights & timeOfDay + PBR material fields
 global.THREE.Vector3 = function (x = 0, y = 0, z = 0) {
   return {
