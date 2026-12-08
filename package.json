@@ -11,12 +11,14 @@
     "start:desktop": "electron electron-main.js",
     "package:win": "electron-packager . \"OrbixStudio\" --platform=win32 --arch=x64 --out=dist-desktop --overwrite --ignore=\"(dist-desktop|tests|docs|renders|exports|scripts|Master-Template\\.pptx|cupboard-cad\\.html|dist-single\\.html)\"",
     "dist:win": "electron-builder --win --x64",
+    "dist:portable": "electron-builder --win portable --x64",
     "prisma:generate": "prisma generate",
     "postinstall": "prisma generate"
   },
   "build": {
     "appId": "com.orbixstudio.cad",
     "productName": "Studio@IB CAD",
+    "npmRebuild": false,
     "directories": {
       "output": "dist-desktop"
     },
@@ -27,16 +29,31 @@
       "!renders/**",
       "!exports/**",
       "!scripts/**",
+      "!server/**",
+      "!data/**",
+      "!db/**",
+      "!prisma/**",
+      "!scratch/**",
+      "!node_modules/**",
+      "!.env*",
+      "!.sessions_cache.json",
+      "!.session_secret",
+      "!db.js*",
+      "!server.js",
       "!Master-Template.pptx",
       "!dist-single.html",
       "!cupboard-cad.html",
       "!dist-desktop*/**"
     ],
     "win": {
+      "icon": "icon-512.png",
       "target": [
-        "nsis",
-        "portable"
+        "portable",
+        "nsis"
       ]
+    },
+    "portable": {
+      "artifactName": "Studio-IB-CAD-Standalone-${version}.exe"
     }
   },
   "dependencies": {
@@ -53,6 +70,7 @@
   },
   "devDependencies": {
     "electron": "^45.3.2",
+    "electron-builder": "^26.18.0",
     "electron-packager": "^17.1.2"
   }
 }

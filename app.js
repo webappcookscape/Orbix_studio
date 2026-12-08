@@ -7581,6 +7581,13 @@
       }
       // resize() already invokes render() once (and skips canvas reallocation when dimensions are unchanged)
       window.OrbixUI.editor.resize();
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(function () {
+          if (window.OrbixUI && window.OrbixUI.editor) {
+            window.OrbixUI.editor.resize();
+          }
+        });
+      }
     }
     if (v === "boq" && window.OrbixUI) { window.OrbixUI.renderBOQ(true); }
     if (v === "quote-history") {

@@ -5519,8 +5519,11 @@
 
   PlanEditor.prototype.resize = function () {
     var dpr = Math.min(1.5, window.devicePixelRatio || 1);
-    var w = this.container.clientWidth || 800;
-    var h = this.container.clientHeight || 600;
+    var cw = this.container ? this.container.clientWidth : 0;
+    var ch = this.container ? this.container.clientHeight : 0;
+    var isVisible = cw > 0 && ch > 0;
+    var w = cw || 800;
+    var h = ch || 600;
     var targetW = Math.round(w * dpr);
     var targetH = Math.round(h * dpr);
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
@@ -5534,6 +5537,11 @@
     }
     this.width = w;
     this.height = h;
+    if (isVisible && this._needsZoomFitOnShow) {
+      this._needsZoomFitOnShow = false;
+      this.zoomFit();
+      return;
+    }
     this.render();
   };
 
@@ -5559,13 +5567,37 @@
 
   // Center & fit entire plan in view
   PlanEditor.prototype.zoomFit = function () {
-    var walls = this.project.plan.walls;
-    if (!walls.length) {
+    if (!this.container || this.container.clientWidth === 0 || this.container.clientHeight === 0) {
+      this._needsZoomFitOnShow = true;
+    } else {
+      this._needsZoomFitOnShow = false;
+    }
+    if (!this.width || !Number.isFinite(this.width)) this.width = (this.container && this.container.clientWidth) || 800;
+    if (!this.height || !Number.isFinite(this.height)) this.height = (this.container && this.container.clientHeight) || 600;
+    var walls = (this.project && this.project.plan && Array.isArray(this.project.plan.walls)) ? this.project.plan.walls : [];
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (var i = 0; i < walls.length; i++) {
+      var w = walls[i];
+      if (!w || !w.start || !w.end) continue;
+      if (Number.isFinite(w.start.x) && Number.isFinite(w.start.y)) {
+        minX = Math.min(minX, w.start.x);
+        minY = Math.min(minY, w.start.y);
+        maxX = Math.max(maxX, w.start.x);
+        maxY = Math.max(maxY, w.start.y);
+      }
+      if (Number.isFinite(w.end.x) && Number.isFinite(w.end.y)) {
+        minX = Math.min(minX, w.end.x);
+        minY = Math.min(minY, w.end.y);
+        maxX = Math.max(maxX, w.end.x);
+        maxY = Math.max(maxY, w.end.y);
+      }
+    }
+    if (!Number.isFinite(minX) || !Number.isFinite(maxX) || !Number.isFinite(minY) || !Number.isFinite(maxY)) {
       if (this.underlay && this.underlay.img) {
         var uW = (this.underlay.width || this.underlay.img.naturalWidth || 1000) * (this.underlay.scale || 10);
         var uH = (this.underlay.height || this.underlay.img.naturalHeight || 1000) * (this.underlay.scale || 10);
-        var sX = (this.width - 120) / uW;
-        var sY = (this.height - 120) / uH;
+        var sX = (this.width - 120) / Math.max(100, uW);
+        var sY = (this.height - 120) / Math.max(100, uH);
         this.zoom = Math.max(0.02, Math.min(0.8, Math.min(sX, sY)));
         this.pan.x = this.width / 2 - (this.underlay.x || 0) * this.zoom;
         this.pan.y = this.height / 2 - (this.underlay.y || 0) * this.zoom;
@@ -5577,21 +5609,16 @@
       this.render();
       return;
     }
-    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (var i = 0; i < walls.length; i++) {
-      var w = walls[i];
-      minX = Math.min(minX, w.start.x, w.end.x);
-      minY = Math.min(minY, w.start.y, w.end.y);
-      maxX = Math.max(maxX, w.start.x, w.end.x);
-      maxY = Math.max(maxY, w.start.y, w.end.y);
-    }
-    var planW = maxX - minX + 1500;
-    var planH = maxY - minY + 1500;
+    var planW = Math.max(1000, maxX - minX + 1500);
+    var planH = Math.max(1000, maxY - minY + 1500);
     var scaleX = this.width / planW;
     var scaleY = this.height / planH;
-    this.zoom = Math.max(0.04, Math.min(0.6, Math.min(scaleX, scaleY)));
-    this.pan.x = this.width / 2 - ((minX + maxX) / 2) * this.zoom;
-    this.pan.y = this.height / 2 - ((minY + maxY) / 2) * this.zoom;
+    var nextZoom = Math.max(0.04, Math.min(0.6, Math.min(scaleX, scaleY)));
+    var nextPanX = this.width / 2 - ((minX + maxX) / 2) * nextZoom;
+    var nextPanY = this.height / 2 - ((minY + maxY) / 2) * nextZoom;
+    this.zoom = Number.isFinite(nextZoom) ? nextZoom : 0.12;
+    this.pan.x = Number.isFinite(nextPanX) ? nextPanX : this.width / 2;
+    this.pan.y = Number.isFinite(nextPanY) ? nextPanY : this.height / 2;
     this.render();
   };
 
@@ -5615,54 +5642,75 @@
      ───────────────────────────────────────────────────────────────────────────── */
   PlanEditor.prototype.render = function () {
     var ctx = this.ctx;
-    var w = this.width, h = this.height;
+    var w = this.width || 800, h = this.height || 600;
+    if (!Number.isFinite(this.zoom) || this.zoom <= 0 || !this.pan || !Number.isFinite(this.pan.x) || !Number.isFinite(this.pan.y)) {
+      this.zoom = 0.12;
+      this.pan = { x: w / 2, y: h / 2 };
+    }
+    if (this.project && !this.project.plan) {
+      this.project.plan = { walls: [], openings: [], rooms: [], furniture: [] };
+    }
     ctx.clearRect(0, 0, w, h);
 
     // Background paper
     ctx.fillStyle = '#FBFAF8';
     ctx.fillRect(0, 0, w, h);
 
+    var safeDraw = function (editorCtx, fn) {
+      if (typeof fn !== 'function') return;
+      ctx.save();
+      try {
+        fn.call(editorCtx, ctx);
+      } catch (drawErr) {
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[PlanEditor] Render pass error:', drawErr);
+        }
+      } finally {
+        ctx.restore();
+      }
+    };
+
     // 0. Floor Plan Underlay Image (tracing overlay)
-    this.renderUnderlay(ctx);
+    safeDraw(this, this.renderUnderlay);
 
     // 1. Grid Lines
-    this.renderGrid(ctx);
+    safeDraw(this, this.renderGrid);
 
     // 2. Room floor fills & area tags
-    this.renderRooms(ctx);
+    safeDraw(this, this.renderRooms);
 
     // 3. Walls
-    this.renderWalls(ctx);
+    safeDraw(this, this.renderWalls);
 
     // 4. Openings (Doors & Windows)
-    this.renderOpenings(ctx);
+    safeDraw(this, this.renderOpenings);
 
     // 4b. Architectural Segmented Dimensions & Witness Lines (A, B, 1, 2)
-    this.renderAllWallDimensions(ctx);
+    safeDraw(this, this.renderAllWallDimensions);
 
     // 4c. Wall Corner Angles (90°, 45°, 135°, arbitrary)
-    this.renderCornerAngles(ctx);
+    safeDraw(this, this.renderCornerAngles);
 
     // 5. Furniture Units (2D footprints)
-    this.renderFurniture(ctx);
+    safeDraw(this, this.renderFurniture);
 
     // 5a. Staircases (Treads, Intermediate Landing, UP Arrow)
-    this.renderStairs(ctx);
+    safeDraw(this, this.renderStairs);
 
     // 5a-2. Architectural Placed Lights (Spot, Pendant, Linear LED, Wall Sconce)
-    if (typeof this.renderLights === 'function') this.renderLights(ctx);
+    safeDraw(this, this.renderLights);
 
     // 5b. Placed CAD Dimension Lines (mm / cm / ft & in)
-    this.renderDimensions(ctx);
+    safeDraw(this, this.renderDimensions);
 
     // 6. Active Tool / Drawing Preview
-    this.renderPreview(ctx);
+    safeDraw(this, this.renderPreview);
 
     // 7. Architectural North Arrow & Title Block (as in reference plan)
-    this.renderTitleAndNorthArrow(ctx);
+    safeDraw(this, this.renderTitleAndNorthArrow);
 
     // 8. Elevation Tier Filter Banner (when filtered to Floor, Wall, or Loft)
-    this.renderTierFilterBanner(ctx);
+    safeDraw(this, this.renderTierFilterBanner);
   };
 
   PlanEditor.prototype.renderTitleAndNorthArrow = function (ctx) {

@@ -487,6 +487,9 @@
       if (!planObj || typeof planObj !== 'object') return planObj;
       try {
         var needsScrub = false;
+        var isHeavyDataStr = function (s) {
+          return typeof s === 'string' && s.length > 32000 && s.indexOf('data:image/') === 0;
+        };
         var checkUnderlay = function (u) {
           return u && typeof u === 'object' && typeof u.dataUrl === 'string' && u.dataUrl.length > 32000;
         };
@@ -495,15 +498,31 @@
           if (checkUnderlay(planObj.plan.underlay)) needsScrub = true;
           if (!needsScrub && planObj.plan.floorsData) {
             for (var fk in planObj.plan.floorsData) {
-              if (checkUnderlay(planObj.plan.floorsData[fk] && planObj.plan.floorsData[fk].underlay)) {
+              var fd = planObj.plan.floorsData[fk];
+              if (fd && (checkUnderlay(fd.underlay) || isHeavyDataStr(fd.previewDataUrl))) {
                 needsScrub = true;
                 break;
               }
             }
           }
+          if (!needsScrub && (isHeavyDataStr(planObj.plan.thumbnail) || isHeavyDataStr(planObj.plan.previewDataUrl))) {
+            needsScrub = true;
+          }
         }
-        // ZERO MAIN-THREAD FREEZE: If no heavy underlay data is embedded, return reference immediately
+        // ZERO MAIN-THREAD FREEZE: If no heavy underlay/image data is embedded, return reference immediately
         if (!needsScrub) return planObj;
+
+        var scrubFloorData = function (fd) {
+          if (!fd || typeof fd !== 'object') return fd;
+          var hasHeavy = checkUnderlay(fd.underlay) || isHeavyDataStr(fd.previewDataUrl);
+          if (!hasHeavy) return fd;
+          var nextFd = Object.assign({}, fd);
+          if (checkUnderlay(nextFd.underlay)) {
+            nextFd.underlay = Object.assign({}, nextFd.underlay, { dataUrl: '', _storedInIDB: true });
+          }
+          if (isHeavyDataStr(nextFd.previewDataUrl)) delete nextFd.previewDataUrl;
+          return nextFd;
+        };
 
         var copy = Object.assign({}, planObj);
         if (copy.plan && typeof copy.plan === 'object') {
@@ -511,7 +530,17 @@
           if (checkUnderlay(copy.plan.underlay)) {
             copy.plan.underlay = Object.assign({}, copy.plan.underlay, { dataUrl: '', _storedInIDB: true });
           }
-        } else if (checkUnderlay(copy.underlay)) {
+          if (isHeavyDataStr(copy.plan.thumbnail)) delete copy.plan.thumbnail;
+          if (isHeavyDataStr(copy.plan.previewDataUrl)) delete copy.plan.previewDataUrl;
+          if (copy.plan.floorsData && typeof copy.plan.floorsData === 'object') {
+            var cleanFloorsData = {};
+            for (var fKey in copy.plan.floorsData) {
+              cleanFloorsData[fKey] = scrubFloorData(copy.plan.floorsData[fKey]);
+            }
+            copy.plan.floorsData = cleanFloorsData;
+          }
+        }
+        if (checkUnderlay(copy.underlay)) {
           copy.underlay = Object.assign({}, copy.underlay, { dataUrl: '', _storedInIDB: true });
         }
         return copy;
@@ -528,13 +557,14 @@
         localStorage.setItem(key, valueStr);
         return true;
       } catch (err) {
+        // Pass 1: Purge non-critical caches, legacy redundant draft copies, and cached underlays (stored in IndexedDB)
         try {
           var toRemove = [];
           for (var i = 0; i < localStorage.length; i++) {
             var k = localStorage.key(i);
             if (!k || k === key) continue;
-            // Zero-Loss Protection: Only purge non-critical image underlays or render caches; NEVER wipe user project drafts!
-            if (k.indexOf('orbix_underlay_') === 0 || k.indexOf('orbix_texture_') === 0 || k.indexOf('orbix_cache_') === 0) {
+            if (k.indexOf('orbix_underlay_') === 0 || k.indexOf('orbix_texture_') === 0 ||
+              k.indexOf('orbix_cache_') === 0 || k.indexOf('orbix_project_draft_') === 0) {
               toRemove.push(k);
             }
           }
@@ -544,6 +574,46 @@
           localStorage.setItem(key, valueStr);
           return true;
         } catch (err2) {
+          // Pass 2: Evict cached project drafts for OTHER projects (preserving current activeProjectId & auth/meta keys)
+          try {
+            var activeIdStr = this.activeProjectId ? String(this.activeProjectId) : '';
+            var otherProjKeys = [];
+            for (var j = 0; j < localStorage.length; j++) {
+              var k2 = localStorage.key(j);
+              if (!k2 || k2 === key) continue;
+              if (k2.indexOf('orbix_project_') === 0) {
+                if (activeIdStr && k2.indexOf('_' + activeIdStr) !== -1) continue;
+                var rawItem = '';
+                try { rawItem = localStorage.getItem(k2) || ''; } catch (_) { }
+                otherProjKeys.push({ key: k2, len: rawItem.length });
+              }
+            }
+            // Evict largest stale project drafts first until quota is freed
+            otherProjKeys.sort(function (a, b) { return b.len - a.len; });
+            for (var p = 0; p < otherProjKeys.length; p++) {
+              try { localStorage.removeItem(otherProjKeys[p].key); } catch (_) { }
+              try {
+                localStorage.setItem(key, valueStr);
+                return true;
+              } catch (_) { }
+            }
+          } catch (_) { }
+
+          // Pass 3: If writing orbix_working_project_draft still exceeds quota, compact duplicate units array
+          if (key === 'orbix_working_project_draft' && typeof valueStr === 'string' && valueStr.length > 200000) {
+            try {
+              var parsedDraft = JSON.parse(valueStr);
+              if (parsedDraft && parsedDraft.units && parsedDraft.units.length) {
+                parsedDraft.units = [];
+                var compactStr = JSON.stringify(parsedDraft);
+                if (compactStr.length < valueStr.length) {
+                  localStorage.setItem(key, compactStr);
+                  return true;
+                }
+              }
+            } catch (_) { }
+          }
+
           var now = Date.now();
           if (!this._lastQuotaWarn || (now - this._lastQuotaWarn > 10000)) {
             this._lastQuotaWarn = now;
@@ -2766,6 +2836,25 @@
         }
       }
 
+      // Normalize wrapper shape if flat ({ walls, furniture }) or double-nested ({ plan: { plan: { walls } } })
+      if (planToLoad && !planToLoad.plan && (Array.isArray(planToLoad.walls) || Array.isArray(planToLoad.furniture) || Array.isArray(planToLoad.rooms) || planToLoad.floorsData)) {
+        planToLoad = {
+          schemaVersion: planToLoad.schemaVersion || '1.0.0',
+          id: planToLoad.id || activeId || ('proj_' + Date.now().toString(36)),
+          meta: planToLoad.meta || { title: project.title || project.name || 'Untitled Project' },
+          rateCard: planToLoad.rateCard,
+          commercialCharges: planToLoad.commercialCharges,
+          plan: planToLoad
+        };
+      }
+      while (planToLoad && planToLoad.plan && planToLoad.plan.plan && (planToLoad.plan.plan.walls || planToLoad.plan.plan.furniture || planToLoad.plan.plan.rooms || planToLoad.plan.plan.floorsData || planToLoad.plan.plan.plan)) {
+        if (!planToLoad.plan.walls && !planToLoad.plan.furniture && !planToLoad.plan.floorsData) {
+          planToLoad.plan = planToLoad.plan.plan;
+        } else {
+          break;
+        }
+      }
+
       // Ensure units from project.data.units are NEVER lost if planToLoad has no furniture!
       var targetInnerPlan = planToLoad;
       while (targetInnerPlan && targetInnerPlan.plan && (targetInnerPlan.plan.furniture || targetInnerPlan.plan.walls || targetInnerPlan.plan.rooms || targetInnerPlan.plan.plan)) {
@@ -3250,7 +3339,6 @@
         if (activeId) {
           var userKey = 'orbix_project_' + uKey + '_' + activeId;
           self._safeLocalSet(userKey, JSON.stringify(lightPlan));
-          self._safeLocalSet('orbix_project_draft_' + activeId, JSON.stringify(lightPlan));
           self._safeLocalSet('orbix_active_proj_' + uKey, String(activeId));
           self._safeLocalSet('orbix_active_project_id', String(activeId));
         }

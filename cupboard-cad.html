@@ -8938,6 +8938,9 @@ body.role-employee #adminCreateEmpBox,
       if (!planObj || typeof planObj !== 'object') return planObj;
       try {
         var needsScrub = false;
+        var isHeavyDataStr = function (s) {
+          return typeof s === 'string' && s.length > 32000 && s.indexOf('data:image/') === 0;
+        };
         var checkUnderlay = function (u) {
           return u && typeof u === 'object' && typeof u.dataUrl === 'string' && u.dataUrl.length > 32000;
         };
@@ -8946,15 +8949,31 @@ body.role-employee #adminCreateEmpBox,
           if (checkUnderlay(planObj.plan.underlay)) needsScrub = true;
           if (!needsScrub && planObj.plan.floorsData) {
             for (var fk in planObj.plan.floorsData) {
-              if (checkUnderlay(planObj.plan.floorsData[fk] && planObj.plan.floorsData[fk].underlay)) {
+              var fd = planObj.plan.floorsData[fk];
+              if (fd && (checkUnderlay(fd.underlay) || isHeavyDataStr(fd.previewDataUrl))) {
                 needsScrub = true;
                 break;
               }
             }
           }
+          if (!needsScrub && (isHeavyDataStr(planObj.plan.thumbnail) || isHeavyDataStr(planObj.plan.previewDataUrl))) {
+            needsScrub = true;
+          }
         }
-        // ZERO MAIN-THREAD FREEZE: If no heavy underlay data is embedded, return reference immediately
+        // ZERO MAIN-THREAD FREEZE: If no heavy underlay/image data is embedded, return reference immediately
         if (!needsScrub) return planObj;
+
+        var scrubFloorData = function (fd) {
+          if (!fd || typeof fd !== 'object') return fd;
+          var hasHeavy = checkUnderlay(fd.underlay) || isHeavyDataStr(fd.previewDataUrl);
+          if (!hasHeavy) return fd;
+          var nextFd = Object.assign({}, fd);
+          if (checkUnderlay(nextFd.underlay)) {
+            nextFd.underlay = Object.assign({}, nextFd.underlay, { dataUrl: '', _storedInIDB: true });
+          }
+          if (isHeavyDataStr(nextFd.previewDataUrl)) delete nextFd.previewDataUrl;
+          return nextFd;
+        };
 
         var copy = Object.assign({}, planObj);
         if (copy.plan && typeof copy.plan === 'object') {
@@ -8962,7 +8981,17 @@ body.role-employee #adminCreateEmpBox,
           if (checkUnderlay(copy.plan.underlay)) {
             copy.plan.underlay = Object.assign({}, copy.plan.underlay, { dataUrl: '', _storedInIDB: true });
           }
-        } else if (checkUnderlay(copy.underlay)) {
+          if (isHeavyDataStr(copy.plan.thumbnail)) delete copy.plan.thumbnail;
+          if (isHeavyDataStr(copy.plan.previewDataUrl)) delete copy.plan.previewDataUrl;
+          if (copy.plan.floorsData && typeof copy.plan.floorsData === 'object') {
+            var cleanFloorsData = {};
+            for (var fKey in copy.plan.floorsData) {
+              cleanFloorsData[fKey] = scrubFloorData(copy.plan.floorsData[fKey]);
+            }
+            copy.plan.floorsData = cleanFloorsData;
+          }
+        }
+        if (checkUnderlay(copy.underlay)) {
           copy.underlay = Object.assign({}, copy.underlay, { dataUrl: '', _storedInIDB: true });
         }
         return copy;
@@ -8979,13 +9008,14 @@ body.role-employee #adminCreateEmpBox,
         localStorage.setItem(key, valueStr);
         return true;
       } catch (err) {
+        // Pass 1: Purge non-critical caches, legacy redundant draft copies, and cached underlays (stored in IndexedDB)
         try {
           var toRemove = [];
           for (var i = 0; i < localStorage.length; i++) {
             var k = localStorage.key(i);
             if (!k || k === key) continue;
-            // Zero-Loss Protection: Only purge non-critical image underlays or render caches; NEVER wipe user project drafts!
-            if (k.indexOf('orbix_underlay_') === 0 || k.indexOf('orbix_texture_') === 0 || k.indexOf('orbix_cache_') === 0) {
+            if (k.indexOf('orbix_underlay_') === 0 || k.indexOf('orbix_texture_') === 0 ||
+              k.indexOf('orbix_cache_') === 0 || k.indexOf('orbix_project_draft_') === 0) {
               toRemove.push(k);
             }
           }
@@ -8995,6 +9025,46 @@ body.role-employee #adminCreateEmpBox,
           localStorage.setItem(key, valueStr);
           return true;
         } catch (err2) {
+          // Pass 2: Evict cached project drafts for OTHER projects (preserving current activeProjectId & auth/meta keys)
+          try {
+            var activeIdStr = this.activeProjectId ? String(this.activeProjectId) : '';
+            var otherProjKeys = [];
+            for (var j = 0; j < localStorage.length; j++) {
+              var k2 = localStorage.key(j);
+              if (!k2 || k2 === key) continue;
+              if (k2.indexOf('orbix_project_') === 0) {
+                if (activeIdStr && k2.indexOf('_' + activeIdStr) !== -1) continue;
+                var rawItem = '';
+                try { rawItem = localStorage.getItem(k2) || ''; } catch (_) { }
+                otherProjKeys.push({ key: k2, len: rawItem.length });
+              }
+            }
+            // Evict largest stale project drafts first until quota is freed
+            otherProjKeys.sort(function (a, b) { return b.len - a.len; });
+            for (var p = 0; p < otherProjKeys.length; p++) {
+              try { localStorage.removeItem(otherProjKeys[p].key); } catch (_) { }
+              try {
+                localStorage.setItem(key, valueStr);
+                return true;
+              } catch (_) { }
+            }
+          } catch (_) { }
+
+          // Pass 3: If writing orbix_working_project_draft still exceeds quota, compact duplicate units array
+          if (key === 'orbix_working_project_draft' && typeof valueStr === 'string' && valueStr.length > 200000) {
+            try {
+              var parsedDraft = JSON.parse(valueStr);
+              if (parsedDraft && parsedDraft.units && parsedDraft.units.length) {
+                parsedDraft.units = [];
+                var compactStr = JSON.stringify(parsedDraft);
+                if (compactStr.length < valueStr.length) {
+                  localStorage.setItem(key, compactStr);
+                  return true;
+                }
+              }
+            } catch (_) { }
+          }
+
           var now = Date.now();
           if (!this._lastQuotaWarn || (now - this._lastQuotaWarn > 10000)) {
             this._lastQuotaWarn = now;
@@ -11217,6 +11287,25 @@ body.role-employee #adminCreateEmpBox,
         }
       }
 
+      // Normalize wrapper shape if flat ({ walls, furniture }) or double-nested ({ plan: { plan: { walls } } })
+      if (planToLoad && !planToLoad.plan && (Array.isArray(planToLoad.walls) || Array.isArray(planToLoad.furniture) || Array.isArray(planToLoad.rooms) || planToLoad.floorsData)) {
+        planToLoad = {
+          schemaVersion: planToLoad.schemaVersion || '1.0.0',
+          id: planToLoad.id || activeId || ('proj_' + Date.now().toString(36)),
+          meta: planToLoad.meta || { title: project.title || project.name || 'Untitled Project' },
+          rateCard: planToLoad.rateCard,
+          commercialCharges: planToLoad.commercialCharges,
+          plan: planToLoad
+        };
+      }
+      while (planToLoad && planToLoad.plan && planToLoad.plan.plan && (planToLoad.plan.plan.walls || planToLoad.plan.plan.furniture || planToLoad.plan.plan.rooms || planToLoad.plan.plan.floorsData || planToLoad.plan.plan.plan)) {
+        if (!planToLoad.plan.walls && !planToLoad.plan.furniture && !planToLoad.plan.floorsData) {
+          planToLoad.plan = planToLoad.plan.plan;
+        } else {
+          break;
+        }
+      }
+
       // Ensure units from project.data.units are NEVER lost if planToLoad has no furniture!
       var targetInnerPlan = planToLoad;
       while (targetInnerPlan && targetInnerPlan.plan && (targetInnerPlan.plan.furniture || targetInnerPlan.plan.walls || targetInnerPlan.plan.rooms || targetInnerPlan.plan.plan)) {
@@ -11701,7 +11790,6 @@ body.role-employee #adminCreateEmpBox,
         if (activeId) {
           var userKey = 'orbix_project_' + uKey + '_' + activeId;
           self._safeLocalSet(userKey, JSON.stringify(lightPlan));
-          self._safeLocalSet('orbix_project_draft_' + activeId, JSON.stringify(lightPlan));
           self._safeLocalSet('orbix_active_proj_' + uKey, String(activeId));
           self._safeLocalSet('orbix_active_project_id', String(activeId));
         }
@@ -31540,8 +31628,11 @@ body.role-employee #adminCreateEmpBox,
 
   PlanEditor.prototype.resize = function () {
     var dpr = Math.min(1.5, window.devicePixelRatio || 1);
-    var w = this.container.clientWidth || 800;
-    var h = this.container.clientHeight || 600;
+    var cw = this.container ? this.container.clientWidth : 0;
+    var ch = this.container ? this.container.clientHeight : 0;
+    var isVisible = cw > 0 && ch > 0;
+    var w = cw || 800;
+    var h = ch || 600;
     var targetW = Math.round(w * dpr);
     var targetH = Math.round(h * dpr);
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
@@ -31555,6 +31646,11 @@ body.role-employee #adminCreateEmpBox,
     }
     this.width = w;
     this.height = h;
+    if (isVisible && this._needsZoomFitOnShow) {
+      this._needsZoomFitOnShow = false;
+      this.zoomFit();
+      return;
+    }
     this.render();
   };
 
@@ -31580,13 +31676,37 @@ body.role-employee #adminCreateEmpBox,
 
   // Center & fit entire plan in view
   PlanEditor.prototype.zoomFit = function () {
-    var walls = this.project.plan.walls;
-    if (!walls.length) {
+    if (!this.container || this.container.clientWidth === 0 || this.container.clientHeight === 0) {
+      this._needsZoomFitOnShow = true;
+    } else {
+      this._needsZoomFitOnShow = false;
+    }
+    if (!this.width || !Number.isFinite(this.width)) this.width = (this.container && this.container.clientWidth) || 800;
+    if (!this.height || !Number.isFinite(this.height)) this.height = (this.container && this.container.clientHeight) || 600;
+    var walls = (this.project && this.project.plan && Array.isArray(this.project.plan.walls)) ? this.project.plan.walls : [];
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (var i = 0; i < walls.length; i++) {
+      var w = walls[i];
+      if (!w || !w.start || !w.end) continue;
+      if (Number.isFinite(w.start.x) && Number.isFinite(w.start.y)) {
+        minX = Math.min(minX, w.start.x);
+        minY = Math.min(minY, w.start.y);
+        maxX = Math.max(maxX, w.start.x);
+        maxY = Math.max(maxY, w.start.y);
+      }
+      if (Number.isFinite(w.end.x) && Number.isFinite(w.end.y)) {
+        minX = Math.min(minX, w.end.x);
+        minY = Math.min(minY, w.end.y);
+        maxX = Math.max(maxX, w.end.x);
+        maxY = Math.max(maxY, w.end.y);
+      }
+    }
+    if (!Number.isFinite(minX) || !Number.isFinite(maxX) || !Number.isFinite(minY) || !Number.isFinite(maxY)) {
       if (this.underlay && this.underlay.img) {
         var uW = (this.underlay.width || this.underlay.img.naturalWidth || 1000) * (this.underlay.scale || 10);
         var uH = (this.underlay.height || this.underlay.img.naturalHeight || 1000) * (this.underlay.scale || 10);
-        var sX = (this.width - 120) / uW;
-        var sY = (this.height - 120) / uH;
+        var sX = (this.width - 120) / Math.max(100, uW);
+        var sY = (this.height - 120) / Math.max(100, uH);
         this.zoom = Math.max(0.02, Math.min(0.8, Math.min(sX, sY)));
         this.pan.x = this.width / 2 - (this.underlay.x || 0) * this.zoom;
         this.pan.y = this.height / 2 - (this.underlay.y || 0) * this.zoom;
@@ -31598,21 +31718,16 @@ body.role-employee #adminCreateEmpBox,
       this.render();
       return;
     }
-    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (var i = 0; i < walls.length; i++) {
-      var w = walls[i];
-      minX = Math.min(minX, w.start.x, w.end.x);
-      minY = Math.min(minY, w.start.y, w.end.y);
-      maxX = Math.max(maxX, w.start.x, w.end.x);
-      maxY = Math.max(maxY, w.start.y, w.end.y);
-    }
-    var planW = maxX - minX + 1500;
-    var planH = maxY - minY + 1500;
+    var planW = Math.max(1000, maxX - minX + 1500);
+    var planH = Math.max(1000, maxY - minY + 1500);
     var scaleX = this.width / planW;
     var scaleY = this.height / planH;
-    this.zoom = Math.max(0.04, Math.min(0.6, Math.min(scaleX, scaleY)));
-    this.pan.x = this.width / 2 - ((minX + maxX) / 2) * this.zoom;
-    this.pan.y = this.height / 2 - ((minY + maxY) / 2) * this.zoom;
+    var nextZoom = Math.max(0.04, Math.min(0.6, Math.min(scaleX, scaleY)));
+    var nextPanX = this.width / 2 - ((minX + maxX) / 2) * nextZoom;
+    var nextPanY = this.height / 2 - ((minY + maxY) / 2) * nextZoom;
+    this.zoom = Number.isFinite(nextZoom) ? nextZoom : 0.12;
+    this.pan.x = Number.isFinite(nextPanX) ? nextPanX : this.width / 2;
+    this.pan.y = Number.isFinite(nextPanY) ? nextPanY : this.height / 2;
     this.render();
   };
 
@@ -31636,54 +31751,75 @@ body.role-employee #adminCreateEmpBox,
      ───────────────────────────────────────────────────────────────────────────── */
   PlanEditor.prototype.render = function () {
     var ctx = this.ctx;
-    var w = this.width, h = this.height;
+    var w = this.width || 800, h = this.height || 600;
+    if (!Number.isFinite(this.zoom) || this.zoom <= 0 || !this.pan || !Number.isFinite(this.pan.x) || !Number.isFinite(this.pan.y)) {
+      this.zoom = 0.12;
+      this.pan = { x: w / 2, y: h / 2 };
+    }
+    if (this.project && !this.project.plan) {
+      this.project.plan = { walls: [], openings: [], rooms: [], furniture: [] };
+    }
     ctx.clearRect(0, 0, w, h);
 
     // Background paper
     ctx.fillStyle = '#FBFAF8';
     ctx.fillRect(0, 0, w, h);
 
+    var safeDraw = function (editorCtx, fn) {
+      if (typeof fn !== 'function') return;
+      ctx.save();
+      try {
+        fn.call(editorCtx, ctx);
+      } catch (drawErr) {
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[PlanEditor] Render pass error:', drawErr);
+        }
+      } finally {
+        ctx.restore();
+      }
+    };
+
     // 0. Floor Plan Underlay Image (tracing overlay)
-    this.renderUnderlay(ctx);
+    safeDraw(this, this.renderUnderlay);
 
     // 1. Grid Lines
-    this.renderGrid(ctx);
+    safeDraw(this, this.renderGrid);
 
     // 2. Room floor fills & area tags
-    this.renderRooms(ctx);
+    safeDraw(this, this.renderRooms);
 
     // 3. Walls
-    this.renderWalls(ctx);
+    safeDraw(this, this.renderWalls);
 
     // 4. Openings (Doors & Windows)
-    this.renderOpenings(ctx);
+    safeDraw(this, this.renderOpenings);
 
     // 4b. Architectural Segmented Dimensions & Witness Lines (A, B, 1, 2)
-    this.renderAllWallDimensions(ctx);
+    safeDraw(this, this.renderAllWallDimensions);
 
     // 4c. Wall Corner Angles (90°, 45°, 135°, arbitrary)
-    this.renderCornerAngles(ctx);
+    safeDraw(this, this.renderCornerAngles);
 
     // 5. Furniture Units (2D footprints)
-    this.renderFurniture(ctx);
+    safeDraw(this, this.renderFurniture);
 
     // 5a. Staircases (Treads, Intermediate Landing, UP Arrow)
-    this.renderStairs(ctx);
+    safeDraw(this, this.renderStairs);
 
     // 5a-2. Architectural Placed Lights (Spot, Pendant, Linear LED, Wall Sconce)
-    if (typeof this.renderLights === 'function') this.renderLights(ctx);
+    safeDraw(this, this.renderLights);
 
     // 5b. Placed CAD Dimension Lines (mm / cm / ft & in)
-    this.renderDimensions(ctx);
+    safeDraw(this, this.renderDimensions);
 
     // 6. Active Tool / Drawing Preview
-    this.renderPreview(ctx);
+    safeDraw(this, this.renderPreview);
 
     // 7. Architectural North Arrow & Title Block (as in reference plan)
-    this.renderTitleAndNorthArrow(ctx);
+    safeDraw(this, this.renderTitleAndNorthArrow);
 
     // 8. Elevation Tier Filter Banner (when filtered to Floor, Wall, or Loft)
-    this.renderTierFilterBanner(ctx);
+    safeDraw(this, this.renderTierFilterBanner);
   };
 
   PlanEditor.prototype.renderTitleAndNorthArrow = function (ctx) {
@@ -44993,6 +45129,25 @@ body.role-employee #adminCreateEmpBox,
             if (typeof window.renderAll === 'function') window.renderAll();
           }
         }
+        // Normalize flat or double-nested plan wrappers so 2D PlanEditor always receives proj.plan.{walls,furniture,rooms,...}
+        if (proj && !proj.plan && (Array.isArray(proj.walls) || Array.isArray(proj.furniture) || Array.isArray(proj.rooms) || proj.floorsData)) {
+          proj = {
+            schemaVersion: proj.schemaVersion || '1.0.0',
+            id: proj.id || nextProjId,
+            _projectId: proj._projectId || (nextProjId ? String(nextProjId) : undefined),
+            meta: proj.meta || { title: 'Untitled Project' },
+            rateCard: proj.rateCard,
+            commercialCharges: proj.commercialCharges,
+            plan: proj
+          };
+        }
+        while (proj && proj.plan && proj.plan.plan && (proj.plan.plan.walls || proj.plan.plan.furniture || proj.plan.plan.rooms || proj.plan.plan.floorsData || proj.plan.plan.plan)) {
+          if (!proj.plan.walls && !proj.plan.furniture && !proj.plan.floorsData) {
+            proj.plan = proj.plan.plan;
+          } else {
+            break;
+          }
+        }
         this.project = proj;
         if (proj && proj.plan) {
           if (!proj.plan.floors || !proj.plan.floors.length) {
@@ -45027,6 +45182,33 @@ body.role-employee #adminCreateEmpBox,
               }
               if (!proj.plan.floorFinish && curFloorData.floorFinish) {
                 proj.plan.floorFinish = curFloorData.floorFinish;
+              }
+            }
+          }
+          // Floor-level fallback guard: if the active floor still has zero walls/furniture/underlay
+          // while another floor in floorsData has walls (causing 3D walls to appear with blank 2D), switch to that populated floor.
+          var curHasAnyWalls = Array.isArray(proj.plan.walls) && proj.plan.walls.length > 0;
+          var curHasAnyFurn = Array.isArray(proj.plan.furniture) && proj.plan.furniture.length > 0;
+          var curHasUnderlay = Boolean(proj.plan.underlay && (proj.plan.underlay.dataUrl || proj.plan.underlay.imgSrc));
+          if (!curHasAnyWalls && !curHasAnyFurn && !curHasUnderlay) {
+            var candidateIds = proj.plan.floors.map(function (fl) { return fl && fl.id; }).filter(Boolean);
+            Object.keys(proj.plan.floorsData).forEach(function (fk) {
+              if (candidateIds.indexOf(fk) === -1) candidateIds.push(fk);
+            });
+            for (var cf = 0; cf < candidateIds.length; cf++) {
+              var fid = candidateIds[cf];
+              var fData = proj.plan.floorsData[fid];
+              if (fData && Array.isArray(fData.walls) && fData.walls.length > 0) {
+                proj.plan.activeFloor = fid;
+                proj.plan.walls = JSON.parse(JSON.stringify(fData.walls));
+                proj.plan.openings = JSON.parse(JSON.stringify(fData.openings || []));
+                proj.plan.rooms = JSON.parse(JSON.stringify(fData.rooms || []));
+                proj.plan.furniture = JSON.parse(JSON.stringify(fData.furniture || []));
+                proj.plan.stairs = JSON.parse(JSON.stringify(fData.stairs || []));
+                proj.plan.dimensions = JSON.parse(JSON.stringify(fData.dimensions || []));
+                proj.plan.floorFinish = fData.floorFinish || '';
+                if (fData.underlay) proj.plan.underlay = JSON.parse(JSON.stringify(fData.underlay));
+                break;
               }
             }
           }
@@ -72554,6 +72736,13 @@ body.role-employee #adminCreateEmpBox,
       }
       // resize() already invokes render() once (and skips canvas reallocation when dimensions are unchanged)
       window.OrbixUI.editor.resize();
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(function () {
+          if (window.OrbixUI && window.OrbixUI.editor) {
+            window.OrbixUI.editor.resize();
+          }
+        });
+      }
     }
     if (v === "boq" && window.OrbixUI) { window.OrbixUI.renderBOQ(true); }
     if (v === "quote-history") {

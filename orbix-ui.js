@@ -595,6 +595,25 @@
             if (typeof window.renderAll === 'function') window.renderAll();
           }
         }
+        // Normalize flat or double-nested plan wrappers so 2D PlanEditor always receives proj.plan.{walls,furniture,rooms,...}
+        if (proj && !proj.plan && (Array.isArray(proj.walls) || Array.isArray(proj.furniture) || Array.isArray(proj.rooms) || proj.floorsData)) {
+          proj = {
+            schemaVersion: proj.schemaVersion || '1.0.0',
+            id: proj.id || nextProjId,
+            _projectId: proj._projectId || (nextProjId ? String(nextProjId) : undefined),
+            meta: proj.meta || { title: 'Untitled Project' },
+            rateCard: proj.rateCard,
+            commercialCharges: proj.commercialCharges,
+            plan: proj
+          };
+        }
+        while (proj && proj.plan && proj.plan.plan && (proj.plan.plan.walls || proj.plan.plan.furniture || proj.plan.plan.rooms || proj.plan.plan.floorsData || proj.plan.plan.plan)) {
+          if (!proj.plan.walls && !proj.plan.furniture && !proj.plan.floorsData) {
+            proj.plan = proj.plan.plan;
+          } else {
+            break;
+          }
+        }
         this.project = proj;
         if (proj && proj.plan) {
           if (!proj.plan.floors || !proj.plan.floors.length) {
@@ -629,6 +648,33 @@
               }
               if (!proj.plan.floorFinish && curFloorData.floorFinish) {
                 proj.plan.floorFinish = curFloorData.floorFinish;
+              }
+            }
+          }
+          // Floor-level fallback guard: if the active floor still has zero walls/furniture/underlay
+          // while another floor in floorsData has walls (causing 3D walls to appear with blank 2D), switch to that populated floor.
+          var curHasAnyWalls = Array.isArray(proj.plan.walls) && proj.plan.walls.length > 0;
+          var curHasAnyFurn = Array.isArray(proj.plan.furniture) && proj.plan.furniture.length > 0;
+          var curHasUnderlay = Boolean(proj.plan.underlay && (proj.plan.underlay.dataUrl || proj.plan.underlay.imgSrc));
+          if (!curHasAnyWalls && !curHasAnyFurn && !curHasUnderlay) {
+            var candidateIds = proj.plan.floors.map(function (fl) { return fl && fl.id; }).filter(Boolean);
+            Object.keys(proj.plan.floorsData).forEach(function (fk) {
+              if (candidateIds.indexOf(fk) === -1) candidateIds.push(fk);
+            });
+            for (var cf = 0; cf < candidateIds.length; cf++) {
+              var fid = candidateIds[cf];
+              var fData = proj.plan.floorsData[fid];
+              if (fData && Array.isArray(fData.walls) && fData.walls.length > 0) {
+                proj.plan.activeFloor = fid;
+                proj.plan.walls = JSON.parse(JSON.stringify(fData.walls));
+                proj.plan.openings = JSON.parse(JSON.stringify(fData.openings || []));
+                proj.plan.rooms = JSON.parse(JSON.stringify(fData.rooms || []));
+                proj.plan.furniture = JSON.parse(JSON.stringify(fData.furniture || []));
+                proj.plan.stairs = JSON.parse(JSON.stringify(fData.stairs || []));
+                proj.plan.dimensions = JSON.parse(JSON.stringify(fData.dimensions || []));
+                proj.plan.floorFinish = fData.floorFinish || '';
+                if (fData.underlay) proj.plan.underlay = JSON.parse(JSON.stringify(fData.underlay));
+                break;
               }
             }
           }
