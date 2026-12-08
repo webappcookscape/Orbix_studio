@@ -54323,6 +54323,62 @@ body.role-employee #adminCreateEmpBox,
         // Add ons (Enable/Disable + amount + catalog selector button)
         '<tr class="comm-charge-row" id="commRowAppliances" style="' + (commSummary.appliancesEnabled ? '' : 'opacity:0.55;') + '">' +
         '<td colspan="4"></td>' +
+        '<td colspan="4" class="bold">' +
+        '<div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+        '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="comm-toggle" data-toggle="appliancesEnabled"' + (commSummary.appliancesEnabled ? ' checked' : '') + '> Add ons</label>' +
+        '<button type="button" class="btn btn-sm" id="btnOpenCustomAddonsConfigurator" style="background:#047857;color:#fff;border-radius:5px;font-size:11px;font-weight:700;padding:2px 8px;cursor:pointer;">🛍️ Select Add-Ons (Regular / Premium)</button>' +
+        (commCharges.selectedCustomAddons && commCharges.selectedCustomAddons.length ? ('<span id="commCustomAddonsCountBadge" style="font-size:11px;color:#047857;font-weight:700;">(' + commCharges.selectedCustomAddons.length + ' items selected)</span>') : '<span id="commCustomAddonsCountBadge" style="display:none;font-size:11px;color:#047857;font-weight:700;"></span>') +
+        '</div></td>' +
+        '<td colspan="3" style="text-align:right;white-space:nowrap">' +
+        '<div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:4px">' +
+        '<span style="font-size:11px;color:#64748B;font-weight:600">₹</span>' +
+        '<input type="number" min="0" step="any" class="comm-input" data-key="appliances" value="' + (commCharges.appliances || '') + '" placeholder="enter amount"' + (commSummary.appliancesEnabled ? '' : ' disabled') + '>' +
+        '<span style="font-size:11px;color:#94A3B8">.00</span>' +
+        '</div></td></tr>' +
+        (commCharges.selectedCustomAddons && commCharges.selectedCustomAddons.length ? ('<tr id="commRowCustomAddonsList"><td colspan="4"></td><td colspan="7" style="background:#FAF6F0;padding:8px 14px;font-size:11.5px;color:#334155;border-left:3px solid #047857;">' +
+          commCharges.selectedCustomAddons.map(function (ap) {
+            var gBadge = ap.grade === 'premium' ? ' <span style="color:#B45309;font-weight:700;">[⭐ Premium]</span>' : ' <span style="color:#0369A1;font-weight:700;">[⚪ Regular]</span>';
+            var r = (ap.rate !== undefined && ap.rate !== null && ap.rate !== '') ? Number(ap.rate) : 0;
+            var dimText = (ap.length > 0 && ap.width > 0)
+              ? (' (' + ap.length + '\' &times; ' + ap.width + '\' = ' + ap.qty + ' sq.ft' + (r > 0 ? (' @ ₹' + r.toLocaleString('en-IN') + '/sqft') : '') + ')')
+              : (' (Qty: ' + (ap.qty || 1) + (r > 0 ? (' @ ₹' + r.toLocaleString('en-IN')) : '') + ')');
+            var a = ap.amount !== undefined ? Number(ap.amount) : Math.round((ap.qty || 1) * r);
+            return '<div style="margin:2px 0;">• <b>' + (ap.name || 'Add-on') + '</b> &mdash; ' + (ap.gradeName ? ap.gradeName : '') + gBadge + dimText + ' &mdash; ₹' + a.toLocaleString('en-IN') + '</div>';
+          }).join('') +
+          '</td></tr>') : '') +
+
+        // Design Charges (Standard Slab - Untouchable / Non-editable)
+        '<tr class="comm-charge-row">' +
+        '<td colspan="4"></td>' +
+        '<td colspan="4" class="bold">Design Charges' +
+        (commSummary.activeSlab ? (' <small style="color:#64748B;font-weight:normal;">(' + commSummary.activeSlab.label + ')</small>') : '') +
+        '</td>' +
+        '<td colspan="3" style="text-align:right;white-space:nowrap">' +
+        '<div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:6px">' +
+        '<span style="font-size:12px;font-weight:700;color:#0F172A;">₹</span>' +
+        '<span id="commDesignAmount" class="bold" style="font-family:var(--mono);font-size:12px;display:inline-block;min-width:70px">' + commSummary.designAmount.toLocaleString('en-IN') + '.00</span>' +
+        '</div></td></tr>' +
+
+        // Freight Charges (2.5% + Enable/Disable)
+        '<tr class="comm-charge-row" id="commRowFreight" style="' + (commSummary.freightEnabled ? '' : 'opacity:0.55;') + '">' +
+        '<td colspan="4"></td>' +
+        '<td colspan="4" class="bold"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="comm-toggle" data-toggle="freightEnabled"' + (commSummary.freightEnabled ? ' checked' : '') + '> Freight Charges</label></td>' +
+        '<td colspan="3" style="text-align:right;white-space:nowrap">' +
+        '<div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:6px">' +
+        '<input type="number" min="0" max="100" step="any" class="comm-input" data-key="freightPercent" value="' + commSummary.freightPercent + '" style="width:55px" placeholder="2.5"' + (commSummary.freightEnabled ? '' : ' disabled') + '>' +
+        '<span style="font-size:11px;color:#64748B;font-weight:600">% &nbsp;=&nbsp; ₹</span>' +
+        '<span id="commFreightAmount" class="bold" style="font-family:var(--mono);font-size:12px;display:inline-block;min-width:70px">' + commSummary.freightAmount.toLocaleString('en-IN') + '.00</span>' +
+        '</div></td></tr>' +
+
+        // Discount on Wood Work (replaces Promotional Discount)
+        '<tr class="comm-charge-row">' +
+        '<td colspan="4"></td>' +
+        '<td colspan="4" class="bold text-red">Discount on Wood Work</td>' +
+        '<td colspan="3" style="text-align:right;white-space:nowrap">' +
+        '<div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:6px">' +
+        '<span style="font-size:11px;color:#DC2626;font-weight:600">(-)</span>' +
+        '<input type="number" min="0" max="100" step="any" class="comm-input is-discount" data-key="discountPercent" value="' + (commSummary.discountPercent || '') + '" style="width:55px" placeholder="enter %">' +
+        '<span style="font-size:11px;color:#DC2626;font-weight:600">% &nbsp;=&nbsp; (-) ₹</span>' +
         '<span id="commDiscountAmount" class="bold text-red" style="font-family:var(--mono);font-size:12px;display:inline-block;min-width:70px">' + commSummary.discountAmount.toLocaleString('en-IN') + '.00</span>' +
         '</div></td></tr>' +
 
@@ -54355,6 +54411,8 @@ body.role-employee #adminCreateEmpBox,
         '<span id="commGstAmount" class="bold" style="font-family:var(--mono);font-size:12px;display:inline-block;min-width:70px">' + commSummary.gstAmount.toLocaleString('en-IN') + '.00</span>' +
         '</div></td></tr>' +
 
+        '<tr class="grand-row">' +
+        '<td colspan="4"></td>' +
         '<td colspan="4" class="bold grand-lbl" id="commFinalLabel" style="font-size:13px">' + (commSummary.gstEnabled ? 'FINAL TOTAL (WITH GST)' : 'FINAL TOTAL') + '</td>' +
         '<td colspan="3" class="c-num bold grand-val" id="commFinalTotal" style="font-size:14px">INR ' + commSummary.grandTotal.toLocaleString('en-IN') + '.00</td>' +
         '</tr>' +
@@ -54454,6 +54512,19 @@ body.role-employee #adminCreateEmpBox,
 
       // Commercial Charges live input bindings
       var commInputs = boqEl.querySelectorAll('.comm-input');
+      commInputs.forEach(function (inp) {
+        inp.addEventListener('input', function () {
+          var key = inp.getAttribute('data-key');
+          if (!key) return;
+          var val = parseFloat(inp.value);
+          if (isNaN(val)) val = 0;
+
+          self.project.commercialCharges = self.project.commercialCharges || {};
+          self.project.commercialCharges[key] = val;
+          refreshCommercialDom();
+          self.saveToLocalStorage();
+        });
+      });
       // Enable / Disable toggles for Accessories, Appliances, Freight & GST
       var commToggles = boqEl.querySelectorAll('.comm-toggle');
       commToggles.forEach(function (chk) {
