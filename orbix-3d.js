@@ -3008,9 +3008,9 @@
       }
       if (!ArchitecturalRenderer._spotLensMat) {
         ArchitecturalRenderer._spotLensMat = new THREE.MeshStandardMaterial({
-          color: 0xFFFBEB,
-          emissive: 0xFEF08A,
-          emissiveIntensity: 0.95,
+          color: 0xFFE3B3,
+          emissive: 0xFFAE42,
+          emissiveIntensity: 1.15,
           roughness: 0.2
         });
         ArchitecturalRenderer._spotLensMat.userData = { isSharedCachedMaterial: true };
@@ -3030,9 +3030,9 @@
         group.add(lens);
       }
 
-      // Warm 3000K Architectural Downlight (visible only when spotlightIntensity > 0 so idle shader count stays minimal)
+      // Warm 2700K Architectural Downlight (visible only when spotlightIntensity > 0 so idle shader count stays minimal)
       if (typeof THREE.SpotLight !== 'undefined') {
-        var spot = new THREE.SpotLight(0xFFF3DF, downlightIntensity);
+        var spot = new THREE.SpotLight(0xFFC474, downlightIntensity);
         spot.name = 'roomSpotlight';
         spot.visible = spotsVisible;
         spot.position.set(sp.x, ceilingH - 25, sp.z);
@@ -3048,7 +3048,7 @@
 
     // Soft Warm Interior Radiosity / Bounce Fill so vertical cabinets & corners have rich architectural depth
     if (typeof THREE.PointLight !== 'undefined') {
-      var fillLight = new THREE.PointLight(0xFFF6E8, 0.36 * currentSpotMultiplier, Math.max(5200, Math.max(rWidth, rDepth) * 1.45), 1.0);
+      var fillLight = new THREE.PointLight(0xFFD79A, 0.36 * currentSpotMultiplier, Math.max(5200, Math.max(rWidth, rDepth) * 1.45), 1.0);
       fillLight.name = 'roomFillLight';
       fillLight.visible = spotsVisible;
       fillLight.position.set(cx, Math.max(1500, ceilingH * 0.72), cz);
@@ -6207,7 +6207,7 @@
     var inten = enabled ? Math.max(0, parseFloat(lightObj.intensity) || 1.6) : 0;
     var dist = Math.max(800, parseFloat(lightObj.distance) || 4500);
     var angleRad = Math.max(15, Math.min(85, parseFloat(lightObj.angleDeg) || 60)) * Math.PI / 180;
-    var colHexStr = lightObj.color || (Core.kelvinToHex ? Core.kelvinToHex(lightObj.kelvin || 3000) : '#FFE8C4');
+    var colHexStr = lightObj.color || (Core.kelvinToHex ? Core.kelvinToHex(lightObj.kelvin || 2700) : '#FFBA63');
     var lightColor = new THREE.Color(colHexStr);
 
     var housingMat = new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.35, metalness: 0.75 });
@@ -8184,8 +8184,8 @@
           parseFloat((-lt.pos.y / 1000).toFixed(4)),
           parseFloat(elevM.toFixed(4))
         ],
-        kelvin: lt.kelvin || 3000,
-        color: lt.color || (Core.kelvinToHex ? Core.kelvinToHex(lt.kelvin || 3000) : '#FFE8C4'),
+        kelvin: lt.kelvin || 2700,
+        color: lt.color || (Core.kelvinToHex ? Core.kelvinToHex(lt.kelvin || 2700) : '#FFBA63'),
         intensity: (lt.intensity !== undefined ? parseFloat(lt.intensity) : 1.6),
         distance: parseFloat((((lt.distance || 4500)) / 1000).toFixed(3)),
         angleDeg: lt.angleDeg || 60,

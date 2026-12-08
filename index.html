@@ -1388,13 +1388,14 @@
           <!-- Row 1: Architectural Drawing Studio & Live Quote -->
           <div class="plan-toolbar-row drawing-bar">
             <div class="plan-toolgroup">
-              <div class="plan-toolgroup" id="floorSelectorGroup">
+              <div class="plan-toolgroup" id="floorSelectorGroup" style="display:inline-flex;align-items:center;gap:4px;">
                 <select class="plan-select" id="planActiveFloor" title="Active Floor Level (Default: Ground Floor)"
                   style="font-weight:700;color:#1e293b;background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px;padding:3px 8px;cursor:pointer;">
                   <option value="ground" selected>🏢 Ground Floor (Default)</option>
-                  <option value="first">🏢 First Floor</option>
-                  <option value="add_floor">+ Add Floor...</option>
+                  <option value="add_floor">➕ Add New Floor...</option>
                 </select>
+                <button type="button" class="plan-tool-btn" id="deleteActiveFloorBtn" title="Delete current upper floor & return to Ground Floor"
+                  style="display:none;color:#B91C1C;border-color:#FECACA;background:#FEF2F2;padding:3px 7px;font-size:11px;">🗑</button>
               </div>
               <button class="plan-tool-btn is-active" data-tool="select" title="Select & Move (S)">✋ Select</button>
               <button class="plan-tool-btn" data-tool="wall" title="Draw Wall (W)">🧱 + Wall</button>
@@ -2332,12 +2333,11 @@
         <div style="margin-bottom:16px;">
           <label
             style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#334155;cursor:pointer;">
-            <input type="checkbox" id="addFloorCopyWallsCheck" checked
+            <input type="checkbox" id="addFloorCopyWallsCheck"
               style="width:16px;height:16px;accent-color:#059669;cursor:pointer;">
-            <span>Copy outer walls from ground floor</span>
+            <span>Copy walls from Ground Floor into this new floor</span>
           </label>
-          <p style="margin:4px 0 0 24px;font-size:11px;color:#64748b;">Duplicates perimeter walls with fresh IDs so the
-            building outline is immediately ready for editing.</p>
+          <p style="margin:4px 0 0 24px;font-size:11px;color:#64748b;">Leave unchecked for a clean floor (your Ground Floor walls stay on Ground Floor and show as a faint tracing guide underneath).</p>
         </div>
         <div style="display:flex;gap:10px;justify-content:flex-end;">
           <button type="button" id="cancelAddFloorBtn"
@@ -2958,14 +2958,14 @@
     })();
   </script>
   <script src="orbix-unit-icons.js?v=63"></script>
-  <script src="orbix-projects.js?v=70"></script>
+  <script src="orbix-projects.js?v=71"></script>
   <script src="orbix-live-sync.js?v=63"></script>
   <script src="orbix-decors-catalog.js?v=67"></script>
   <script src="orbix-decors-parametric.js?v=67"></script>
-  <script src="orbix-core.js?v=71"></script>
-  <script src="orbix-plan.js?v=74"></script>
-  <script src="orbix-3d.js?v=75"></script>
-  <script src="orbix-ui.js?v=76"></script>
+  <script src="orbix-core.js?v=72"></script>
+  <script src="orbix-plan.js?v=76"></script>
+  <script src="orbix-3d.js?v=76"></script>
+  <script src="orbix-ui.js?v=78"></script>
   <script src="app.js?v=76"></script>
   <script src="pwa.js?v=69"></script>
   <!-- ARTIFACT-END -->

@@ -1338,7 +1338,7 @@
           var newLight = CoreMod.createLightPlacement({
             type: 'spot',
             pos: spawnPos,
-            kelvin: 3000,
+            kelvin: 2700,
             intensity: 1.8
           });
           targetPlan.lights = targetPlan.lights || [];
@@ -3080,13 +3080,13 @@
           panel.innerHTML = '<div style="padding:16px;color:#64748b;font-size:12px;">Light fixture not found</div>';
           return;
         }
-        var curKelvin = parseFloat(lightItem.kelvin || 3000);
+        var curKelvin = parseFloat(lightItem.kelvin || 2700);
         var curInten = parseFloat(lightItem.intensity !== undefined ? lightItem.intensity : 1.6);
         var curElev = parseFloat(lightItem.elevation !== undefined ? lightItem.elevation : 2760);
         var curAngle = parseFloat(lightItem.angleDeg || 60);
         var curWidth = parseFloat(lightItem.width || 1200);
         var curEnabled = (lightItem.enabled !== false);
-        var ltColorHex = lightItem.color || ((window.OrbixCore && window.OrbixCore.kelvinToHex) ? window.OrbixCore.kelvinToHex(curKelvin) : '#FFE8C4');
+        var ltColorHex = lightItem.color || ((window.OrbixCore && window.OrbixCore.kelvinToHex) ? window.OrbixCore.kelvinToHex(curKelvin) : '#FFBA63');
 
         panel.innerHTML = '<div style="padding:16px;">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">' +
@@ -6653,13 +6653,15 @@
     // Multi-Floor Project Architecture (2D Plan & 3D Stacked Building)
     // ─────────────────────────────────────────────────────────────────────────────
     syncActiveFloorData: function () {
-      var proj = this.project || (this.editor && this.editor.project);
+      var proj = (this.editor && this.editor.project) || this.project;
       if (!proj || !proj.plan) return;
+      this.project = proj;
+      if (this.editor && this.editor.project !== proj) this.editor.project = proj;
       var plan = proj.plan;
       plan.floors = plan.floors || [
         { id: 'ground', name: 'Ground Floor', level: 0, elevation: 0, isDefault: true }
       ];
-      plan.activeFloor = plan.activeFloor || 'ground';
+      plan.activeFloor = plan.activeFloor || (plan.floors[0] && plan.floors[0].id) || 'ground';
       plan.floorsData = plan.floorsData || {};
 
       // Avoid JSON.stringify/parse deep-cloning multi-MB base64 underlay images on every edit
@@ -6673,6 +6675,7 @@
         rooms: JSON.parse(JSON.stringify(plan.rooms || [])),
         furniture: JSON.parse(JSON.stringify(plan.furniture || [])),
         stairs: JSON.parse(JSON.stringify(plan.stairs || [])),
+        lights: JSON.parse(JSON.stringify(plan.lights || [])),
         dimensions: JSON.parse(JSON.stringify(plan.dimensions || [])),
         floorFinish: plan.floorFinish || '',
         underlay: underlayCopy
@@ -6681,21 +6684,31 @@
 
     switchFloor: function (floorId) {
       if (!floorId) return;
-      var proj = this.project || (this.editor && this.editor.project);
+      var proj = (this.editor && this.editor.project) || this.project;
       if (!proj || !proj.plan) return;
+      this.project = proj;
+      if (this.editor && this.editor.project !== proj) this.editor.project = proj;
       var plan = proj.plan;
       plan.floors = plan.floors || [
         { id: 'ground', name: 'Ground Floor', level: 0, elevation: 0, isDefault: true }
       ];
       plan.floorsData = plan.floorsData || {};
 
-      if (plan.activeFloor === floorId && plan.floorsData[floorId]) {
+      var prevFloorId = plan.activeFloor || (plan.floors[0] && plan.floors[0].id) || 'ground';
+      if (prevFloorId === floorId && plan.floorsData[floorId]) {
         this.updateFloorSwitcherUI();
         return;
       }
 
-      // 1. Sync current active floor first
+      // 1. Sync current active floor first & isolate its undo/redo history per floor
       this.syncActiveFloorData();
+      if (this.editor) {
+        this.editor._floorHistories = this.editor._floorHistories || {};
+        this.editor._floorHistories[prevFloorId] = {
+          history: this.editor.history || [],
+          historyIndex: this.editor.historyIndex !== undefined ? this.editor.historyIndex : -1
+        };
+      }
 
       // 2. Switch to target floor
       plan.activeFloor = floorId;
@@ -6707,6 +6720,7 @@
         rooms: [],
         furniture: [],
         stairs: [],
+        lights: [],
         dimensions: [],
         underlay: null
       };
@@ -6716,11 +6730,12 @@
       plan.rooms = JSON.parse(JSON.stringify(targetData.rooms || []));
       plan.furniture = JSON.parse(JSON.stringify(targetData.furniture || []));
       plan.stairs = JSON.parse(JSON.stringify(targetData.stairs || []));
+      plan.lights = JSON.parse(JSON.stringify(targetData.lights || []));
       plan.dimensions = JSON.parse(JSON.stringify(targetData.dimensions || []));
       plan.floorFinish = targetData.floorFinish || '';
       plan.underlay = targetData.underlay ? JSON.parse(JSON.stringify(targetData.underlay)) : null;
 
-      // Update 2D editor state
+      // Update 2D editor state & per-floor undo history
       if (this.editor) {
         this.editor.project = proj;
         this.editor.underlay = plan.underlay;
@@ -6728,6 +6743,15 @@
         this.editor.wallChainStart = null;
         this.editor.dadoDrawStart = null;
         this.editor.dimensionStart = null;
+        var savedHist = this.editor._floorHistories && this.editor._floorHistories[floorId];
+        if (savedHist && Array.isArray(savedHist.history) && savedHist.history.length) {
+          this.editor.history = savedHist.history;
+          this.editor.historyIndex = savedHist.historyIndex;
+        } else {
+          this.editor.history = [];
+          this.editor.historyIndex = -1;
+          this.editor.pushHistory('Switch Floor');
+        }
         var Core = window.OrbixCore || root.OrbixCore;
         if (Core && typeof Core.detectRooms === 'function') {
           Core.detectRooms(proj);
@@ -6746,14 +6770,16 @@
       var floorObj = plan.floors.find(function (f) { return f.id === floorId; });
       var fName = floorObj ? floorObj.name : floorId;
       if (typeof window.showToast === 'function') {
-        window.showToast('🏢 Switched to ' + fName);
+        window.showToast('🏢 Switched to ' + fName + ' (' + (plan.walls ? plan.walls.length : 0) + ' walls)');
       }
       this.queueAutoSave();
     },
 
     addFloor: function (name, copyPerimeterWalls) {
-      var proj = this.project || (this.editor && this.editor.project);
+      var proj = (this.editor && this.editor.project) || this.project;
       if (!proj || !proj.plan) return;
+      this.project = proj;
+      if (this.editor && this.editor.project !== proj) this.editor.project = proj;
       var plan = proj.plan;
       plan.floors = plan.floors || [
         { id: 'ground', name: 'Ground Floor', level: 0, elevation: 0, isDefault: true }
@@ -6766,11 +6792,12 @@
       var floorName = name || (nextLevel === 1 ? 'First Floor' : (nextLevel === 2 ? 'Second Floor' : ('Floor ' + nextLevel)));
       var floorId = 'floor_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 4);
       var floorElevation = nextLevel * 2800; // mm
+      var baseFloorId = (plan.floors[0] && plan.floors[0].id) || 'ground';
 
       var newWalls = [];
       var Core = window.OrbixCore || root.OrbixCore;
       if (copyPerimeterWalls) {
-        var groundWalls = (plan.floorsData['ground'] && plan.floorsData['ground'].walls) || plan.walls || [];
+        var groundWalls = (plan.floorsData[baseFloorId] && plan.floorsData[baseFloorId].walls) || plan.walls || [];
         groundWalls.forEach(function (w) {
           if (w.isDivider) return;
           var newId = (Core && Core.uid ? Core.uid('wall') : ('w_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 4)));
@@ -6794,6 +6821,7 @@
         rooms: [],
         furniture: [],
         stairs: [],
+        lights: [],
         dimensions: [],
         underlay: null
       };
@@ -6801,9 +6829,75 @@
       this.switchFloor(floorId);
 
       if (typeof window.showToast === 'function') {
-        window.showToast('🏢 Created ' + floorName + ' (Level ' + nextLevel + ')');
+        window.showToast('🏢 Created ' + floorName + ' (Level ' + nextLevel + ') — Ground Floor preserved');
       }
       this.queueAutoSave();
+    },
+
+    deleteActiveFloor: function () {
+      var proj = (this.editor && this.editor.project) || this.project;
+      if (!proj || !proj.plan) return false;
+      var plan = proj.plan;
+      var floors = plan.floors || [];
+      if (floors.length <= 1) return false;
+      var activeId = plan.activeFloor || (floors[0] && floors[0].id) || 'ground';
+      var baseId = (floors[0] && floors[0].id) || 'ground';
+      if (activeId === baseId) {
+        if (typeof window.showToast === 'function') {
+          window.showToast('Ground Floor cannot be deleted.');
+        }
+        return false;
+      }
+      var curFloor = floors.find(function (f) { return f.id === activeId; });
+      if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+        if (!window.confirm('Delete "' + ((curFloor && curFloor.name) || activeId) + '" and return to Ground Floor?')) {
+          return false;
+        }
+      }
+      plan.floors = floors.filter(function (f) { return f && f.id !== activeId; });
+      if (plan.floorsData) delete plan.floorsData[activeId];
+      if (this.editor && this.editor._floorHistories) delete this.editor._floorHistories[activeId];
+      // Clear activeFloor briefly so switchFloor loads baseId cleanly without syncing deleted floor
+      plan.activeFloor = baseId;
+      var targetData = (plan.floorsData && plan.floorsData[baseId]) || {
+        walls: [], openings: [], rooms: [], furniture: [], stairs: [], lights: [], dimensions: [], underlay: null
+      };
+      plan.walls = JSON.parse(JSON.stringify(targetData.walls || []));
+      plan.openings = JSON.parse(JSON.stringify(targetData.openings || []));
+      plan.rooms = JSON.parse(JSON.stringify(targetData.rooms || []));
+      plan.furniture = JSON.parse(JSON.stringify(targetData.furniture || []));
+      plan.stairs = JSON.parse(JSON.stringify(targetData.stairs || []));
+      plan.lights = JSON.parse(JSON.stringify(targetData.lights || []));
+      plan.dimensions = JSON.parse(JSON.stringify(targetData.dimensions || []));
+      plan.floorFinish = targetData.floorFinish || '';
+      plan.underlay = targetData.underlay ? JSON.parse(JSON.stringify(targetData.underlay)) : null;
+
+      if (this.editor) {
+        this.editor.project = proj;
+        this.editor.underlay = plan.underlay;
+        this.editor.selected = [];
+        var savedHist = this.editor._floorHistories && this.editor._floorHistories[baseId];
+        if (savedHist && Array.isArray(savedHist.history) && savedHist.history.length) {
+          this.editor.history = savedHist.history;
+          this.editor.historyIndex = savedHist.historyIndex;
+        } else {
+          this.editor.history = [];
+          this.editor.historyIndex = -1;
+          this.editor.pushHistory('Delete Floor');
+        }
+        var Core = window.OrbixCore || root.OrbixCore;
+        if (Core && typeof Core.detectRooms === 'function') Core.detectRooms(proj);
+        this.editor.render();
+      }
+      this.syncProjectUnitsTo3DStudio();
+      if (typeof this.render3DHome === 'function') this.render3DHome(true);
+      this.renderBOQ();
+      this.updateFloorSwitcherUI();
+      this.queueAutoSave();
+      if (typeof window.showToast === 'function') {
+        window.showToast('🗑 Deleted ' + ((curFloor && curFloor.name) || 'floor') + ' — Returned to Ground Floor');
+      }
+      return true;
     },
 
     openAddFloorModal: function () {
@@ -6815,6 +6909,8 @@
       if (nameInp) {
         nameInp.value = count === 1 ? 'First Floor' : (count === 2 ? 'Second Floor' : ('Floor ' + count));
       }
+      var copyCheck = document.getElementById('addFloorCopyWallsCheck');
+      if (copyCheck) copyCheck.checked = false;
       modal.style.display = 'flex';
     },
 
@@ -6836,6 +6932,13 @@
           } else {
             self.switchFloor(val);
           }
+        });
+      }
+
+      var delBtn = document.getElementById('deleteActiveFloorBtn');
+      if (delBtn) {
+        delBtn.addEventListener('click', function () {
+          self.deleteActiveFloor();
         });
       }
 
@@ -6865,7 +6968,7 @@
           var nameInp = document.getElementById('addFloorNameInput');
           var copyCheck = document.getElementById('addFloorCopyWallsCheck');
           var fName = nameInp ? nameInp.value.trim() : '';
-          var copyWalls = copyCheck ? copyCheck.checked : true;
+          var copyWalls = copyCheck ? !!copyCheck.checked : false;
           self.addFloor(fName, copyWalls);
           self.closeAddFloorModal();
         });
@@ -6873,22 +6976,28 @@
     },
 
     updateFloorSwitcherUI: function () {
-      var proj = this.project || (this.editor && this.editor.project);
+      var proj = (this.editor && this.editor.project) || this.project;
       if (!proj || !proj.plan) return;
       var plan = proj.plan;
       var floors = plan.floors || [
         { id: 'ground', name: 'Ground Floor', level: 0, elevation: 0, isDefault: true }
       ];
-      var activeId = plan.activeFloor || 'ground';
+      var baseId = (floors[0] && floors[0].id) || 'ground';
+      var activeId = plan.activeFloor || baseId;
+      var floorsData = plan.floorsData || {};
 
-      // 1. 2D Plan Floor Selector
+      // 1. 2D Plan Floor Selector (with live wall counts so user always sees where walls reside)
       var sel2D = document.getElementById('planActiveFloor');
       if (sel2D) {
         sel2D.innerHTML = '';
         floors.forEach(function (fl) {
           var opt = document.createElement('option');
           opt.value = fl.id;
-          opt.textContent = '🏢 ' + fl.name + (fl.isDefault ? ' (Default)' : (' · Level ' + fl.level));
+          var flWalls = (fl.id === activeId)
+            ? (Array.isArray(plan.walls) ? plan.walls.length : 0)
+            : ((floorsData[fl.id] && Array.isArray(floorsData[fl.id].walls)) ? floorsData[fl.id].walls.length : 0);
+          var tag = fl.isDefault ? 'Default' : ('Level ' + fl.level);
+          opt.textContent = '🏢 ' + fl.name + ' (' + tag + ' · ' + flWalls + ' walls)';
           if (fl.id === activeId) opt.selected = true;
           sel2D.appendChild(opt);
         });
@@ -6896,6 +7005,11 @@
         addOpt.value = 'add_floor';
         addOpt.textContent = '➕ Add New Floor...';
         sel2D.appendChild(addOpt);
+      }
+
+      var delBtn = document.getElementById('deleteActiveFloorBtn');
+      if (delBtn) {
+        delBtn.style.display = (floors.length > 1 && activeId !== baseId) ? 'inline-flex' : 'none';
       }
 
       // 2. 3D Studio Floor Selector

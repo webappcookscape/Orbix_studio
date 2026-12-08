@@ -3308,11 +3308,11 @@
         console.warn('[OrbixProjects] Blocked cross-project save attempt (' + existingPlanId + ' != ' + activeId + ').');
         return;
       }
-      var planFurn = (currentPlan.plan && currentPlan.plan.furniture) || (currentPlan.furniture) || [];
-      var newUnitsCount = planFurn.length || (currentUnits ? currentUnits.length : 0);
+      var stats = self._countPlanElements({ data: { plan: currentPlan, units: currentUnits } });
+      var newUnitsCount = Math.max(stats.furniture, currentUnits ? currentUnits.length : 0);
       var prevUnitsCount = (project && project.units_count) ? project.units_count : 0;
       var isExplicitClear = (opts && (opts.action === 'clear_all' || opts.allowEmpty === true || opts.changeAction === 'clear_plan')) || self._explicitUserClear;
-      // ZERO-UNIT PROTECT GUARD:
+      // ZERO-UNIT PROTECT GUARD (across all floors so switching to an empty upper floor never blocks saving):
       if (prevUnitsCount > 0 && newUnitsCount === 0 && !isExplicitClear) {
         console.warn('[OrbixProjects] Guarded saveActiveProject from accidental 0-unit overwrite for ' + activeId);
         return;
@@ -3344,7 +3344,6 @@
         }
       } catch (e) { }
 
-      var stats = self._countPlanElements({ data: { plan: currentPlan, units: currentUnits } });
       if (project) {
         project.data = project.data || {};
         project.data.plan = currentPlan;

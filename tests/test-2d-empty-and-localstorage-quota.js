@@ -41,7 +41,7 @@ function makeFakeCanvas() {
     getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 600 }; },
     getContext() {
       return {
-        clearRect() {}, fillRect() {}, strokeRect() {}, beginPath() {}, closePath() {},
+        clearRect() {}, fillRect() {}, strokeRect() {}, rect() {}, beginPath() {}, closePath() {},
         moveTo() {}, lineTo() {}, arc() {}, fill() {}, stroke() {}, save() {}, restore() {},
         setLineDash() {}, translate() {}, rotate() {}, scale() {}, setTransform() {},
         fillText() {}, strokeText() {}, measureText() { return { width: 10 }; },
@@ -171,12 +171,94 @@ console.log('=== TEST SUITE: 2D VISIBILITY RECOVERY & LOCALSTORAGE QUOTA ===\n')
   console.log('✓ [2] PlanEditor hidden zoomFit, NaN coordinate guard, and renderWalls fault isolation verified');
 }
 
-// 3. Verify orbix-ui.js wrapper normalization & empty activeFloor recovery
+// 3. Verify orbix-ui.js wrapper normalization, empty activeFloor recovery & multi-floor isolation
 {
   const uiCode = fs.readFileSync(path.join(ROOT, 'orbix-ui.js'), 'utf8');
   assert(uiCode.includes('Floor-level fallback guard'), 'orbix-ui.js must include empty activeFloor recovery');
   assert(uiCode.includes('Normalize flat or double-nested plan wrappers'), 'orbix-ui.js must normalize flat/double-nested plan wrappers');
-  console.log('✓ [3] orbix-ui.js wrapper normalization & multi-floor recovery verified');
+  assert(uiCode.includes('_floorHistories'), 'orbix-ui.js must isolate undo/redo history per floor');
+  assert(uiCode.includes('deleteActiveFloor'), 'orbix-ui.js must define deleteActiveFloor');
+  const htmlCode = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert(!/<input[^>]*id="addFloorCopyWallsCheck"[^>]*\bchecked\b/i.test(htmlCode), 'Copy walls checkbox must default unchecked so Ground walls stay on Ground');
+  assert(htmlCode.includes('id="deleteActiveFloorBtn"'), 'index.html must include Delete Floor button');
+  const projCode = fs.readFileSync(path.join(ROOT, 'orbix-projects.js'), 'utf8');
+  assert(projCode.includes('ZERO-UNIT PROTECT GUARD (across all floors'), 'orbix-projects.js must count furniture across all floors before zero-unit guard');
+  const planCode = fs.readFileSync(path.join(ROOT, 'orbix-plan.js'), 'utf8');
+  assert(planCode.includes('On upper floors, render Ground Floor walls faintly'), 'orbix-plan.js must render Ground Floor outline reference on upper floors');
+  console.log('✓ [3] orbix-ui.js multi-floor isolation, Delete Floor, default clean floor & Ground reference trace verified');
+}
+
+// 4. Functional Multi-Floor workflow: draw Ground walls -> add First Floor (clean) -> switch back to Ground -> delete First Floor
+{
+  const canvas = makeFakeCanvas();
+  const container = {
+    clientWidth: 1200,
+    clientHeight: 800,
+    style: {},
+    innerHTML: '',
+    appendChild() {},
+    querySelectorAll() { return []; },
+    querySelector(sel) { return sel === 'canvas' ? canvas : null; }
+  };
+  const docSandbox = {
+    createElement(tag) {
+      if (tag === 'canvas') return canvas;
+      return { style: {}, className: '', innerHTML: '', value: '', appendChild() {}, addEventListener() {}, setAttribute() {} };
+    },
+    addEventListener() {},
+    getElementById() { return null; },
+    querySelectorAll() { return []; },
+    querySelector() { return null; }
+  };
+  const sandbox = {
+    window: { devicePixelRatio: 1, addEventListener() {}, confirm: () => true },
+    document: docSandbox,
+    localStorage: makeStorage(50000),
+    console,
+    requestAnimationFrame: null
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.window.OrbixCore = undefined;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'orbix-core.js'), 'utf8'), sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'orbix-plan.js'), 'utf8'), sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'orbix-ui.js'), 'utf8'), sandbox);
+
+  const Core = sandbox.window.OrbixCore || sandbox.OrbixCore;
+  const UI = sandbox.window.OrbixUI || sandbox.OrbixUI;
+  const proj = Core.createProject('Multi Floor Fix Test');
+  proj.plan.walls = [
+    { id: 'gw1', start: { x: 0, y: 0 }, end: { x: 4000, y: 0 }, thickness: 200, height: 2800 },
+    { id: 'gw2', start: { x: 4000, y: 0 }, end: { x: 4000, y: 3000 }, thickness: 200, height: 2800 },
+    { id: 'gw3', start: { x: 4000, y: 3000 }, end: { x: 0, y: 3000 }, thickness: 200, height: 2800 },
+    { id: 'gw4', start: { x: 0, y: 3000 }, end: { x: 0, y: 0 }, thickness: 200, height: 2800 }
+  ];
+  UI.project = proj;
+  UI.editor = new sandbox.OrbixPlan(container, { project: proj });
+  UI.renderBOQ = () => {};
+  UI.queueAutoSave = () => {};
+  UI.syncProjectUnitsTo3DStudio = () => {};
+  UI.updateFloorSwitcherUI = () => {};
+
+  // Add First Floor without copying Ground walls
+  UI.addFloor('First Floor', false);
+  assert.strictEqual(proj.plan.floors.length, 2, 'Should now have 2 floors');
+  assert.strictEqual(proj.plan.walls.length, 0, 'First Floor must start with 0 walls');
+  assert.strictEqual(proj.plan.floorsData.ground.walls.length, 4, 'Ground Floor must keep all 4 walls in floorsData.ground');
+
+  // Switch back to Ground Floor -> all 4 Ground walls restored
+  UI.switchFloor('ground');
+  assert.strictEqual(proj.plan.activeFloor, 'ground');
+  assert.strictEqual(proj.plan.walls.length, 4, 'Switching back to Ground Floor must show all 4 Ground walls');
+
+  // Delete First Floor -> leaves only Ground Floor cleanly
+  UI.switchFloor(proj.plan.floors[1].id);
+  const deleted = UI.deleteActiveFloor();
+  assert.strictEqual(deleted, true, 'deleteActiveFloor must delete upper floor');
+  assert.strictEqual(proj.plan.floors.length, 1);
+  assert.strictEqual(proj.plan.activeFloor, 'ground');
+  assert.strictEqual(proj.plan.walls.length, 4);
+  console.log('✓ [4] Multi-floor addFloor (clean), switchFloor preservation & deleteActiveFloor verified');
 }
 
 console.log('\n🎉 ALL 2D VISIBILITY & LOCALSTORAGE QUOTA TESTS PASSED!');

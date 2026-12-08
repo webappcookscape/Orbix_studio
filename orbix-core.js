@@ -1133,21 +1133,21 @@
   }
 
   function kelvinToHex(kelvin) {
-    var k = Math.max(1800, Math.min(9000, parseFloat(kelvin) || 3000));
+    var k = Math.max(1800, Math.min(9000, parseFloat(kelvin) || 2700));
     var t = (k - 2700) / (6500 - 2700);
     t = Math.max(0, Math.min(1, t));
-    // Warm 2700K (#FFD49E) -> Neutral 4000K (#FFF4E4) -> Crisp Daylight 6500K (#EAF4FF)
+    // Warm 2700K (#FFBA63) -> Neutral 4500K (#FFF2DE) -> Crisp Daylight 6500K (#EAF4FF)
     var r, g, b;
-    if (t <= 0.45) {
-      var lt = t / 0.45;
+    if (t <= 0.48) {
+      var lt = t / 0.48;
       r = 255;
-      g = Math.round(212 + (244 - 212) * lt);
-      b = Math.round(158 + (228 - 158) * lt);
+      g = Math.round(186 + (242 - 186) * lt);
+      b = Math.round(99 + (222 - 99) * lt);
     } else {
-      var ht = (t - 0.45) / 0.55;
+      var ht = (t - 0.48) / 0.52;
       r = Math.round(255 + (234 - 255) * ht);
-      g = 244;
-      b = Math.round(228 + (255 - 228) * ht);
+      g = Math.round(242 + (244 - 242) * ht);
+      b = Math.round(222 + (255 - 222) * ht);
     }
     var toHex = function (n) { var s = Math.max(0, Math.min(255, n)).toString(16); return s.length < 2 ? '0' + s : s; };
     return '#' + toHex(r) + toHex(g) + toHex(b);
@@ -1161,7 +1161,7 @@
         : (type === 'wall_sconce' ? 'Wall Sconce'
           : (type === 'area_fill' ? 'Area Daylight / Cove Fill' : 'Recessed Spotlight')));
     var defaultElev = (type === 'wall_sconce') ? 1900 : (type === 'pendant' ? 2350 : (type === 'area_fill' ? 2550 : 2760));
-    var defaultKelvin = (type === 'area_fill') ? 4500 : 3000;
+    var defaultKelvin = (type === 'area_fill') ? 4500 : 2700;
     var defaultDist = (type === 'area_fill') ? 7500 : 4500;
     var defaultW = (type === 'area_fill') ? 1400 : 1200;
     var kelvin = (opts.kelvin !== undefined && isFinite(parseFloat(opts.kelvin))) ? parseFloat(opts.kelvin) : defaultKelvin;
