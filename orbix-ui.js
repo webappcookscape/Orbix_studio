@@ -3160,9 +3160,9 @@
           '<input type="range" id="inspLightElev" min="300" max="3200" step="50" value="' + Math.round(curElev) + '" style="width:100%;"></div>' +
           (lightItem.type === 'linear_led' || lightItem.type === 'area_fill'
             ? '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Panel / Strip Length</span><b id="inspLightWidthVal">' + Math.round(curWidth) + ' mm</b></label>' +
-            '<input type="range" id="inspLightWidth" min="300" max="3000" step="50" value="' + Math.round(curWidth) + '" style="width:100%;"></div>'
+              '<input type="range" id="inspLightWidth" min="300" max="3000" step="50" value="' + Math.round(curWidth) + '" style="width:100%;"></div>'
             : '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Beam Angle</span><b id="inspLightAngleVal">' + Math.round(curAngle) + '°</b></label>' +
-            '<input type="range" id="inspLightAngle" min="15" max="85" step="5" value="' + Math.round(curAngle) + '" style="width:100%;"></div>') +
+              '<input type="range" id="inspLightAngle" min="15" max="85" step="5" value="' + Math.round(curAngle) + '" style="width:100%;"></div>') +
           '<div style="display:flex;gap:8px;margin-top:12px;">' +
           '<button type="button" class="btn small full" id="inspLightToggle">' + (curEnabled ? '💡 On (Click to Turn Off)' : '🌑 Off (Click to Turn On)') + '</button>' +
           '<button type="button" class="btn small danger full" id="inspLightDelete">🗑 Delete</button>' +
@@ -11092,7 +11092,7 @@
           resLabel = 'hd';
         }
         if (typeof options.onDone === 'function') {
-          try { options.onDone(dataUrl); } catch (_) { }
+          try { options.onDone(dataUrl); } catch (_) {}
         }
         if (dataUrl) {
           var a = document.createElement('a');
