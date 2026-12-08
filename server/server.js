@@ -210,6 +210,10 @@ app.use((req, res, next) => {
   } catch (_) {
     return res.status(400).send('Bad Request');
   }
+  // Block all hidden dotfiles & dot-directories (e.g. /.env, /.env.local, /.git/*, /.vscode/*)
+  if (/(^|\/)\./.test(cleanPath)) {
+    return res.status(403).send('Forbidden');
+  }
   if (cleanPath.includes('\0') || cleanPath.includes('..')) {
     return res.status(403).send('Forbidden');
   }
