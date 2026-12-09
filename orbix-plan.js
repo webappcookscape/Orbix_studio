@@ -1624,7 +1624,7 @@
       data: Core.serializeProject(this.project)
     });
     this.historyIndex++;
-    if (this.history.length > 30) {
+    if (this.history.length > 15) {
       this.history.shift();
       this.historyIndex--;
     }
