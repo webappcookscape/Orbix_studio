@@ -249,4 +249,48 @@ assert.strictEqual(cyclesData.lights[0].kelvin, 2700);
 assert.strictEqual(cyclesData.lights[1].type, 'pendant');
 console.log('✓ Test 4 Passed: 3D PBR laminate presets/sliders, 3D custom lights, room isolation & Cycles light export verified');
 
+// Test 5: Point light, tiltDeg aiming, custom distance, and Sun direction-only separation
+if (!global.THREE.SphereGeometry) {
+  global.THREE.SphereGeometry = function () { return { dispose() {} }; };
+}
+const ptLight = Core.createLightPlacement({
+  id: 'lt_point_free',
+  type: 'point',
+  pos: { x: 1400, y: 1200 },
+  elevation: 1650,
+  kelvin: 3000,
+  intensity: 2.5,
+  distance: 4200
+});
+assert.strictEqual(ptLight.type, 'point');
+assert.strictEqual(ptLight.elevation, 1650);
+assert.strictEqual(ptLight.distance, 4200);
+const ptMesh = renderer.addOrUpdateLightMesh(ptLight);
+assert(ptMesh && ptMesh.userData.lightId === 'lt_point_free', 'addOrUpdateLightMesh must render point light anywhere in 3D');
+let ptThreeLight = null;
+ptMesh.traverse((o) => { if (o.userData && o.userData.isPlacedCustomLight) ptThreeLight = o; });
+assert(ptThreeLight && ptThreeLight.distance === 4200, 'Point light must honor custom millimeter distance');
+
+const aimedSpot = Core.createLightPlacement({
+  id: 'lt_aimed_spot',
+  type: 'spot',
+  pos: { x: 1600, y: 1400 },
+  elevation: 2600,
+  rotY: Math.PI / 4,
+  tiltDeg: 30,
+  angleDeg: 45,
+  intensity: 2.0,
+  kelvin: 3200
+});
+assert.strictEqual(aimedSpot.tiltDeg, 30);
+const aimedMesh = renderer.addOrUpdateLightMesh(aimedSpot);
+let aimedSpotObj = null;
+aimedMesh.traverse((o) => { if (o.userData && o.userData.isPlacedCustomLight) aimedSpotObj = o; });
+assert(aimedSpotObj && aimedSpotObj.target && aimedSpotObj.target.position.z > 1000, 'SpotLight target must tilt forward along +Z when tiltDeg > 0');
+renderer.removeLightMesh('lt_point_free');
+renderer.removeLightMesh('lt_aimed_spot');
+assert(appJs.includes('window._orbixSunAzimuth = azDeg') && !appJs.slice(appJs.indexOf('setSunAngle:'), appJs.indexOf('setTwoPointPerspective:')).includes('keyL.intensity'),
+  'setSunAngle in app.js must control sun direction only without altering keyL.intensity');
+console.log('✓ Test 5 Passed: Point light 3D placement, tiltDeg aiming, custom range & Sun direction-only separation verified');
+
 console.log('\n🎉 ALL PBR LAMINATE & PLACEABLE LIGHTING TESTS PASSED!');

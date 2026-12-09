@@ -132,6 +132,7 @@
           <button class="vtab" data-view="plan">Floor Plan (2D)</button>
           <button class="vtab" data-view="design">3D Studio</button>
           <button class="vtab" data-view="elev" id="vtab-drawings">🏭 Production Studio</button>
+          <button class="vtab" data-view="prod3d" id="vtab-prod3d">🎬 Production 3D</button>
           <button class="vtab" data-view="boq">Pricing</button>
           <button class="vtab" data-view="quote-history" id="vtab-quote-history">Quote History</button>
           <button class="vtab" data-view="logs" id="vtab-logs" hidden style="display:none;">Logs</button>
@@ -922,6 +923,12 @@
                       style="width:60px;cursor:pointer;vertical-align:middle;">
                     <span id="sunlightValLabel" style="font-size:10.5px;color:#475569;min-width:26px;">-1.5</span>
                   </span>
+                  <span title="Sun Direction Angle (0° to 360° — direction only)"
+                    style="display:inline-flex;align-items:center;gap:3px;">
+                    <span>🧭 Dir</span>
+                    <input type="range" id="studioSunAzimuth" min="0" max="360" step="5" value="42"
+                      style="width:52px;cursor:pointer;vertical-align:middle;">
+                  </span>
                   <span style="color:#cbd5e1;">|</span>
                   <span title="Spotlight Brightness (-2.0 to 3.0)"
                     style="display:inline-flex;align-items:center;gap:3px;">
@@ -1101,6 +1108,185 @@
             <div class="rf-line"><span>E/B</span><b id="rfEb">—</b></div>
           </div>
         </aside>
+      </section>
+
+      <!-- ══════ PRODUCTION 3D (SKETCHUP TOOLS + CUSTOMER LAMINATES + GLB DECORS + ENSCAPE RENDER) ══════ -->
+      <section class="view" id="view-prod3d">
+        <div class="prod3d-shell">
+          <!-- Top SketchUp Toolset & Enscape Atmosphere Ribbon -->
+          <div class="prod3d-ribbon" id="prod3dRibbon">
+            <div class="prod3d-toolgroup" role="toolbar" aria-label="SketchUp 3D Modeling Tools">
+              <button type="button" class="prod3d-tool-btn is-active" data-p3tool="select" title="Select / Orbit (Space)">🖱 Select</button>
+              <button type="button" class="prod3d-tool-btn" data-p3tool="pan" title="Pan / Hand Camera (H)">✋ Pan</button>
+              <button type="button" class="prod3d-tool-btn" data-p3tool="move" title="Move Unit / GLB with Axis Lock · Hold Ctrl to Copy (M)">✥ Move</button>
+              <button type="button" class="prod3d-tool-btn" data-p3tool="rotate" title="Rotate Protractor Drag / 15° Step (Q)">↻ Rotate</button>
+              <button type="button" class="prod3d-tool-btn" data-p3tool="scale" title="Scale Drag / Step (S)">⤢ Scale</button>
+              <button type="button" class="prod3d-tool-btn" data-p3tool="pushpull" title="Push/Pull — Drag Width or Shift+Drag Height (P)">↔ Push/Pull</button>
+              <button type="button" class="prod3d-tool-btn" data-p3tool="box" title="Draw Box / Ledge / Island Block in 3D (R)">⬛ Box</button>
+              <button type="button" class="prod3d-tool-btn" data-p3tool="paint" title="Paint Bucket — Click Cabinet, Box, Wall or Floor · Alt+Click Sample (B)">🪣 Paint</button>
+              <button type="button" class="prod3d-tool-btn" data-p3tool="tape" title="3D Tape Measure &amp; Guide Line (T)">📏 Tape</button>
+              <button type="button" class="prod3d-tool-btn" data-p3tool="eraser" title="Eraser — Click Object or Guide to Delete (E)">🧹 Eraser</button>
+              <button type="button" class="prod3d-tool-btn" data-p3tool="walk" title="Eye-Level Walkthrough (1650mm AFFL, WASD + Look) (W)">🚶 Walk</button>
+              <button type="button" class="prod3d-tool-btn" id="prod3dTwoPtBtn" aria-pressed="false" title="Two-Point Perspective Architectural Verticals">🏛 2-Pt</button>
+            </div>
+
+            <div class="prod3d-axis-group" title="SketchUp Axis Inference Lock (or use Arrow keys while dragging)">
+              <span class="prod3d-mini-label">Axis:</span>
+              <button type="button" class="prod3d-axis-btn is-on" data-axis="auto">Auto</button>
+              <button type="button" class="prod3d-axis-btn axis-x" data-axis="x" title="Lock Red Axis (X)">X</button>
+              <button type="button" class="prod3d-axis-btn axis-z" data-axis="z" title="Lock Green Axis (Z)">Z</button>
+              <button type="button" class="prod3d-axis-btn axis-y" data-axis="y" title="Lock Blue Axis (Height Y)">Y</button>
+              <button type="button" class="prod3d-sec-btn" id="prod3dUndoBtn" title="Undo (Ctrl+Z)">↩</button>
+              <button type="button" class="prod3d-sec-btn" id="prod3dRedoBtn" title="Redo (Ctrl+Y)">↪</button>
+              <button type="button" class="prod3d-sec-btn" id="prod3dDupBtn" title="Duplicate Selected Side-by-Side (Ctrl+D)">⧉</button>
+            </div>
+
+            <div class="prod3d-swatch-indicator" id="prod3dActiveSwatchPill" title="Active Customer Laminate for Placement & Paint Bucket">
+              <span class="prod3d-swatch-dot" id="prod3dActiveSwatchDot"></span>
+              <span id="prod3dActiveSwatchName">Surabhi Teak</span>
+              <select id="prod3dPaintTarget" class="prod3d-compact-sel" title="Paint Bucket Target Surface">
+                <option value="shutter">Shutter</option>
+                <option value="carcass">Carcass</option>
+                <option value="counter">Countertop</option>
+                <option value="wall">Wall Paint</option>
+                <option value="floor">Floor Tile</option>
+              </select>
+            </div>
+
+            <div class="prod3d-enscape-group">
+              <div class="prod3d-tod-pills" title="Atmosphere Presets">
+                <button type="button" class="prod3d-pill-btn is-on" data-p3look="day" title="Daylight Minimal">☀️ Day</button>
+                <button type="button" class="prod3d-pill-btn" data-p3look="golden" title="Golden Hour">🌅 Golden</button>
+                <button type="button" class="prod3d-pill-btn" data-p3look="night" title="Warm Night 2700K Spots">🌙 Night</button>
+              </div>
+              <label class="prod3d-sun-ctl" title="Sun Azimuth Direction (0°–360°, direction only)">
+                <span>Sun Dir</span>
+                <input type="range" id="prod3dSunAzimuth" min="0" max="360" step="5" value="42">
+              </label>
+              <label class="prod3d-sun-ctl" title="Sun Elevation Angle (10°–82°, direction only)">
+                <span>Elev</span>
+                <input type="range" id="prod3dSunElev" min="10" max="82" step="2" value="48" style="width:46px;">
+              </label>
+              <label class="prod3d-sun-ctl" title="Independent Sunlight Brightness (-2.0 to 3.0)">
+                <span>Sun Lux</span>
+                <input type="range" id="prod3dSunBright" min="-2" max="3" step="0.1" value="-1.5" style="width:50px;">
+              </label>
+              <button type="button" class="prod3d-fx-btn" id="prod3dEnscapeFxBtn" aria-pressed="false" title="Real-time Enscape FX (SSAO Contact Shadows + Soft HDR Bloom + SMAA)">✨ Enscape FX</button>
+              <button type="button" class="prod3d-render-btn" id="prod3dSnapshotBtn" title="Capture 4K Enscape-Grade Render PNG">📸 Enscape 4K</button>
+              <button type="button" class="prod3d-sec-btn" id="prod3dCyclesBtn" title="Export Blender Cycles Scene (.cycles.json)">🌀 Cycles</button>
+              <button type="button" class="prod3d-sec-btn" id="prod3dFullViewBtn" title="Toggle Full View — Collapse All Panels (F)">⛶ Full View</button>
+              <button type="button" class="minibtn" id="prod3dCollapseRibbonBtn" title="Collapse Top Toolbar">▲</button>
+            </div>
+          </div>
+
+          <!-- 3-Column Production 3D Workspace -->
+          <div class="prod3d-body">
+            <!-- Left Dock: Units, Customer Laminates, GLB Decors & Lights -->
+            <aside class="prod3d-left-dock" id="prod3dLeftDock">
+              <div class="prod3d-left-head">
+                <span>🎨 Studio Library</span>
+                <button type="button" class="minibtn" id="prod3dCollapseLeftBtn" title="Collapse Assets Panel">⇤</button>
+              </div>
+              <div class="prod3d-dock-tabs">
+                <button type="button" class="prod3d-dock-tab is-on" data-p3tab="units">📦 Units</button>
+                <button type="button" class="prod3d-dock-tab" data-p3tab="laminates">🎨 Laminates</button>
+                <button type="button" class="prod3d-dock-tab" data-p3tab="decors">🗿 GLB Decors</button>
+                <button type="button" class="prod3d-dock-tab" data-p3tab="lights">💡 Lights</button>
+              </div>
+
+              <div class="prod3d-dock-search">
+                <input type="text" id="prod3dAssetSearch" placeholder="Search units, laminates, GLB models..." autocomplete="off">
+              </div>
+
+              <!-- Pre-Placement Customer Finish Bar (Visible on Units tab) -->
+              <div class="prod3d-preplace-bar" id="prod3dPreplaceBar">
+                <div class="prod3d-preplace-title">Customer Finish for New Units</div>
+                <div class="prod3d-preplace-row">
+                  <label>Shutter <select id="prod3dDefaultShutter"></select></label>
+                  <label>Carcass <select id="prod3dDefaultCarcass"></select></label>
+                </div>
+              </div>
+
+              <!-- Custom Laminate Color & Finish Chooser (Visible on Laminates tab) -->
+              <div class="prod3d-custom-lam" id="prod3dCustomLamBar" style="display:none;">
+                <div class="prod3d-preplace-title">🎨 Custom Color &amp; Finish</div>
+                <div class="prod3d-custom-lam-row">
+                  <input type="color" id="prod3dCustomColor" value="#8A6A46" title="Pick Custom Laminate Color">
+                  <input type="text" id="prod3dCustomHex" value="#8A6A46" maxlength="7" placeholder="#RRGGBB" title="Hex Color Code">
+                  <select id="prod3dCustomFinish" title="PBR Surface Finish Type">
+                    <option value="matte">Matte</option>
+                    <option value="satin">Satin</option>
+                    <option value="gloss">High Gloss</option>
+                    <option value="wood">Woodgrain</option>
+                    <option value="metallic">Metallic</option>
+                  </select>
+                </div>
+                <div class="prod3d-custom-lam-row" style="margin-top:5px;">
+                  <input type="text" id="prod3dCustomName" placeholder="Optional laminate name..." style="flex:1;min-width:0;">
+                  <button type="button" class="prod3d-mini-act primary" id="prod3dCustomApplyBtn" title="Apply to Selected Unit or Floor">Apply</button>
+                  <button type="button" class="prod3d-mini-act" id="prod3dCustomBucketBtn" title="Arm Paint Bucket with Custom Color">Bucket</button>
+                  <button type="button" class="prod3d-mini-act" id="prod3dCustomSaveBtn" title="Save to Laminate Library">+ Save</button>
+                </div>
+              </div>
+
+              <!-- Category Filter Chips -->
+              <div class="prod3d-cat-strip" id="prod3dCatStrip"></div>
+
+              <!-- Custom GLB Upload Dropzone (Visible on GLB Decors tab) -->
+              <div class="prod3d-glb-upload" id="prod3dGlbUploadBox" style="display:none;">
+                <input type="file" id="prod3dGlbFileInput" accept=".glb,.gltf" style="display:none;">
+                <button type="button" class="btn small full" id="prod3dGlbUploadBtn">📦 Upload Custom .GLB / .GLTF Model</button>
+              </div>
+
+              <!-- Catalog Cards Scroll List -->
+              <div class="prod3d-asset-list" id="prod3dAssetList"></div>
+            </aside>
+
+            <!-- Center Stage Viewport (Hosts Shared WebGL Stage + Bottom Scene Bar) -->
+            <div class="prod3d-viewport-wrap">
+              <div class="prod3d-viewport" id="prod3dViewport">
+                <div class="prod3d-hud-banner" id="prod3dToolHud">
+                  Click a unit, GLB model, or light on the left to place directly in 3D · Use Paint Bucket (B) to apply customer laminates
+                </div>
+                <div class="prod3d-viewport-controls" id="prod3dViewportControls">
+                  <button type="button" class="prod3d-vp-chip" id="prod3dRestoreLeftBtn" style="display:none;" title="Show Left Library">⇥ Library</button>
+                  <button type="button" class="prod3d-vp-chip" id="prod3dRestoreRibbonBtn" style="display:none;" title="Show Top Tools">▾ Tools</button>
+                  <button type="button" class="prod3d-vp-chip" id="prod3dRestoreBottomBtn" style="display:none;" title="Show Scenes &amp; Measurements">▴ Bar</button>
+                  <button type="button" class="prod3d-vp-chip" id="prod3dRestoreRightBtn" style="display:none;" title="Show Properties Panel">⇤ Props</button>
+                  <button type="button" class="prod3d-vp-chip primary" id="prod3dVpFullBtn" title="Toggle Full View (F)">⛶ Full View</button>
+                </div>
+              </div>
+              <div class="prod3d-scenes-bar" id="prod3dScenesBar">
+                <div class="prod3d-scenes-left">
+                  <button type="button" class="prod3d-scene-btn" id="prod3dSaveSceneBtn" title="Bookmark current camera angle as a Scene">📷 + Save View</button>
+                  <button type="button" class="prod3d-scene-btn" id="prod3dFitBtn" title="Frame Whole Room">🏠 Fit Room</button>
+                  <button type="button" class="prod3d-scene-btn" id="prod3dEyeBtn" title="Eye-Level Camera (1650mm AFFL)">👁 Eye-Level</button>
+                  <button type="button" class="prod3d-scene-btn" id="prod3dIsoBtn" title="45° Architectural Isometric">🏛 45° Iso</button>
+                  <div class="prod3d-saved-scenes" id="prod3dSavedScenes"></div>
+                </div>
+                <div class="prod3d-scenes-right">
+                  <span id="prod3dMeasureBadge" class="prod3d-measure-badge" style="display:none;"></span>
+                  <div class="prod3d-vcb-wrap" title="SketchUp Measurements Box — Type exact mm, W,D,H or angle and press Enter">
+                    <span id="prod3dVcbLabel" class="prod3d-vcb-label">Length</span>
+                    <input type="text" id="prod3dVcbInput" class="prod3d-vcb-input" placeholder="e.g. 900" autocomplete="off">
+                  </div>
+                  <button type="button" class="minibtn" id="prod3dCollapseBottomBtn" title="Collapse Bottom Bar">▼</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Dock: Live Inspector, PBR Material & Transform Controls -->
+            <aside class="prod3d-right-dock" id="prod3dRightDock">
+              <div class="prod3d-right-head">
+                <span>⚙️ Properties &amp; Finishes</span>
+                <button type="button" class="minibtn" id="prod3dCollapseRightBtn" title="Toggle Inspector Panel">⇥</button>
+              </div>
+              <div class="prod3d-right-body" id="prod3dInspectorBody">
+                <div class="prod3d-empty-insp">Select any cabinet, GLB decor, or light in the 3D scene to customize laminates, PBR gloss/matte finish, scale, elevation &amp; dimensions.</div>
+              </div>
+            </aside>
+          </div>
+        </div>
       </section>
 
       <!-- ══════ PROCESS SHEET ══════ -->
@@ -2915,11 +3101,12 @@
           if (!window.ORBIX_DADO_TEXTURES) tasks.push(loadScript('orbix-dado-textures.js?v=63'));
           if (!window.ORBIX_FLOOR_TEXTURES) tasks.push(loadScript('orbix-floor-textures.js?v=63'));
           if (!window.ORBIX_COUNTERTOP_TEXTURES) tasks.push(loadScript('orbix-countertop-textures.js?v=63'));
+          if (!window.ORBIX_LAMINATE_TEXTURES) tasks.push(loadScript('orbix-laminate-textures.js?v=1'));
           return tasks.length ? Promise.all(tasks) : Promise.resolve([]);
         },
         loadA4Drawings: function () {
           if (window.OrbixA4Drawings) return Promise.resolve(true);
-          return loadScript('orbix-a4-drawings.js?v=63');
+          return loadScript('orbix-a4-drawings.js?v=64');
         },
         loadClientQuote: function () {
           if (window.OrbixClientQuote) return Promise.resolve(true);
@@ -2958,15 +3145,17 @@
     })();
   </script>
   <script src="orbix-unit-icons.js?v=63"></script>
-  <script src="orbix-projects.js?v=71"></script>
+  <script src="orbix-projects.js?v=72"></script>
   <script src="orbix-live-sync.js?v=63"></script>
   <script src="orbix-decors-catalog.js?v=67"></script>
   <script src="orbix-decors-parametric.js?v=67"></script>
   <script src="orbix-core.js?v=72"></script>
   <script src="orbix-plan.js?v=78"></script>
   <script src="orbix-3d.js?v=77"></script>
-  <script src="orbix-ui.js?v=79"></script>
-  <script src="app.js?v=77"></script>
+  <script src="orbix-ui.js?v=80"></script>
+  <script src="orbix-prod3d.js?v=1"></script>
+  <script src="app.js?v=78"></script>
+  <script src="orbix-laminates-catalog.js?v=1"></script>
   <script src="pwa.js?v=69"></script>
   <!-- ARTIFACT-END -->
 </body>

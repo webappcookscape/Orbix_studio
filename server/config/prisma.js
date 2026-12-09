@@ -7,7 +7,7 @@ const fs = require('fs');
 const ROOT_DIR = path.join(__dirname, '../..');
 const DATA_DIR = path.join(ROOT_DIR, 'data');
 if (!fs.existsSync(DATA_DIR)) {
-  try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (_) {}
+  try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (_) { }
 }
 require('dotenv').config({ path: path.join(ROOT_DIR, '.env') });
 require('dotenv').config();
@@ -343,19 +343,19 @@ class MockPrismaClient {
     // Mock Project Model
     this.project = {
       async findMany(args) {
-        let projs = self._read(self._projectsFile, []);
-        if (args && args.where && args.where.OR) {
-          const clauses = args.where.OR;
-          projs = projs.filter(p => {
-            return clauses.some(c => {
-              if (c.createdBy && p.createdBy === c.createdBy) return true;
-              if (c.isShared !== undefined && p.isShared === c.isShared) return true;
-              return false;
-            });
-          });
-        }
+        let projs = self._filterProjects(self._read(self._projectsFile, []), args && args.where);
         projs.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+        if (args && Number.isFinite(args.skip) && args.skip > 0) {
+          projs = projs.slice(args.skip);
+        }
+        if (args && Number.isFinite(args.take) && args.take >= 0) {
+          projs = projs.slice(0, args.take);
+        }
         return projs;
+      },
+      async count(args) {
+        const projs = self._filterProjects(self._read(self._projectsFile, []), args && args.where);
+        return projs.length;
       },
       async findUnique(args) {
         const projs = self._read(self._projectsFile, []);
@@ -434,6 +434,31 @@ class MockPrismaClient {
     };
   }
 
+  _filterProjects(projs, where) {
+    if (!Array.isArray(projs)) return [];
+    if (!where || typeof where !== 'object') return projs.slice();
+    const matchClause = (p, c) => {
+      if (!p || !c) return false;
+      if (c.createdBy !== undefined) return p.createdBy === c.createdBy;
+      if (c.ownerEmail !== undefined) {
+        const expected = typeof c.ownerEmail === 'string'
+          ? c.ownerEmail
+          : (c.ownerEmail && c.ownerEmail.equals);
+        return !!(expected && p.ownerEmail && String(p.ownerEmail).toLowerCase() === String(expected).toLowerCase());
+      }
+      if (c.isShared !== undefined) return Boolean(p.isShared) === Boolean(c.isShared);
+      return false;
+    };
+    return projs.filter(p => {
+      if (Array.isArray(where.OR) && where.OR.length) {
+        if (!where.OR.some(c => matchClause(p, c))) return false;
+      }
+      if (where.createdBy !== undefined && p.createdBy !== where.createdBy) return false;
+      if (where.isShared !== undefined && Boolean(p.isShared) !== Boolean(where.isShared)) return false;
+      return true;
+    });
+  }
+
   _initStore() {
     if (!fs.existsSync(this._usersFile)) {
       this._write(this._usersFile, DEFAULT_FALLBACK_USERS);
@@ -451,7 +476,7 @@ class MockPrismaClient {
       if (fs.existsSync(file)) {
         return JSON.parse(fs.readFileSync(file, 'utf8'));
       }
-    } catch (_) {}
+    } catch (_) { }
     return Array.isArray(def) ? [...def] : def;
   }
 
@@ -462,7 +487,7 @@ class MockPrismaClient {
       fs.writeFileSync(tmpFile, payload, 'utf8');
       fs.renameSync(tmpFile, file);
     } catch (err) {
-      try { if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile); } catch (_) {}
+      try { if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile); } catch (_) { }
       // Windows EPERM fallback if target file is momentarily locked by antivirus/reader
       try {
         fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
@@ -473,8 +498,8 @@ class MockPrismaClient {
   }
 
   async $queryRaw() { throw new Error('Prisma Client not generated or PostgreSQL not connected'); }
-  async $executeRawUnsafe() {}
-  async $disconnect() {}
+  async $executeRawUnsafe() { }
+  async $disconnect() { }
 }
 
 let PrismaClient;
@@ -502,13 +527,13 @@ function probePostgresTcp(urlStr, timeoutMs) {
       const parsed = new URL(urlStr);
       host = parsed.hostname || '127.0.0.1';
       port = Number(parsed.port) || 5432;
-    } catch (_) {}
+    } catch (_) { }
     let settled = false;
     const sock = net.createConnection({ host, port });
     const finish = (ok) => {
       if (settled) return;
       settled = true;
-      try { sock.destroy(); } catch (_) {}
+      try { sock.destroy(); } catch (_) { }
       resolve(ok);
     };
     sock.setTimeout(timeoutMs || 2500);
@@ -597,29 +622,29 @@ async function checkDatabaseConnection() {
       isConnected = false;
       lastError = 'PostgreSQL offline';
       if (!(activePrisma instanceof MockPrismaClient)) {
-        try { await activePrisma.$disconnect(); } catch (_) {}
+        try { await activePrisma.$disconnect(); } catch (_) { }
         activePrisma = new MockPrismaClient();
       }
       return false;
     }
   }
 
-async function ensureUpdatedAtColumns(client) {
-  const stmts = [
-    'ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP',
-    "ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(64) DEFAULT ''",
-    'ALTER TABLE project_shares ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP',
-    'ALTER TABLE project_forks ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP',
-    'CREATE INDEX IF NOT EXISTS idx_projects_updated_at ON projects (updated_at DESC)',
-    'CREATE INDEX IF NOT EXISTS idx_projects_created_by ON projects (created_by)',
-    'CREATE INDEX IF NOT EXISTS idx_projects_is_shared ON projects (is_shared)'
-  ];
-  for (const sql of stmts) {
-    try {
-      await client.$executeRawUnsafe(sql);
-    } catch (_) { }
+  async function ensureUpdatedAtColumns(client) {
+    const stmts = [
+      'ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP',
+      "ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(64) DEFAULT ''",
+      'ALTER TABLE project_shares ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP',
+      'ALTER TABLE project_forks ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP',
+      'CREATE INDEX IF NOT EXISTS idx_projects_updated_at ON projects (updated_at DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_projects_created_by ON projects (created_by)',
+      'CREATE INDEX IF NOT EXISTS idx_projects_is_shared ON projects (is_shared)'
+    ];
+    for (const sql of stmts) {
+      try {
+        await client.$executeRawUnsafe(sql);
+      } catch (_) { }
+    }
   }
-}
 
   try {
     await activePrisma.$queryRaw`SELECT 1`;
@@ -644,7 +669,7 @@ async function ensureUpdatedAtColumns(client) {
           await altPrisma.$queryRaw`SELECT 1`;
           await ensureUpdatedAtColumns(altPrisma);
 
-          try { await activePrisma.$disconnect(); } catch (_) {}
+          try { await activePrisma.$disconnect(); } catch (_) { }
           activePrisma = altPrisma;
           currentUrl = altUrl;
           process.env.DATABASE_URL = altUrl;
@@ -653,7 +678,7 @@ async function ensureUpdatedAtColumns(client) {
           lastError = null;
           console.log(`✓ Prisma auto-recovered and connected to PostgreSQL live database on port ${process.env.PGPORT}.`);
           return true;
-        } catch (_) {}
+        } catch (_) { }
       }
       currentUrl = currentUrl.replace(':5433', ':5432');
       process.env.DATABASE_URL = currentUrl;
@@ -695,7 +720,7 @@ function getDatabaseStatus() {
     host = parsed.hostname || host;
     port = parsed.port || port;
     database = parsed.pathname.replace('/', '') || database;
-  } catch (_) {}
+  } catch (_) { }
 
   return {
     postgres: {

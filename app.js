@@ -44,6 +44,32 @@
     { code: "MDF 7711", name: "Blush matte", hex: "#D9B4A6", kind: "solid", rate: 64 },
     { code: "MDF 6660", name: "Gloss Sage", hex: "#9FB29A", kind: "gloss", rate: 95 }
   ];
+  function mergeBrandLaminates() {
+    var seen = Object.create(null);
+    LAMINATES.forEach(function (l) { if (l && l.code) seen[l.code] = true; });
+    try {
+      var rawCustom = localStorage.getItem('orbix_custom_laminates_v1');
+      if (rawCustom) {
+        var parsedCustom = JSON.parse(rawCustom);
+        if (Array.isArray(parsedCustom)) {
+          parsedCustom.forEach(function (l) {
+            if (l && l.code && !seen[l.code]) {
+              seen[l.code] = true;
+              LAMINATES.unshift(l);
+            }
+          });
+        }
+      }
+    } catch (_) {}
+    if (!Array.isArray(window.ORBIX_BRAND_LAMINATES)) return;
+    window.ORBIX_BRAND_LAMINATES.forEach(function (l) {
+      if (l && l.code && !seen[l.code]) {
+        seen[l.code] = true;
+        LAMINATES.push(l);
+      }
+    });
+  }
+  mergeBrandLaminates();
   window.LAMINATES = LAMINATES;
   /* grain-locked materials cannot be rotated when nesting */
   function hasGrain(l) { return l.kind === "wood"; }
@@ -284,8 +310,12 @@
   function U() { return (S.units && S.units.length && S.active < S.units.length && S.active >= 0) ? S.units[S.active] : null; }
   window.U = U;
   function save() {
-    try { localStorage.setItem("cupboard-cad", JSON.stringify({ units: S.units, head: S.head, frames: S.frames, rates: RATES, lam: LAMINATES, imported: S.imported || null })); } catch (e) { }
+    try {
+      var customLams = LAMINATES.filter(function (l) { return l && !l.brand; });
+      localStorage.setItem("cupboard-cad", JSON.stringify({ units: S.units, head: S.head, frames: S.frames, rates: RATES, lam: customLams, imported: S.imported || null }));
+    } catch (e) { }
   }
+  if (typeof window !== 'undefined') window.orbixSaveLaminates = save;
   function load() {
     try {
       var raw = localStorage.getItem("cupboard-cad"); if (!raw) return;
@@ -313,6 +343,7 @@
           if (!b) merged.push(l); else if (l.rate) b.rate = l.rate;
         });
         LAMINATES = merged;
+        mergeBrandLaminates();
         window.LAMINATES = LAMINATES;
       }
       if (d.imported) S.imported = d.imported;
@@ -1701,7 +1732,9 @@
     function render() {
       if (typeof document !== 'undefined') {
         var designTab = document.querySelector('.vtab[data-tab="design"]');
-        var isDesignActive = !designTab || designTab.classList.contains('is-on');
+        var isProd3dOn = !!(document.getElementById('view-prod3d') && document.getElementById('view-prod3d').classList.contains('is-on'));
+        var isDesignOn = !!(document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on'));
+        var isDesignActive = isProd3dOn || isDesignOn || !designTab || designTab.classList.contains('is-on');
         if (!isDesignActive && !window.__renderingSnapshot) return;
       }
       if (composer && fxEnabled) composer.render(); else renderer.render(scene, camera);
@@ -4557,8 +4590,10 @@
 
       var sunSlider = document.getElementById('sunlightSlider');
       var sunLabel = document.getElementById('sunlightValLabel');
+      var p3SunBright = document.getElementById('prod3dSunBright');
       if (sunSlider) sunSlider.value = sunIntensity;
       if (sunLabel) sunLabel.textContent = Number(sunIntensity).toFixed(1);
+      if (p3SunBright) p3SunBright.value = sunIntensity;
 
       var spotSlider = document.getElementById('spotlightSlider');
       var spotLabel = document.getElementById('spotlightValLabel');
@@ -4679,6 +4714,89 @@
         if (c.zoom !== undefined) cam.zoom = c.zoom;
       }
       apply(true);
+    },
+    getDist: function () { return (typeof dist !== 'undefined' && dist) ? dist : 3800; },
+    getStage: function () { return stage; },
+    pickSurface: function (clientX, clientY) {
+      if (!ok || !scene || !camera || !stage) return null;
+      if (!ray) { ray = new THREE.Raycaster(); ndc = new THREE.Vector2(); }
+      var r = getCanvasNdcRect();
+      if (!r || !r.width || !r.height) return null;
+      ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      var homeObj = scene.getObjectByName('OrbixHome3D');
+      var candidates = [];
+      if (homeObj && homeObj.children) candidates.push(homeObj);
+      if (floor) candidates.push(floor);
+      var hits = ray.intersectObjects(candidates, true);
+      for (var i = 0; i < hits.length; i++) {
+        var h = hits[i];
+        var ho = h.object;
+        if (!ho || !ho.isMesh || !isVisObj(ho, scene)) continue;
+        if (ho.name === '__contact_shadow_plane__' || (ho.userData && ho.userData.isContactShadow)) continue;
+        var cur = ho;
+        var furnId = null;
+        var wallId = null;
+        var isCounter = !!(ho.userData && (ho.userData.isCountertop || ho.userData.role === 'counter' || ho.name === 'Countertop'));
+        var isFloorTile = !!(ho.userData && (ho.userData.isFloor || ho.userData.isFloorTile)) || ho === floor;
+        while (cur && cur !== scene) {
+          if (!furnId && cur.userData && cur.userData.furnitureId) furnId = cur.userData.furnitureId;
+          if (!wallId && cur.userData && cur.userData.wallId) wallId = cur.userData.wallId;
+          if (!isFloorTile && cur.userData && (cur.userData.isFloor || cur.userData.isFloorTile)) isFloorTile = true;
+          cur = cur.parent;
+        }
+        return {
+          point: { x: h.point.x, y: Math.max(0, h.point.y), z: h.point.z },
+          object: ho,
+          furnId: furnId,
+          wallId: wallId,
+          isCountertop: isCounter,
+          isFloor: isFloorTile,
+          faceNormal: h.face ? h.face.normal.clone() : null
+        };
+      }
+      var fp = floorPoint(clientX, clientY, 0);
+      return fp ? { point: { x: fp.x, y: 0, z: fp.z }, object: floor, furnId: null, wallId: null, isCountertop: false, isFloor: true } : null;
+    },
+    setSunAngle: function (azimuthDeg, elevDeg) {
+      var azDeg = (azimuthDeg !== undefined && isFinite(parseFloat(azimuthDeg))) ? parseFloat(azimuthDeg) : (window._orbixSunAzimuth !== undefined ? window._orbixSunAzimuth : 42);
+      var elDeg = (elevDeg !== undefined && isFinite(parseFloat(elevDeg))) ? Math.max(10, Math.min(82, parseFloat(elevDeg))) : (window._orbixSunElevation !== undefined ? window._orbixSunElevation : 48);
+      window._orbixSunAzimuth = azDeg;
+      window._orbixSunElevation = elDeg;
+      if (typeof document !== 'undefined') {
+        var stAz = document.getElementById('studioSunAzimuth');
+        if (stAz && parseFloat(stAz.value) !== azDeg) stAz.value = String(azDeg);
+        var p3Az = document.getElementById('prod3dSunAzimuth');
+        if (p3Az && parseFloat(p3Az.value) !== azDeg) p3Az.value = String(azDeg);
+        var p3El = document.getElementById('prod3dSunElev');
+        if (p3El && parseFloat(p3El.value) !== elDeg) p3El.value = String(elDeg);
+      }
+      if (!keyL) return;
+      var az = (azDeg * Math.PI) / 180;
+      var el = (elDeg * Math.PI) / 180;
+      var r = 9600;
+      keyL.position.set(
+        Math.round(Math.cos(az) * Math.cos(el) * r),
+        Math.round(Math.sin(el) * r),
+        Math.round(Math.sin(az) * Math.cos(el) * r)
+      );
+      if (keyL.target) keyL.target.updateMatrixWorld();
+      invalidateShadows();
+      render();
+    },
+    setTwoPointPerspective: function (enabled) {
+      window._orbixTwoPointPersp = !!enabled;
+      if (enabled) {
+        cam.pitch = 0;
+        if (camera && camera.fov) { camera.fov = 28; camera.updateProjectionMatrix(); }
+      } else {
+        if (camera && camera.fov) { camera.fov = 24; camera.updateProjectionMatrix(); }
+      }
+      apply(true);
+    },
+    resize: function () {
+      cachedStageRect = null;
+      if (ok) { apply(true); render(); }
     },
     makeGrassGroundMat: makeGrassGroundMat, makeNeutralGroundMat: makeGrassGroundMat, setFloorMaterial: function (type) { window.currentFloorType = type; delete matCache["sp|floor"]; var hasArchHome = scene && (scene.getObjectByName('OrbixHome3D') || (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan && window.OrbixUI.project.plan.walls && window.OrbixUI.project.plan.walls.length > 0)); if (floor) floor.material = hasArchHome ? makeGrassGroundMat() : makeFloorMat(type); render(); } };
   })();
@@ -5389,6 +5507,7 @@
         var prevShift = ed.isShiftDown;
         ed.forceFreePlacement = false;
         ed.isShiftDown = false;
+        if (prevMode === 'wall') ed.furnitureSnapMode = 'auto';
         try {
           var snapRes = ed.snapFurniture(furn, pos2D, candRotY2D);
           if (snapRes && snapRes.pos) {
@@ -5520,6 +5639,9 @@
         }
         if (window.OrbixUI && window.OrbixUI.renderBOQ) window.OrbixUI.renderBOQ();
         if (window.OrbixUI && window.OrbixUI.renderInspector) window.OrbixUI.renderInspector([{ type: commitSelType, id: furnId }]);
+        if (window.OrbixProd3D && typeof window.OrbixProd3D.onSelectionChange === 'function') {
+          window.OrbixProd3D.onSelectionChange();
+        }
         if (isYOnly && typeof toast === 'function') {
           toast((isLightMove ? "Light elevation set to " : "Unit elevation set to ") + finalY + " mm AFFL");
         }
@@ -5530,8 +5652,11 @@
       window.__orbixConstrain3DUnit = constrainAndSnap3DUnit;
     }
 
-    // Capture phase: Handle 3D Gizmo arrows, Move Unit mode, and room resize handles
+    // Capture phase: Handle Production 3D SketchUp tool intercept, 3D Gizmo arrows, Move Unit mode, and room resize handles
     stage.addEventListener("pointerdown", function (e) {
+      if (typeof window !== 'undefined' && window.OrbixProd3D && typeof window.OrbixProd3D.handleStagePointerDown === 'function') {
+        if (window.OrbixProd3D.handleStagePointerDown(e)) return;
+      }
       downAt = { x: e.clientX, y: e.clientY, t: Date.now() };
       if (e.button !== 0 || !GL.ok) return;
 
@@ -5602,7 +5727,9 @@
             startY: e.clientY,
             startFloor: startFlF || { x: fObj.position.x, z: fObj.position.z },
             startPos: { x: fObj.position.x, y: fObj.position.z },
+            startPosY: fObj.position.y || 0,
             startRotY: fObj.rotation ? fObj.rotation.y : 0,
+            elevChanged: false,
             moved: false,
             snappedToWall: false
           };
@@ -5617,6 +5744,9 @@
     }, true);
 
     stage.addEventListener("pointermove", function (e) {
+      if (typeof window !== 'undefined' && window.OrbixProd3D && typeof window.OrbixProd3D.handleStagePointerMove === 'function') {
+        if (window.OrbixProd3D.handleStagePointerMove(e)) return;
+      }
       // 3D Gizmo Arrow Drag: move unit strictly along selected axis (clamped inside room + flush on Z wall contact)
       if (gizmoDrag) {
         e.stopImmediatePropagation();
@@ -5639,15 +5769,21 @@
               stage.style.cursor = "grabbing";
             }
             var theta = (gizmoDrag.obj.rotation ? gizmoDrag.obj.rotation.y : 0);
-            var candX = gizmoDrag.obj.position.x, candZ = gizmoDrag.obj.position.z;
-            if (gizmoDrag.axis === 'x') {
+            var gAxisLock = (typeof window !== 'undefined' && window._prod3dAxisLock) || null;
+            var gCandX = gizmoDrag.obj.position.x, gCandZ = gizmoDrag.obj.position.z;
+            if (gAxisLock === 'y') {
+              var gScreenDy = gizmoDrag.startY - e.clientY;
+              var gNewElev = Math.max(0, Math.min(3200, Math.round((gizmoDrag.startPosY + gScreenDy * 3.5) / 25) * 25));
+              gizmoDrag.obj.position.y = gNewElev;
+              gizmoDrag.axis = 'y';
+            } else if (gizmoDrag.axis === 'x') {
               var deltaLocalX = dx * Math.cos(theta) - dz * Math.sin(theta);
-              candX = gizmoDrag.startPos.x + deltaLocalX * Math.cos(theta);
-              candZ = gizmoDrag.startPos.z - deltaLocalX * Math.sin(theta);
+              gCandX = gizmoDrag.startPos.x + deltaLocalX * Math.cos(theta);
+              gCandZ = gizmoDrag.startPos.z - deltaLocalX * Math.sin(theta);
             } else if (gizmoDrag.axis === 'z') {
               var deltaLocalZ = dx * Math.sin(theta) + dz * Math.cos(theta);
-              candX = gizmoDrag.startPos.x + deltaLocalZ * Math.sin(theta);
-              candZ = gizmoDrag.startPos.z + deltaLocalZ * Math.cos(theta);
+              gCandX = gizmoDrag.startPos.x + deltaLocalZ * Math.sin(theta);
+              gCandZ = gizmoDrag.startPos.z + deltaLocalZ * Math.cos(theta);
             } else if (gizmoDrag.axis === 'rot') {
               var cx = gizmoDrag.startPos.x, cz = gizmoDrag.startPos.z;
               var rawAngle = Math.atan2(curF.x - cx, curF.z - cz);
@@ -5655,19 +5791,24 @@
               var angle = Math.round(rawAngle / snapStep) * snapStep;
               gizmoDrag.obj.rotation.y = angle;
             } else {
-              candX = gizmoDrag.startPos.x + dx;
-              candZ = gizmoDrag.startPos.z + dz;
+              gCandX = gizmoDrag.startPos.x + (gAxisLock === 'z' ? 0 : dx);
+              gCandZ = gizmoDrag.startPos.z + (gAxisLock === 'x' ? 0 : dz);
             }
-            if (gizmoDrag.axis !== 'rot') {
-              var resG = constrainAndSnap3DUnit(gizmoDrag.id, candX, candZ, -(gizmoDrag.obj.rotation.y || 0), gizmoDrag.dims, {
-                allowSnap: false,
-                freeMove: true,
+            if (gizmoDrag.axis !== 'rot' && gizmoDrag.axis !== 'y') {
+              var wantFreeG = !!(studioFreeMove || e.shiftKey || gizmoDrag.isLight);
+              var resG = constrainAndSnap3DUnit(gizmoDrag.id, gCandX, gCandZ, -(gizmoDrag.obj.rotation.y || 0), gizmoDrag.dims, {
+                allowSnap: !wantFreeG,
+                freeMove: wantFreeG,
                 isLight: !!gizmoDrag.isLight,
                 shiftKey: e.shiftKey,
                 startPos: { x: gizmoDrag.startPos.x, y: gizmoDrag.startPos.z }
               });
               gizmoDrag.obj.position.x = resG.x;
               gizmoDrag.obj.position.z = resG.z;
+              if (resG.snapped && !gizmoDrag.isLight) {
+                gizmoDrag.obj.rotation.y = -resG.rotY2D;
+                gizmoDrag.snappedToWall = true;
+              }
             }
           }
         }
@@ -5704,28 +5845,36 @@
             stage.style.cursor = "grabbing";
           }
           if (furnDrag.moved) {
-            var candFX = furnDrag.startPos.x + fdx;
-            var candFZ = furnDrag.startPos.y + fdz;
-            var wantFree = !!(studioFreeMove || e.shiftKey || furnDrag.isLight);
-            var resF = constrainAndSnap3DUnit(furnDrag.id, candFX, candFZ, -furnDrag.startRotY, furnDrag.dims, {
-              allowSnap: !wantFree,
-              freeMove: wantFree,
-              isLight: !!furnDrag.isLight,
-              shiftKey: e.shiftKey,
-              startPos: furnDrag.startPos
-            });
-            furnDrag.obj.position.x = resF.x;
-            furnDrag.obj.position.z = resF.z;
-            furnDrag.obj.rotation.y = -resF.rotY2D;
-            furnDrag.snappedToWall = resF.snapped;
+            var axisLock = (typeof window !== 'undefined' && window._prod3dAxisLock) || null;
+            if (axisLock === 'y') {
+              var fScreenDy = furnDrag.startY - e.clientY;
+              furnDrag.obj.position.y = Math.max(0, Math.min(3200, Math.round(((furnDrag.startPosY || 0) + fScreenDy * 3.5) / 25) * 25));
+              furnDrag.elevChanged = true;
+              stage.style.cursor = "ns-resize";
+            } else {
+              var candFX = furnDrag.startPos.x + (axisLock === 'z' ? 0 : fdx);
+              var candFZ = furnDrag.startPos.y + (axisLock === 'x' ? 0 : fdz);
+              var wantFree = !!(studioFreeMove || e.shiftKey || furnDrag.isLight);
+              var resF = constrainAndSnap3DUnit(furnDrag.id, candFX, candFZ, -furnDrag.startRotY, furnDrag.dims, {
+                allowSnap: !wantFree,
+                freeMove: wantFree,
+                isLight: !!furnDrag.isLight,
+                shiftKey: e.shiftKey,
+                startPos: furnDrag.startPos
+              });
+              furnDrag.obj.position.x = resF.x;
+              furnDrag.obj.position.z = resF.z;
+              furnDrag.obj.rotation.y = -resF.rotY2D;
+              furnDrag.snappedToWall = resF.snapped;
+            }
 
             var planM2 = (window.OrbixUI && typeof window.OrbixUI.getPlan === 'function') ? window.OrbixUI.getPlan() : (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.plan);
             if (!furnDrag.isLight && window.OrbixCore && window.OrbixCore.checkPlacementOverlap && planM2) {
               var testF2 = {
                 id: furnDrag.id,
-                pos: { x: resF.x, y: resF.z },
+                pos: { x: furnDrag.obj.position.x, y: furnDrag.obj.position.z },
                 elevation: furnDrag.obj.position.y || 0,
-                rotY: resF.rotY2D,
+                rotY: -(furnDrag.obj.rotation.y || 0),
                 dimensions: furnDrag.dims
               };
               var chkF2 = window.OrbixCore.checkPlacementOverlap(testF2, planM2, furnDrag.id);
@@ -5766,6 +5915,9 @@
     }, true);
 
     stage.addEventListener("pointerup", function (e) {
+      if (typeof window !== 'undefined' && window.OrbixProd3D && typeof window.OrbixProd3D.handleStagePointerUp === 'function') {
+        if (window.OrbixProd3D.handleStagePointerUp(e)) return;
+      }
       if (gizmoDrag) {
         var gd = gizmoDrag;
         gizmoDrag = null;
@@ -5848,6 +6000,9 @@
               }
               if (window.OrbixUI.saveToLocalStorage) window.OrbixUI.saveToLocalStorage();
               if (window.OrbixProjects && window.OrbixProjects.saveActiveProject) window.OrbixProjects.saveActiveProject();
+              if (window.OrbixProd3D && typeof window.OrbixProd3D.onSelectionChange === 'function') {
+                window.OrbixProd3D.onSelectionChange();
+              }
               if (typeof toast === 'function') toast("Rotated 90°");
             }
           }
@@ -5873,7 +6028,7 @@
           if (fd.obj.userData && fd.obj.userData.isOverlapped) {
             if (GL && GL.setUnitOverlapVisual) GL.setUnitOverlapVisual(fd.obj, false);
           }
-          commitMoved3DFurniture(fd.obj, fd.id, fd.snappedToWall, 'Move Furniture (3D)', false);
+          commitMoved3DFurniture(fd.obj, fd.id, fd.snappedToWall, 'Move Furniture (3D)', !!fd.elevChanged);
           if (fd.snappedToWall && typeof toast === 'function') {
             toast('🧲 Unit attached flush to room wall');
           }
@@ -6082,18 +6237,19 @@
     var btnCamReset = document.getElementById('camResetCentreBtn');
     var btnCamZoomSel = document.getElementById('camZoomSelBtn');
 
-    function setStudioCamMode(mode) {
+    function setStudioCamMode(mode, silent) {
       studioCamMode = mode;
       if (btnCamRot) btnCamRot.classList.toggle('is-on', mode === 'rotate');
       if (btnCamPan) btnCamPan.classList.toggle('is-on', mode === 'pan');
       if (btnCamInt) btnCamInt.classList.toggle('is-on', mode === 'interact');
       stage.style.cursor = mode === 'pan' ? 'move' : '';
-      if (mode === 'interact' && typeof toast === 'function') {
+      if (!silent && mode === 'interact' && typeof toast === 'function') {
         toast(studioFreeMove
           ? '📦 Move Unit: Drag any unit freely anywhere you want (No Shift needed)'
           : '📦 Move Unit: Wall Snap ON — drag near walls to attach (Hold Shift for free move)');
       }
     }
+    if (typeof window !== 'undefined') window.orbixSetStudioCamMode = setStudioCamMode;
 
     function updateFreeMoveBtnUI() {
       if (!btnCamFree) return;
@@ -6243,17 +6399,68 @@
     return s;
   }
   function swatchGrid(parent, cur, onPick) {
-    var g = el("swgrid", parent);
-    LAMINATES.forEach(function (l) {
-      var b = el("swb" + (l.code === cur ? " is-on" : ""), g, "button");
-      b.style.backgroundImage = "url(" + tex(l, 144) + ")";
-      b.title = l.code + " — " + l.name;
-      b.setAttribute("aria-label", l.code + " " + l.name);
-      b.setAttribute("aria-pressed", String(l.code === cur));
-      el(null, b, "i").textContent = l.code.replace(/^MDF\s*/, "");
-      b.addEventListener("click", function () { onPick(l.code); });
+    var wrap = el("swgrid-wrap", parent);
+    var brandState = window._studioSwatchBrand || "Studio";
+    var searchState = window._studioSwatchSearch || "";
+    var bar = el("row", wrap);
+    bar.style.cssText = "display:flex;gap:4px;margin-bottom:6px;";
+    var bSel = el(null, bar, "select");
+    bSel.style.cssText = "font-size:11px;padding:2px 4px;border:1px solid #cbd5e1;border-radius:4px;max-width:92px;";
+    [["Studio", "Studio (31)"], ["Merino", "Merino"], ["Mikasa", "Mikasa"], ["Greenlam", "Greenlam"], ["all", "All Brands"]].forEach(function (pair) {
+      var o = el(null, bSel, "option");
+      o.value = pair[0];
+      o.textContent = pair[1];
+      if (pair[0] === brandState) o.selected = true;
     });
-    return g;
+    var qInp = el(null, bar, "input");
+    qInp.type = "text";
+    qInp.placeholder = "Search laminate...";
+    qInp.value = searchState;
+    qInp.style.cssText = "flex:1;min-width:0;font-size:11px;padding:2px 6px;border:1px solid #cbd5e1;border-radius:4px;";
+
+    var g = el("swgrid", wrap);
+    function renderItems() {
+      g.innerHTML = "";
+      var br = bSel.value;
+      var q = (qInp.value || "").trim().toLowerCase();
+      var texStore = window.ORBIX_LAMINATE_TEXTURES || null;
+      var filtered = LAMINATES.filter(function (l) {
+        if (!l) return false;
+        if (l.code === cur) return true;
+        if (q) {
+          return ((l.code || "") + " " + (l.name || "") + " " + (l.brand || "")).toLowerCase().indexOf(q) !== -1;
+        }
+        if (br === "Studio") return !l.brand;
+        if (br !== "all") return l.brand === br;
+        return true;
+      }).slice(0, 48);
+
+      filtered.forEach(function (l) {
+        var b = el("swb" + (l.code === cur ? " is-on" : ""), g, "button");
+        var realTex = (texStore && l.code && texStore[l.code]) ? texStore[l.code] : null;
+        if (realTex) {
+          b.style.backgroundImage = "url('" + realTex + "')";
+          b.style.backgroundSize = "cover";
+        } else {
+          b.style.backgroundImage = "url(" + tex(l, 144) + ")";
+        }
+        b.title = (l.brand ? l.brand + " · " : "") + l.code + " — " + l.name;
+        b.setAttribute("aria-label", l.code + " " + l.name);
+        b.setAttribute("aria-pressed", String(l.code === cur));
+        el(null, b, "i").textContent = l.code.replace(/^MDF\s*/, "");
+        b.addEventListener("click", function () { onPick(l.code); });
+      });
+    }
+    bSel.addEventListener("change", function () {
+      window._studioSwatchBrand = bSel.value;
+      renderItems();
+    });
+    qInp.addEventListener("input", function () {
+      window._studioSwatchSearch = qInp.value;
+      renderItems();
+    });
+    renderItems();
+    return wrap;
   }
 
   function toggleRailCollapse(forceState) {
@@ -6913,17 +7120,46 @@
     var ac2 = el("addc", g7); ac2.style.borderTop = "0"; ac2.style.paddingTop = "0";
     var f4 = el("fld", ac2); el(null, f4, "label").textContent = "Finish";
     var s4 = el(null, f4, "select");
-    [["wood", "Woodgrain"], ["solid", "Solid / matte"], ["gloss", "High gloss"]].forEach(function (p) {
+    [["wood", "Woodgrain"], ["solid", "Solid / matte"], ["satin", "Satin"], ["gloss", "High gloss"], ["metallic", "Metallic"]].forEach(function (p) {
       var o = el(null, s4, "option"); o.value = p[0]; o.textContent = p[1];
     });
     var ab = el("btn", ac2, "button"); ab.textContent = "Add";
-    ab.addEventListener("click", function () {
-      var code = (i1.value || "").trim();
-      if (!code) { toast("Enter a laminate code"); return; }
-      LAMINATES.push({ code: code, name: (i2.value || "").trim() || code, hex: i3.value, kind: s4.value });
+    var abApply = el("btn", ac2, "button"); abApply.textContent = "Apply Shutter"; abApply.style.marginLeft = "4px";
+    function createCustomLam() {
+      var hexVal = (i3.value || "#8A6A46").toUpperCase();
+      var code = (i1.value || "").trim() || ("CUST-" + hexVal.slice(1) + "-" + String(s4.value || "matte").toUpperCase().slice(0, 3));
+      var nm = (i2.value || "").trim() || ("Custom " + s4.options[s4.selectedIndex].text + " " + hexVal);
+      var item = { code: code, name: nm, hex: hexVal, kind: s4.value, pbrFinish: s4.value, isCustom: true, rate: s4.value === "gloss" ? 95 : (s4.value === "metallic" ? 86 : 68) };
+      var existing = LAMINATES.find(function (l) { return l && l.code === code; });
+      if (existing) {
+        existing.name = item.name;
+        existing.hex = item.hex;
+        existing.kind = item.kind;
+        existing.pbrFinish = item.pbrFinish;
+        existing.isCustom = true;
+      } else {
+        LAMINATES.unshift(item);
+      }
       window.LAMINATES = LAMINATES;
+      try {
+        if (typeof localStorage !== "undefined") {
+          var customOnly = LAMINATES.filter(function (l) { return l && (l.isCustom || (!l.brand && String(l.code || "").indexOf("CUST-") === 0)); });
+          localStorage.setItem("orbix_custom_laminates_v1", JSON.stringify(customOnly));
+        }
+      } catch (_) {}
+      if (typeof save === "function") save();
+      return item;
+    }
+    ab.addEventListener("click", function () {
+      var created = createCustomLam();
       i1.value = ""; i2.value = "";
-      renderRail(); renderAll(); toast("Added " + code);
+      renderRail(); renderAll(); toast("Added " + created.code);
+    });
+    abApply.addEventListener("click", function () {
+      var created = createCustomLam();
+      u.shutterCol = created.code;
+      i1.value = ""; i2.value = "";
+      renderRail(); renderAll(); toast("Applied " + created.name + " (" + created.kind + ")");
     });
 
     var g8 = grp(r, "Unit actions");
@@ -7461,7 +7697,7 @@
 
     // Check employee role restrictions
     if (window.OrbixProjects && window.OrbixProjects.currentUser && !window.OrbixProjects.isAdmin()) {
-      var allowed = ['home', 'plan', 'design', 'boq', 'elev', 'quote-history'];
+      var allowed = ['home', 'plan', 'design', 'prod3d', 'boq', 'elev', 'quote-history'];
       if (allowed.indexOf(v) === -1) {
         if (typeof showToast === 'function') {
           showToast('Access restricted: Employees can only access Home, Floor Plan, 3D Studio, Pricing, and Quote History.');
@@ -7491,7 +7727,7 @@
     var activeSwitchSeq = setView._designSwitchSeq;
 
     function set3DLoaderVisible(show, label) {
-      var viewDesignEl = document.getElementById("view-design");
+      var viewDesignEl = document.getElementById(v === "prod3d" ? "view-prod3d" : "view-design") || document.getElementById("view-design");
       if (!viewDesignEl) return;
       var loader = document.getElementById("orbix3dBuildLoader");
       if (!show) {
@@ -7515,11 +7751,40 @@
       loader.style.display = "flex";
     }
 
-    if (v !== "design") {
+    if (v !== "prod3d" && window.OrbixProd3D && typeof window.OrbixProd3D.onLeave === 'function') {
+      try { window.OrbixProd3D.onLeave(); } catch (p3LeaveErr) { console.warn('[OrbixProd3D] onLeave error:', p3LeaveErr); }
+    }
+
+    if (v !== "design" && v !== "prod3d") {
       set3DLoaderVisible(false);
     }
 
-    if (v === "design") {
+    if (v === "design" || v === "prod3d") {
+      // Dock the shared live WebGL stage cleanly into either #stagewrap (3D Studio) or #prod3dViewport (Production 3D)
+      var stageNode = document.getElementById("stage");
+      if (stageNode) {
+        if (v === "prod3d") {
+          var p3dVp = document.getElementById("prod3dViewport");
+          if (p3dVp && stageNode.parentNode !== p3dVp) {
+            p3dVp.insertBefore(stageNode, p3dVp.firstChild);
+          }
+        } else {
+          var sWrap = document.getElementById("stagewrap");
+          var cpHud = document.getElementById("clientPresentationHud");
+          if (sWrap && stageNode.parentNode !== sWrap) {
+            sWrap.insertBefore(stageNode, cpHud || null);
+          }
+        }
+      }
+      if (GL && typeof GL.resize === 'function') {
+        GL.resize();
+      }
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(function () {
+          if (GL && typeof GL.resize === 'function') GL.resize();
+        });
+      }
+
       var overlay = document.getElementById("transition2DTo3DOverlay");
       if (overlay) {
         overlay.style.display = "none";
@@ -7593,10 +7858,14 @@
             if (sceneMutated) {
               GL.invalidateShadows();
             }
+            if (typeof GL.resize === 'function') GL.resize();
             // Single clean GPU render pass (GL.apply(true) already updates cutaway + renders once)
             GL.apply(sceneMutated);
           } else {
             camApply();
+          }
+          if (v === "prod3d" && window.OrbixProd3D && typeof window.OrbixProd3D.onEnter === 'function') {
+            try { window.OrbixProd3D.onEnter(); } catch (p3Err2) { console.warn('[OrbixProd3D] onEnter error:', p3Err2); }
           }
         } catch (err) {
           console.error("3D Backend Work Error:", err);
@@ -7629,6 +7898,9 @@
             run3DBackendWork(useHardRebuild);
           });
         }
+      }
+      if (v === "prod3d" && window.OrbixProd3D && typeof window.OrbixProd3D.onEnter === 'function') {
+        try { window.OrbixProd3D.onEnter(); } catch (p3Err) { console.warn('[OrbixProd3D] onEnter error:', p3Err); }
       }
     }
     if (v === "panels") renderPanels();
@@ -9093,6 +9365,14 @@
     ? window.OrbixRouter.initialTargetView
     : (S.units.some(function (u) { return u.kind === "imported"; }) ? "design" : "home");
   setView(initialView);
+  var studioSunAz = document.getElementById("studioSunAzimuth");
+  if (studioSunAz) {
+    studioSunAz.addEventListener("input", function () {
+      if (typeof GL !== "undefined" && GL && GL.setSunAngle) {
+        GL.setSunAngle(parseFloat(this.value));
+      }
+    });
+  }
   window.addEventListener("resize", function () {
     clearTimeout(window.__rz);
     window.__rz = setTimeout(function () { fit(); camApply(); }, 140);

@@ -1155,14 +1155,15 @@
 
   function createLightPlacement(opts) {
     opts = opts || {};
-    var type = opts.type || 'spot'; // 'spot' | 'pendant' | 'linear_led' | 'wall_sconce' | 'area_fill'
+    var type = opts.type || 'spot'; // 'spot' | 'pendant' | 'linear_led' | 'wall_sconce' | 'area_fill' | 'point'
     var defaultName = type === 'pendant' ? 'Pendant Lamp'
       : (type === 'linear_led' ? 'Linear Profile LED'
         : (type === 'wall_sconce' ? 'Wall Sconce'
-          : (type === 'area_fill' ? 'Area Daylight / Cove Fill' : 'Recessed Spotlight')));
-    var defaultElev = (type === 'wall_sconce') ? 1900 : (type === 'pendant' ? 2350 : (type === 'area_fill' ? 2550 : 2760));
+          : (type === 'area_fill' ? 'Area Daylight / Cove Fill'
+            : (type === 'point' ? 'Point Bulb Light (3D)' : 'Recessed Spotlight'))));
+    var defaultElev = (type === 'wall_sconce') ? 1900 : (type === 'pendant' ? 2350 : (type === 'area_fill' ? 2550 : (type === 'point' ? 1800 : 2760)));
     var defaultKelvin = (type === 'area_fill') ? 4500 : 2700;
-    var defaultDist = (type === 'area_fill') ? 7500 : 4500;
+    var defaultDist = (type === 'area_fill') ? 7500 : 6500;
     var defaultW = (type === 'area_fill') ? 1400 : 1200;
     var kelvin = (opts.kelvin !== undefined && isFinite(parseFloat(opts.kelvin))) ? parseFloat(opts.kelvin) : defaultKelvin;
     return {
@@ -1171,7 +1172,8 @@
       name: opts.name || defaultName,
       pos: opts.pos ? { x: opts.pos.x, y: opts.pos.y } : { x: 0, y: 0 },
       elevation: (opts.elevation !== undefined && isFinite(parseFloat(opts.elevation))) ? parseFloat(opts.elevation) : defaultElev,
-      rotY: opts.rotY || 0,
+      rotY: (opts.rotY !== undefined && isFinite(parseFloat(opts.rotY))) ? parseFloat(opts.rotY) : 0,
+      tiltDeg: (opts.tiltDeg !== undefined && isFinite(parseFloat(opts.tiltDeg))) ? parseFloat(opts.tiltDeg) : (type === 'wall_sconce' ? 15 : 0),
       kelvin: kelvin,
       color: opts.color || kelvinToHex(kelvin),
       intensity: (opts.intensity !== undefined && isFinite(parseFloat(opts.intensity))) ? parseFloat(opts.intensity) : 1.6,

@@ -3196,17 +3196,33 @@
       str.indexOf('4402') !== -1));
 
     var lamFinishLookup = pbrCfg.finish || matFin;
-    if (pbrPreset === 'auto' && typeof window !== 'undefined' && Array.isArray(window.LAMINATES)) {
-      var lamItem = window.LAMINATES.find(function (it) {
-        return it.code === lamFinishLookup || it.name === lamFinishLookup || String(lamFinishLookup).indexOf(it.code) !== -1;
-      });
-      if (lamItem && lamItem.kind === 'wood') isWood = true;
-      if (lamItem && lamItem.kind === 'gloss') isGloss = true;
-      if (lamItem && lamItem.kind === 'metallic') isMetallic = true;
+    var lamItem = null;
+    if (typeof window !== 'undefined' && Array.isArray(window.LAMINATES)) {
+      var lookupL = String(lamFinishLookup || '').toLowerCase();
+      lamItem = window.LAMINATES.find(function (it) {
+        if (!it) return false;
+        if (it.code === lamFinishLookup || it.name === lamFinishLookup || (it.rawCode && it.rawCode === lamFinishLookup)) return true;
+        if (lookupL && ((it.code && it.code.toLowerCase() === lookupL) || (it.name && it.name.toLowerCase() === lookupL) || (it.title && it.title.toLowerCase() === lookupL))) return true;
+        return false;
+      }) || window.LAMINATES.find(function (it) {
+        return it && it.code && String(lamFinishLookup).indexOf(it.code) !== -1;
+      }) || null;
+      if (pbrPreset === 'auto' && lamItem) {
+        if (lamItem.kind === 'wood') isWood = true;
+        if (lamItem.kind === 'gloss') isGloss = true;
+        if (lamItem.kind === 'satin') isSatin = true;
+        if (lamItem.kind === 'metallic') isMetallic = true;
+      }
     }
     if (pbrPreset === 'matte') {
       isGloss = false; isSatin = false; isMetallic = false; isWood = false;
     }
+
+    var texMapStore = (typeof window !== 'undefined' && window.ORBIX_LAMINATE_TEXTURES) ? window.ORBIX_LAMINATE_TEXTURES : null;
+    var texKey = (lamItem && lamItem.code && texMapStore && texMapStore[lamItem.code])
+      ? lamItem.code
+      : ((texMapStore && texMapStore[lamFinishLookup]) ? String(lamFinishLookup) : null);
+    var swatchB64 = texKey ? texMapStore[texKey] : null;
 
     var ovRough = (pbrCfg.roughness !== undefined && pbrCfg.roughness !== null && isFinite(parseFloat(pbrCfg.roughness)))
       ? Math.max(0.02, Math.min(1.0, parseFloat(pbrCfg.roughness))) : null;
@@ -3221,16 +3237,40 @@
       (ovRough !== null ? ovRough.toFixed(2) : 'x') + '_' +
       (ovMetal !== null ? ovMetal.toFixed(2) : 'x') + '_' +
       (ovClearcoat !== null ? ovClearcoat.toFixed(2) : 'x') + '_' +
-      (isGloss ? '1' : '0') + '_' + (isWood ? '1' : '0') + '_' + (isMetallic ? '1' : '0') + '_' + (isDesignMode ? 'd' : 'r');
+      (isGloss ? '1' : '0') + '_' + (isWood ? '1' : '0') + '_' + (isMetallic ? '1' : '0') + '_' +
+      (swatchB64 ? 't1' : 't0') + '_' + (isDesignMode ? 'd' : 'r');
 
     if (ArchitecturalRenderer._laminateMatCache[cacheKey]) {
       return ArchitecturalRenderer._laminateMatCache[cacheKey];
     }
 
+    var swatchTex = null;
+    if (swatchB64 && typeof Image !== 'undefined' && THREE.Texture) {
+      ArchitecturalRenderer._laminateSwatchTexCache = ArchitecturalRenderer._laminateSwatchTexCache || {};
+      swatchTex = ArchitecturalRenderer._laminateSwatchTexCache[texKey];
+      if (!swatchTex) {
+        var sImg = new Image();
+        swatchTex = new THREE.Texture(sImg);
+        swatchTex.wrapS = swatchTex.wrapT = THREE.RepeatWrapping;
+        swatchTex.repeat.set(1.5, 1.5);
+        if (THREE.sRGBEncoding !== undefined) swatchTex.encoding = THREE.sRGBEncoding;
+        if (swatchTex.anisotropy !== undefined) swatchTex.anisotropy = 8;
+        sImg.onload = function () {
+          swatchTex.needsUpdate = true;
+          if (typeof window !== 'undefined' && window.__cc && window.__cc.gl && typeof window.__cc.gl.render === 'function') {
+            window.__cc.gl.render();
+          }
+        };
+        sImg.src = swatchB64;
+        ArchitecturalRenderer._laminateSwatchTexCache[texKey] = swatchTex;
+      }
+    }
+
     // Fast Drafting Mode (Mode 1: Design Mode)
     if (isDesignMode) {
       var dMat = new THREE.MeshStandardMaterial({
-        color: threeCol,
+        color: swatchTex ? 0xFFFFFF : threeCol,
+        map: swatchTex || null,
         roughness: ovRough !== null ? ovRough : (isGloss ? 0.25 : (isMetallic ? 0.30 : 0.70)),
         metalness: ovMetal !== null ? ovMetal : (isMetallic ? 0.85 : 0.0)
       });
@@ -3241,8 +3281,9 @@
     }
 
     var matOpts = {
-      color: threeCol
+      color: swatchTex ? 0xFFFFFF : threeCol
     };
+    if (swatchTex) matOpts.map = swatchTex;
     var usePhysicalMat = false;
 
     if (isMetallic || (ovMetal !== null && ovMetal >= 0.45)) {
@@ -3286,9 +3327,9 @@
       }
       matOpts.envMapIntensity = 0.92;
 
-      var woodTex = ArchitecturalRenderer.createWoodLaminateTexture(threeCol, str);
+      var woodTex = swatchTex ? null : ArchitecturalRenderer.createWoodLaminateTexture(threeCol, str);
       var woodBump = ArchitecturalRenderer.createWoodGrainBumpTexture();
-      if (woodTex) matOpts.map = woodTex;
+      if (woodTex && !matOpts.map) matOpts.map = woodTex;
       if (woodBump) {
         matOpts.bumpMap = woodBump;
         matOpts.bumpScale = 0.045;
@@ -6206,8 +6247,12 @@
     var enabled = lightObj.enabled !== false;
     var rawInten = (lightObj.intensity !== undefined && isFinite(parseFloat(lightObj.intensity))) ? parseFloat(lightObj.intensity) : 1.6;
     var inten = enabled ? Math.max(0, rawInten) : 0;
-    var dist = Math.max(6500, parseFloat(lightObj.distance) || 6500);
-    var angleRad = Math.max(15, Math.min(85, parseFloat(lightObj.angleDeg) || 60)) * Math.PI / 180;
+    var dist = Math.max(500, parseFloat(lightObj.distance) || 6500);
+    var angleRad = Math.max(10, Math.min(120, parseFloat(lightObj.angleDeg) || 60)) * Math.PI / 180;
+    var tiltDeg = (lightObj.tiltDeg !== undefined && isFinite(parseFloat(lightObj.tiltDeg)))
+      ? parseFloat(lightObj.tiltDeg)
+      : (lType === 'wall_sconce' ? 15 : 0);
+    var tiltRad = Math.max(-85, Math.min(85, tiltDeg)) * Math.PI / 180;
     var colHexStr = lightObj.color || (Core.kelvinToHex ? Core.kelvinToHex(lightObj.kelvin || 2700) : '#FFBA63');
     var lightColor = new THREE.Color(colHexStr);
 
@@ -6278,6 +6323,22 @@
         pLight.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
         lg.add(pLight);
       }
+    } else if (lType === 'point') {
+      var bulbSphere = new THREE.Mesh(new THREE.SphereGeometry(46, 18, 18), lensMat);
+      bulbSphere.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
+      lg.add(bulbSphere);
+      var capRing = new THREE.Mesh(new THREE.CylinderGeometry(24, 28, 18, 14), housingMat);
+      capRing.position.y = 44;
+      capRing.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
+      lg.add(capRing);
+
+      if (typeof THREE.PointLight !== 'undefined') {
+        var omniPt = new THREE.PointLight(lightColor, inten * 2.0, dist, 1.0);
+        omniPt.visible = enabled && inten > 0;
+        omniPt.position.set(0, 0, 0);
+        omniPt.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
+        lg.add(omniPt);
+      }
     } else if (lType === 'wall_sconce') {
       var backplate = new THREE.Mesh(new THREE.BoxGeometry(90, 180, 20), housingMat);
       backplate.userData = { isFurniturePart: true, parentGroup: lg, furnitureId: lightObj.id, isPlacedLight: true, lightId: lightObj.id };
@@ -6288,10 +6349,10 @@
       lg.add(shadeBox);
 
       if (typeof THREE.SpotLight !== 'undefined') {
-        var sconceSpot = new THREE.SpotLight(lightColor, inten * 2.1, Math.max(6500, dist), angleRad, 0.85, 1.0);
+        var sconceSpot = new THREE.SpotLight(lightColor, inten * 2.1, dist, angleRad, 0.85, 1.0);
         sconceSpot.visible = enabled && inten > 0;
         sconceSpot.position.set(0, -45, 55);
-        sconceSpot.target.position.set(0, -2400, 650);
+        sconceSpot.target.position.set(0, -2400 * Math.cos(tiltRad), 2400 * Math.sin(tiltRad));
         sconceSpot.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
         lg.add(sconceSpot);
         lg.add(sconceSpot.target);
@@ -6307,10 +6368,10 @@
       lg.add(lens);
 
       if (typeof THREE.SpotLight !== 'undefined') {
-        var spot = new THREE.SpotLight(lightColor, inten * 2.2, Math.max(6800, dist), angleRad, 0.78, 1.0);
+        var spot = new THREE.SpotLight(lightColor, inten * 2.2, dist, angleRad, 0.78, 1.0);
         spot.visible = enabled && inten > 0;
         spot.position.set(0, -35, 0);
-        spot.target.position.set(0, -2600, 0);
+        spot.target.position.set(0, -2600 * Math.cos(tiltRad), 2600 * Math.sin(tiltRad));
         spot.userData = { isPlacedCustomLight: true, lightId: lightObj.id };
         lg.add(spot);
         lg.add(spot.target);

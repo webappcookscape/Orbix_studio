@@ -48,6 +48,14 @@
     return fb;
   };
 
+  function isAny3DViewOn() {
+    if (typeof document === 'undefined') return false;
+    var vd = document.getElementById('view-design');
+    var vp = document.getElementById('view-prod3d');
+    return !!((vd && vd.classList.contains('is-on')) || (vp && vp.classList.contains('is-on')));
+  }
+  if (typeof window !== 'undefined') window.orbixIs3DViewActive = isAny3DViewOn;
+
   // IndexedDB Persistence for Blueprint Underlays (avoids LocalStorage 5MB quota)
   var OrbixUnderlayDB = (function () {
     var DB_NAME = 'orbix_underlays_db';
@@ -296,7 +304,7 @@
           }
 
           // Native CAD Incremental 3D: Update only dirty units without marking full scene dirty
-          var isDesignActive = document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
+          var isDesignActive = isAny3DViewOn();
           if (!(changeContext && changeContext.transformOnly)) {
             self._studioUnitsDirty = true;
           }
@@ -358,6 +366,9 @@
             }
           }
           self.renderInspector(selected);
+          if (typeof window !== 'undefined' && window.OrbixProd3D && typeof window.OrbixProd3D.onSelectionChange === 'function') {
+            try { window.OrbixProd3D.onSelectionChange(selected); } catch (_) {}
+          }
         },
         onCalibrateRequest: function (pixelDist, worldDist) {
           self.openCalibrateModal(pixelDist, worldDist);
@@ -715,6 +726,12 @@
           root.OrbixProjects.saveActiveProject({ plan: this.project, changeAction: loadOpts.changeAction || 'load_project', allowEmptyPlan: !!loadOpts.allowEmptyPlan });
         }
         if (this.editor) {
+          // Immediately clear any previous project's underlay so its floor plan image never flashes or persists on a new project
+          this._underlayLoadSeq = (this._underlayLoadSeq || 0) + 1;
+          this.editor.underlay = { img: null, dataUrl: null, calibPoints: [] };
+          var oldCtrl = (typeof document !== 'undefined') ? document.getElementById('planUnderlayControls') : null;
+          if (oldCtrl) oldCtrl.style.display = 'none';
+
           this.editor.project = proj;
           this.editor.selected = [];
           this.editor.wallChainStart = null;
@@ -735,7 +752,14 @@
         // Only run heavy BOQ pricing and 3D scene rebuild if those tabs are currently active;
         // otherwise mark dirty so they render instantly when the user opens Pricing or 3D Studio.
         var isBoqActive = (typeof document !== 'undefined') && document.getElementById('view-boq') && document.getElementById('view-boq').classList.contains('is-on');
-        var isDesignActive = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
+        var isDesignActive = isAny3DViewOn();
+        var isElevActive = (typeof document !== 'undefined') && document.getElementById('view-elev') && document.getElementById('view-elev').classList.contains('is-on');
+        if (window.OrbixA4Drawings && String(prevProjId) !== String(nextProjId)) {
+          window.OrbixA4Drawings.activePageIndex = 0;
+        }
+        if (isElevActive && window.OrbixA4Drawings && typeof window.OrbixA4Drawings.renderActivePage === 'function') {
+          window.OrbixA4Drawings.renderActivePage();
+        }
         if (isBoqActive) {
           this._boqDirty = false;
           this.renderBOQ();
@@ -774,7 +798,8 @@
       return fresh;
     },
 
-    resetProject: function (title) {
+    resetProject: function (title, opts) {
+      var resetOpts = opts || {};
       if (window.S) {
         window.S.units = [];
         window.S.active = 0;
@@ -783,10 +808,24 @@
         if (typeof window.renderFoot === 'function') window.renderFoot();
         if (typeof window.renderAll === 'function') window.renderAll();
       }
+      this._underlayLoadSeq = (this._underlayLoadSeq || 0) + 1;
+      if (this.editor) {
+        this.editor.underlay = { img: null, dataUrl: null, calibPoints: [] };
+      }
+      if (typeof document !== 'undefined') {
+        var uCtrl = document.getElementById('planUnderlayControls');
+        if (uCtrl) uCtrl.style.display = 'none';
+      }
       try { localStorage.removeItem('cupboard-cad'); } catch (e) { }
       var fresh = Core.createProject(title || 'Untitled Project');
       fresh.data = { units: [] };
-      this.loadProject(fresh, { changeAction: 'reset_project', allowEmptyPlan: true, isNewProject: true });
+      this.loadProject(fresh, {
+        changeAction: 'reset_project',
+        allowEmptyPlan: true,
+        isNewProject: true,
+        skipAutoSave: !!resetOpts.skipAutoSave,
+        skipLocalSave: !!resetOpts.skipLocalSave
+      });
       return fresh;
     },
 
@@ -846,7 +885,9 @@
           this.syncActiveFloorData();
         }
         var now = Date.now();
-        if (!saveOpts.preserveTimestamp || !this.project._lastModified) {
+        if (!saveOpts.preserveTimestamp) {
+          this.project._lastModified = Math.max(now, (this.project._lastModified || 0) + 1);
+        } else if (!this.project._lastModified) {
           this.project._lastModified = now;
         }
         var currentUnits = (window.S && window.S.units) ? window.S.units : [];
@@ -940,20 +981,35 @@
       var self = this;
       if (!self.editor) return;
       proj = proj || self.project;
-      if (!proj) return;
+      var loadSeq = (self._underlayLoadSeq = (self._underlayLoadSeq || 0) + 1);
+
+      function clearUnderlayUI() {
+        self.editor.underlay = { img: null, dataUrl: null, calibPoints: [] };
+        if (typeof document !== 'undefined') {
+          var ctrl = document.getElementById('planUnderlayControls');
+          if (ctrl) ctrl.style.display = 'none';
+        }
+      }
+
+      // Always clear any previous project's underlay first so stale blueprints never remain on new or image-free projects
+      clearUnderlayUI();
+      if (!proj) {
+        self.editor.render();
+        return;
+      }
       var pId = proj.id || proj._projectId || (proj.meta && proj.meta.id) || '';
 
       function applyUnderlayData(uData) {
+        if (loadSeq !== self._underlayLoadSeq) return;
         if (!uData || (!uData.dataUrl && !uData.imgSrc)) {
-          self.editor.underlay = { img: null, calibPoints: [] };
-          var ctrl = document.getElementById('planUnderlayControls');
-          if (ctrl) ctrl.style.display = 'none';
+          clearUnderlayUI();
           self.editor.render();
           return;
         }
         var src = uData.dataUrl || uData.imgSrc;
         var img = new Image();
         img.onload = function () {
+          if (loadSeq !== self._underlayLoadSeq) return;
           self.editor.underlay = {
             img: img,
             dataUrl: src,
@@ -1001,6 +1057,7 @@
         // 3. Check IndexedDB fallback (handles 10MB+ images without quota limit)
         if (window.OrbixUnderlayDB) {
           window.OrbixUnderlayDB.get(pId, function (dbData) {
+            if (loadSeq !== self._underlayLoadSeq) return;
             if (dbData && (dbData.dataUrl || dbData.imgSrc)) {
               if (proj.plan) proj.plan.underlay = dbData;
               applyUnderlayData(dbData);
@@ -1008,6 +1065,7 @@
           });
         }
       }
+      self.editor.render();
     },
 
     bindToolbar: function () {
@@ -3136,6 +3194,9 @@
         var curElev = parseFloat(lightItem.elevation !== undefined ? lightItem.elevation : 2760);
         var curAngle = parseFloat(lightItem.angleDeg || 60);
         var curWidth = parseFloat(lightItem.width || 1200);
+        var curYawDeg = Math.round(((lightItem.rotY || 0) * 180) / Math.PI);
+        var curTiltDeg = Math.round(lightItem.tiltDeg !== undefined ? lightItem.tiltDeg : (lightItem.type === 'wall_sconce' ? 15 : 0));
+        var curDist = Math.round(lightItem.distance !== undefined ? lightItem.distance : 6500);
         var curEnabled = (lightItem.enabled !== false);
         var ltColorHex = lightItem.color || ((window.OrbixCore && window.OrbixCore.kelvinToHex) ? window.OrbixCore.kelvinToHex(curKelvin) : '#FFBA63');
 
@@ -3151,18 +3212,25 @@
           '<option value="linear_led"' + (lightItem.type === 'linear_led' ? ' selected' : '') + '>📏 Linear Profile LED</option>' +
           '<option value="area_fill"' + (lightItem.type === 'area_fill' ? ' selected' : '') + '>☀️ Area Daylight / Cove Fill</option>' +
           '<option value="wall_sconce"' + (lightItem.type === 'wall_sconce' ? ' selected' : '') + '>🏮 Wall Sconce</option>' +
+          '<option value="point"' + (lightItem.type === 'point' ? ' selected' : '') + '>💡 Point Bulb Light (3D)</option>' +
           '</select></div>' +
           '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Color Temperature</span><b id="inspLightKelvinVal">' + Math.round(curKelvin) + ' K</b></label>' +
-          '<input type="range" id="inspLightKelvin" min="2700" max="6500" step="100" value="' + Math.round(curKelvin) + '" style="width:100%;"></div>' +
+          '<input type="range" id="inspLightKelvin" min="2200" max="6500" step="100" value="' + Math.round(curKelvin) + '" style="width:100%;"></div>' +
           '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Brightness / Intensity</span><b id="inspLightIntenVal">' + curInten.toFixed(1) + '</b></label>' +
-          '<input type="range" id="inspLightInten" min="0" max="5" step="0.1" value="' + curInten.toFixed(1) + '" style="width:100%;"></div>' +
-          '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Elevation (Z Height)</span><b id="inspLightElevVal">' + Math.round(curElev) + ' mm</b></label>' +
-          '<input type="range" id="inspLightElev" min="300" max="3200" step="50" value="' + Math.round(curElev) + '" style="width:100%;"></div>' +
+          '<input type="range" id="inspLightInten" min="0" max="10" step="0.1" value="' + curInten.toFixed(1) + '" style="width:100%;"></div>' +
+          '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Elevation (Y Height)</span><b id="inspLightElevVal">' + Math.round(curElev) + ' mm</b></label>' +
+          '<input type="range" id="inspLightElev" min="0" max="3500" step="50" value="' + Math.round(curElev) + '" style="width:100%;"></div>' +
+          '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Direction Yaw</span><b id="inspLightYawVal">' + curYawDeg + '°</b></label>' +
+          '<input type="range" id="inspLightYaw" min="-180" max="180" step="5" value="' + curYawDeg + '" style="width:100%;"></div>' +
+          '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Aim Tilt</span><b id="inspLightTiltVal">' + curTiltDeg + '°</b></label>' +
+          '<input type="range" id="inspLightTilt" min="-85" max="85" step="5" value="' + curTiltDeg + '" style="width:100%;"></div>' +
+          '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Light Range</span><b id="inspLightDistVal">' + curDist + ' mm</b></label>' +
+          '<input type="range" id="inspLightDist" min="500" max="15000" step="250" value="' + curDist + '" style="width:100%;"></div>' +
           (lightItem.type === 'linear_led' || lightItem.type === 'area_fill'
             ? '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Panel / Strip Length</span><b id="inspLightWidthVal">' + Math.round(curWidth) + ' mm</b></label>' +
-              '<input type="range" id="inspLightWidth" min="300" max="3000" step="50" value="' + Math.round(curWidth) + '" style="width:100%;"></div>'
+            '<input type="range" id="inspLightWidth" min="300" max="3000" step="50" value="' + Math.round(curWidth) + '" style="width:100%;"></div>'
             : '<div class="form-group" style="margin-bottom:10px;"><label class="form-label" style="font-size:11px;font-weight:600;color:#475569;display:flex;justify-content:space-between;"><span>Beam Angle</span><b id="inspLightAngleVal">' + Math.round(curAngle) + '°</b></label>' +
-              '<input type="range" id="inspLightAngle" min="15" max="85" step="5" value="' + Math.round(curAngle) + '" style="width:100%;"></div>') +
+            '<input type="range" id="inspLightAngle" min="10" max="120" step="5" value="' + Math.round(curAngle) + '" style="width:100%;"></div>') +
           '<div style="display:flex;gap:8px;margin-top:12px;">' +
           '<button type="button" class="btn small full" id="inspLightToggle">' + (curEnabled ? '💡 On (Click to Turn Off)' : '🌑 Off (Click to Turn On)') + '</button>' +
           '<button type="button" class="btn small danger full" id="inspLightDelete">🗑 Delete</button>' +
@@ -3247,6 +3315,34 @@
             lightItem.angleDeg = parseInt(this.value, 10);
             var aLbl = document.getElementById('inspLightAngleVal');
             if (aLbl) aLbl.textContent = lightItem.angleDeg + '°';
+            refreshLightScene();
+          });
+        }
+        var elLtYaw = document.getElementById('inspLightYaw');
+        if (elLtYaw) {
+          elLtYaw.addEventListener('input', function () {
+            var yDeg = parseInt(this.value, 10);
+            lightItem.rotY = (yDeg * Math.PI) / 180;
+            var yLbl = document.getElementById('inspLightYawVal');
+            if (yLbl) yLbl.textContent = yDeg + '°';
+            refreshLightScene();
+          });
+        }
+        var elLtTilt = document.getElementById('inspLightTilt');
+        if (elLtTilt) {
+          elLtTilt.addEventListener('input', function () {
+            lightItem.tiltDeg = parseInt(this.value, 10);
+            var tLbl = document.getElementById('inspLightTiltVal');
+            if (tLbl) tLbl.textContent = lightItem.tiltDeg + '°';
+            refreshLightScene();
+          });
+        }
+        var elLtDist = document.getElementById('inspLightDist');
+        if (elLtDist) {
+          elLtDist.addEventListener('input', function () {
+            lightItem.distance = parseInt(this.value, 10);
+            var dLbl = document.getElementById('inspLightDistVal');
+            if (dLbl) dLbl.textContent = lightItem.distance + ' mm';
             refreshLightScene();
           });
         }
@@ -5688,7 +5784,7 @@
           break;
         }
       }
-      var isDesignActive = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
+      var isDesignActive = isAny3DViewOn();
       if (isDesignActive) {
         if (typeof window.renderRail === 'function') window.renderRail();
         if (typeof window.renderLegend === 'function') window.renderLegend();
@@ -5767,7 +5863,7 @@
           isLightSel = true;
         }
       }
-      var is3DOn = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
+      var is3DOn = isAny3DViewOn();
       if (is3DOn && this.editor && furnId) {
         this.editor.selected = [{ type: isLightSel ? 'light' : 'furniture', id: furnId }];
         if (typeof this.renderInspector === 'function') {
@@ -5917,34 +6013,10 @@
       };
 
       var fId = 'f_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 4);
-      var cX = 2000, cY = 2000;
+      var cX = (preset.pos && isFinite(preset.pos.x)) ? Math.round(preset.pos.x) : 2000;
+      var cY = (preset.pos && isFinite(preset.pos.y)) ? Math.round(preset.pos.y) : 2000;
       var matchedRoomId = null;
-
-      if (plan.rooms && plan.rooms.length > 0) {
-        var rm = plan.rooms[0];
-        if (root.OrbixCore && root.OrbixCore.Vec2 && rm.polygon && rm.polygon.length >= 3) {
-          var cent = root.OrbixCore.Vec2.polygonCentroid(rm.polygon);
-          cX = cent.x;
-          cY = cent.y;
-          matchedRoomId = rm.id;
-        }
-      } else if (plan.walls && plan.walls.length > 0) {
-        var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-        plan.walls.forEach(function (w) {
-          minX = Math.min(minX, w.start.x, w.end.x);
-          maxX = Math.max(maxX, w.start.x, w.end.x);
-          minY = Math.min(minY, w.start.y, w.end.y);
-          maxY = Math.max(maxY, w.start.y, w.end.y);
-        });
-        cX = (minX + maxX) / 2;
-        cY = (minY + maxY) / 2;
-      }
-
-      // Offset if units already exist so they don't stack
-      if (plan.furniture.length > 0) {
-        var offsetCount = plan.furniture.length % 5;
-        cX += (offsetCount * 300);
-      }
+      var hasExplicitPos = !!(preset.pos && isFinite(preset.pos.x) && isFinite(preset.pos.y));
 
       var pCat = (preset.category || '').toLowerCase();
       var pNm = (preset.name || '').toLowerCase();
@@ -5958,6 +6030,223 @@
       var defElev = isLoft ? 2100 : (isOpenBox ? 1500 : (isSpice ? 1350 : (isWall ? 1500 : 0)));
       var initElev = (preset.elevation !== undefined && preset.elevation !== null && parseFloat(preset.elevation) > 0) ?
         parseFloat(preset.elevation) : defElev;
+      var initDims = Object.assign({ W: 1200, H: isLoft ? 400 : (isWall ? 600 : 2100), D: isWall ? 350 : 600 }, preset.dimensions || {});
+      var initRotY = (preset.rotY !== undefined && isFinite(preset.rotY)) ? parseFloat(preset.rotY) : 0;
+
+      if (!hasExplicitPos) {
+        if (plan.rooms && plan.rooms.length > 0) {
+          var rm = plan.rooms[0];
+          if (root.OrbixCore && root.OrbixCore.Vec2 && rm.polygon && rm.polygon.length >= 3) {
+            var cent = root.OrbixCore.Vec2.polygonCentroid(rm.polygon);
+            cX = cent.x;
+            cY = cent.y;
+            matchedRoomId = rm.id;
+          }
+        } else if (plan.walls && plan.walls.length > 0) {
+          var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+          plan.walls.forEach(function (w) {
+            minX = Math.min(minX, w.start.x, w.end.x);
+            maxX = Math.max(maxX, w.start.x, w.end.x);
+            minY = Math.min(minY, w.start.y, w.end.y);
+            maxY = Math.max(maxY, w.start.y, w.end.y);
+          });
+          cX = (minX + maxX) / 2;
+          cY = (minY + maxY) / 2;
+        }
+      }
+
+      var tempFurn = {
+        id: fId,
+        name: preset.name || 'Modular Unit',
+        category: preset.category || (isLoft ? 'loft' : (isWall ? 'kitchen_wall' : 'wardrobe')),
+        catalogItemId: preset.id || preset.code || null,
+        costCategory: preset.costCategory || null,
+        elevation: initElev,
+        pos: { x: cX, y: cY, z: initElev },
+        rotY: initRotY,
+        dimensions: initDims
+      };
+
+      var selfRef = this;
+      var runSnapForPlacement = function (candPt, candRot) {
+        if (!selfRef.editor || typeof selfRef.editor.snapFurniture !== 'function') {
+          return { pos: candPt, rotY: candRot, wallId: null };
+        }
+        var ed = selfRef.editor;
+        var prevFree = ed.forceFreePlacement;
+        var prevMode = ed.furnitureSnapMode;
+        var prevShift = ed.isShiftDown;
+        var finalPt = { x: candPt.x, y: candPt.y };
+        var finalRot = candRot;
+        var snapWallId = null;
+        if (!prevFree && prevMode !== 'free') {
+          ed.forceFreePlacement = false;
+          ed.isShiftDown = false;
+          if (prevMode === 'wall') ed.furnitureSnapMode = 'auto';
+          try {
+            var sr = ed.snapFurniture(tempFurn, finalPt, finalRot);
+            if (sr && sr.pos && isFinite(sr.pos.x) && isFinite(sr.pos.y)) {
+              finalPt = { x: Math.round(sr.pos.x), y: Math.round(sr.pos.y) };
+              if (sr.rotY !== undefined && isFinite(sr.rotY)) finalRot = sr.rotY;
+              if (sr.wall && sr.wall.id) snapWallId = sr.wall.id;
+            }
+          } finally {
+            ed.forceFreePlacement = prevFree;
+            ed.furnitureSnapMode = prevMode;
+            ed.isShiftDown = prevShift;
+          }
+        }
+        return { pos: finalPt, rotY: finalRot, wallId: snapWallId };
+      };
+
+      var fitsCleanly = function (candPt, candRot) {
+        var checkFn = Object.assign({}, tempFurn, {
+          pos: { x: candPt.x, y: candPt.y, z: initElev },
+          rotY: candRot
+        });
+        if (plan.rooms && plan.rooms.length > 0 && Core && Core.Vec2 && typeof Core.Vec2.pointInPolygon === 'function') {
+          var inAnyRoom = plan.rooms.some(function (r) { return r && r.polygon && r.polygon.length >= 3 && Core.Vec2.pointInPolygon(candPt, r.polygon); });
+          if (!inAnyRoom) return false;
+        }
+        if (Core && typeof Core.checkPlacementOverlap === 'function') {
+          return !Core.checkPlacementOverlap(checkFn, plan, fId).hasOverlap;
+        }
+        return true;
+      };
+
+      var trySideBySideFromAnchor = function (anchor) {
+        if (!anchor || !anchor.pos) return null;
+        var aRot = anchor.rotY || 0;
+        var aDims = anchor.dimensions || { W: 600, H: 850, D: 600 };
+        var ux = Math.cos(aRot), uy = Math.sin(aRot);
+        var vx = -Math.sin(aRot), vy = Math.cos(aRot);
+        var aW = aDims.W || 600;
+        var aD = aDims.D || 600;
+        var nW = initDims.W || 600;
+        var nD = initDims.D || 600;
+        // Align back edges flush along anchor's local wall-normal axis
+        var backOffset = (nD - aD) * 0.5;
+        var baseBx = anchor.pos.x + vx * backOffset;
+        var baseBy = anchor.pos.y + vy * backOffset;
+        var dirs = [1, -1];
+        for (var di = 0; di < dirs.length; di++) {
+          var dir = dirs[di];
+          var stepDist = (aW + nW) * 0.5;
+          for (var hop = 0; hop < 8; hop++) {
+            var rawCand = { x: Math.round(baseBx + ux * dir * stepDist), y: Math.round(baseBy + uy * dir * stepDist) };
+            var snapped = runSnapForPlacement(rawCand, aRot);
+            if (fitsCleanly(snapped.pos, snapped.rotY)) {
+              return snapped;
+            }
+            // Jump past blocking neighboring unit along the same row/wall
+            var probeObj = Object.assign({}, tempFurn, { pos: { x: rawCand.x, y: rawCand.y, z: initElev }, rotY: aRot });
+            var ov = (Core && typeof Core.checkPlacementOverlap === 'function') ? Core.checkPlacementOverlap(probeObj, plan, fId) : { hasOverlap: false };
+            if (ov && ov.hasOverlap && ov.type === 'furniture' && ov.target && ov.target.pos && ov.target.dimensions) {
+              var otherU = ov.target;
+              var relAlong = (otherU.pos.x - baseBx) * ux + (otherU.pos.y - baseBy) * uy;
+              stepDist = (relAlong * dir) + ((otherU.dimensions.W || 600) + nW) * 0.5;
+            } else {
+              break;
+            }
+          }
+        }
+        return null;
+      };
+
+      var resolvedWallId = null;
+      var regularUnits = (plan.furniture || []).filter(function (fu) {
+        return fu && !fu.isDecor && fu.category !== 'decor' && fu.category !== 'appliance_decor' && !fu.excludeFromPricing;
+      });
+
+      if (hasExplicitPos) {
+        // Explicit click in 3D: if user clicked directly onto an existing cabinet, place flush beside it!
+        var clickedAnchor = null;
+        if (preset.targetFurnId) {
+          clickedAnchor = regularUnits.find(function (fu) { return fu.id === preset.targetFurnId; }) || null;
+        }
+        var sidePlacedOk = false;
+        if (clickedAnchor) {
+          var sideSnap = trySideBySideFromAnchor(clickedAnchor);
+          if (sideSnap) {
+            cX = sideSnap.pos.x;
+            cY = sideSnap.pos.y;
+            initRotY = sideSnap.rotY;
+            resolvedWallId = sideSnap.wallId;
+            sidePlacedOk = true;
+          }
+        }
+        if (!sidePlacedOk) {
+          var expSnap = runSnapForPlacement({ x: cX, y: cY }, initRotY);
+          cX = expSnap.pos.x;
+          cY = expSnap.pos.y;
+          initRotY = expSnap.rotY;
+          resolvedWallId = expSnap.wallId;
+        }
+      } else {
+        // Auto-spawn next unit in 3D: chain cleanly side-by-side next to selected or latest unit, or first free wall
+        var selectedId = (this.editor && Array.isArray(this.editor.selected) && this.editor.selected[0] && this.editor.selected[0].type === 'furniture')
+          ? this.editor.selected[0].id
+          : null;
+        var selectedUnit = selectedId ? regularUnits.find(function (fu) { return fu.id === selectedId; }) : null;
+        var bandMatches = regularUnits.filter(function (fu) {
+          var fE = parseFloat(fu.elevation || 0);
+          return Math.abs(fE - initElev) < 450;
+        });
+        var anchorCand = selectedUnit || (bandMatches.length ? bandMatches[bandMatches.length - 1] : (regularUnits.length ? regularUnits[regularUnits.length - 1] : null));
+        var placedAdj = anchorCand ? trySideBySideFromAnchor(anchorCand) : null;
+        if (placedAdj) {
+          cX = placedAdj.pos.x;
+          cY = placedAdj.pos.y;
+          initRotY = placedAdj.rotY;
+          resolvedWallId = placedAdj.wallId;
+        } else if (Array.isArray(plan.walls) && plan.walls.length > 0) {
+          // Place cleanly against the first available room wall segment if no side-by-side anchor fits
+          var placedOnWall = false;
+          for (var wi = 0; wi < plan.walls.length && !placedOnWall; wi++) {
+            var w = plan.walls[wi];
+            if (!w || !w.start || !w.end || w.isDivider) continue;
+            var wdx = w.end.x - w.start.x, wdy = w.end.y - w.start.y;
+            var wlen = Math.hypot(wdx, wdy);
+            if (wlen < (initDims.W || 600)) continue;
+            var wux = wdx / wlen, wuy = wdy / wlen;
+            var wnx = -wuy, wny = wux;
+            var wHalfT = (w.thickness || 150) * 0.5;
+            var sideOrder = [1, -1];
+            for (var si = 0; si < sideOrder.length && !placedOnWall; si++) {
+              var sSign = sideOrder[si];
+              var offDist = wHalfT + (initDims.D || 600) * 0.5;
+              var probePt = {
+                x: Math.round((w.start.x + w.end.x) * 0.5 + wnx * sSign * offDist),
+                y: Math.round((w.start.y + w.end.y) * 0.5 + wny * sSign * offDist)
+              };
+              var wSnap = runSnapForPlacement(probePt, Math.atan2(wuy, wux));
+              if (fitsCleanly(wSnap.pos, wSnap.rotY)) {
+                cX = wSnap.pos.x;
+                cY = wSnap.pos.y;
+                initRotY = wSnap.rotY;
+                resolvedWallId = wSnap.wallId || w.id;
+                placedOnWall = true;
+              }
+            }
+          }
+          if (!placedOnWall && regularUnits.length > 0) {
+            cX = Math.round(cX + ((regularUnits.length % 5) * 300));
+          }
+        } else if (regularUnits.length > 0) {
+          cX = Math.round(cX + ((regularUnits.length % 5) * (initDims.W || 600)));
+        }
+      }
+
+      if (Array.isArray(plan.rooms) && root.OrbixCore && root.OrbixCore.Vec2) {
+        matchedRoomId = null;
+        for (var rmi = 0; rmi < plan.rooms.length; rmi++) {
+          var rCand = plan.rooms[rmi];
+          if (rCand && rCand.polygon && root.OrbixCore.Vec2.pointInPolygon({ x: cX, y: cY }, rCand.polygon)) {
+            matchedRoomId = rCand.id;
+            break;
+          }
+        }
+      }
 
       var newFurn = Core.createFurniturePlacement({
         id: fId,
@@ -5967,10 +6256,11 @@
         modelType: preset.modelType || null,
         costCategory: preset.costCategory || null,
         roomId: matchedRoomId,
+        wallId: resolvedWallId,
         elevation: initElev,
         pos: { x: cX, y: cY, z: initElev },
-        rotY: 0,
-        dimensions: Object.assign({ W: 1200, H: isLoft ? 400 : (isWall ? 600 : 2100), D: isWall ? 350 : 600 }, preset.dimensions || {}),
+        rotY: initRotY,
+        dimensions: initDims,
         unitConfig: Object.assign({
           shutters: isWall ? 2 : 2,
           handle: 'bar',
@@ -6011,6 +6301,7 @@
       if (typeof window.showToast === 'function') {
         window.showToast('Placed ' + newFurn.name + ' in 3D room');
       }
+      return newFurn;
     },
 
     openPlaceUnitModal3D: function () {
@@ -6566,18 +6857,22 @@
       };
 
       var fId = 'decor_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 4);
-      var cX = 2200, cY = 2200;
+      var hasExplicitDPos = !!(preset.pos && isFinite(preset.pos.x) && isFinite(preset.pos.y));
+      var cX = hasExplicitDPos ? Math.round(preset.pos.x) : 2200;
+      var cY = hasExplicitDPos ? Math.round(preset.pos.y) : 2200;
 
-      // Center in room or canvas
-      var planRooms = plan.rooms || (this.editor && this.editor.project && this.editor.project.plan && this.editor.project.plan.rooms) || [];
-      if (planRooms.length > 0) {
-        var firstRoom = planRooms[0];
-        if (firstRoom.polygon && firstRoom.polygon.length > 0) {
-          var pts = firstRoom.polygon;
-          var sx = 0, sy = 0;
-          for (var p = 0; p < pts.length; p++) { sx += pts[p].x; sy += pts[p].y; }
-          cX = Math.round((sx / pts.length) / 50) * 50;
-          cY = Math.round((sy / pts.length) / 50) * 50;
+      // Center in room or canvas if explicit 3D click pos was not provided
+      if (!hasExplicitDPos) {
+        var planRooms = plan.rooms || (this.editor && this.editor.project && this.editor.project.plan && this.editor.project.plan.rooms) || [];
+        if (planRooms.length > 0) {
+          var firstRoom = planRooms[0];
+          if (firstRoom.polygon && firstRoom.polygon.length > 0) {
+            var pts = firstRoom.polygon;
+            var sx = 0, sy = 0;
+            for (var p = 0; p < pts.length; p++) { sx += pts[p].x; sy += pts[p].y; }
+            cX = Math.round((sx / pts.length) / 50) * 50;
+            cY = Math.round((sy / pts.length) / 50) * 50;
+          }
         }
       }
 
@@ -6712,7 +7007,7 @@
         b.classList.toggle('is-active', b.dataset.tool === 'select');
       });
 
-      var isDesignActive = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
+      var isDesignActive = isAny3DViewOn();
       if (isDesignActive) {
         if (this.archRenderer && this.archRenderer.group && typeof this.archRenderer.addOrUpdateFurnitureMesh === 'function') {
           this.archRenderer.addOrUpdateFurnitureMesh(newDecor);
@@ -8534,7 +8829,7 @@
         closeModal();
 
         // Check if currently viewing 3D Studio
-        var is3DView = document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
+        var is3DView = isAny3DViewOn();
         if (is3DView && typeof self.placeModularUnitIn3D === 'function') {
           self.placeModularUnitIn3D({
             name: item.name,
@@ -10839,7 +11134,7 @@
       var scene = gl.getScene ? gl.getScene() : null;
       if (!scene) return;
 
-      var isDesignActive = (typeof document !== 'undefined') && document.getElementById('view-design') && document.getElementById('view-design').classList.contains('is-on');
+      var isDesignActive = isAny3DViewOn();
       if (!isDesignActive) {
         if (targetFurnId) {
           if (!this._dirtyFurnIds) this._dirtyFurnIds = new Set();

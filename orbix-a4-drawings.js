@@ -741,25 +741,32 @@
 
       // 1. Inspect window.OrbixProjects for active project record
       var activeRecord = null;
+      var actId = '';
       if (typeof window !== 'undefined' && window.OrbixProjects) {
         var op = window.OrbixProjects;
-        var actId = op.activeProjectId || (typeof localStorage !== 'undefined' && localStorage.getItem('orbix_active_project_id'));
+        actId = String(op.activeProjectId || (typeof localStorage !== 'undefined' && localStorage.getItem('orbix_active_project_id')) || '');
         if (actId && Array.isArray(op.projects)) {
           activeRecord = op.projects.find(function (p) {
-            return String(p.id) === String(actId);
+            return String(p.id) === actId;
           });
         }
+      }
+      if (!actId && proj) {
+        actId = String(proj._projectId || (proj.meta && proj.meta.id) || proj.id || '');
       }
 
       if (activeRecord) {
         proj = proj || activeRecord;
         var pDet = (activeRecord.data && activeRecord.data.details) || activeRecord.details || {};
-        if (activeRecord.client || pDet.clientName) this.meta.client = activeRecord.client || pDet.clientName;
-        if (activeRecord.name || activeRecord.title || pDet.siteAddress || activeRecord.location) {
-          this.meta.site = activeRecord.name || activeRecord.title || pDet.siteAddress || activeRecord.location;
-        }
-        if (activeRecord.code || activeRecord.cp_code || pDet.cpCode) this.meta.prCode = activeRecord.code || activeRecord.cp_code || pDet.cpCode;
-        if (activeRecord.bh_name || pDet.bhName || pDet.designerName) this.meta.designer = activeRecord.bh_name || pDet.bhName || pDet.designerName;
+        this.meta.client = activeRecord.client || pDet.clientName || ((proj && proj.meta && proj.meta.clientName) || 'CLIENT');
+        this.meta.site = activeRecord.name || activeRecord.title || pDet.siteAddress || activeRecord.location || ((proj && proj.meta && proj.meta.title) || 'SITE');
+        this.meta.prCode = activeRecord.code || activeRecord.cp_code || pDet.cpCode || pDet.quoteId || '';
+        this.meta.designer = activeRecord.bh_name || pDet.bhName || pDet.designerName || '';
+      } else if (proj && proj.meta) {
+        if (proj.meta.clientName) this.meta.client = proj.meta.clientName;
+        if (proj.meta.title) this.meta.site = proj.meta.title;
+        if (proj.meta.cpCode || proj.meta.quoteId) this.meta.prCode = proj.meta.cpCode || proj.meta.quoteId;
+        if (proj.meta.designerName) this.meta.designer = proj.meta.designerName;
       }
 
       if (ui && typeof ui.getPlan === 'function') {
@@ -768,15 +775,23 @@
 
       if (!plan && proj) {
         plan = (proj.data && proj.data.plan) || proj.plan || proj;
-        while (plan && plan.plan && (plan.plan.walls || plan.plan.furniture || plan.plan.rooms || plan.plan.plan)) {
-          plan = plan.plan;
+        while (plan && plan.plan && (plan.plan.walls || plan.plan.furniture || plan.plan.rooms || plan.plan.floorsData || plan.plan.plan)) {
+          if (!plan.walls && !plan.furniture && !plan.floorsData) {
+            plan = plan.plan;
+          } else {
+            break;
+          }
         }
       }
 
       if (!plan && activeRecord && activeRecord.data && activeRecord.data.plan) {
         plan = activeRecord.data.plan;
-        while (plan && plan.plan && (plan.plan.walls || plan.plan.furniture || plan.plan.rooms || plan.plan.plan)) {
-          plan = plan.plan;
+        while (plan && plan.plan && (plan.plan.walls || plan.plan.furniture || plan.plan.rooms || plan.plan.floorsData || plan.plan.plan)) {
+          if (!plan.walls && !plan.furniture && !plan.floorsData) {
+            plan = plan.plan;
+          } else {
+            break;
+          }
         }
       }
 
@@ -785,27 +800,60 @@
           var raw = localStorage.getItem('orbix_working_project_draft');
           if (raw) {
             var draftObj = JSON.parse(raw);
-            if (!plan || (!plan.walls && !plan.furniture)) {
+            var draftPid = String((draftObj && draftObj.projectId) || '');
+            var matchesActive = (!actId && !draftPid) || (actId && draftPid && draftPid === actId);
+            if (matchesActive && (!plan || (!plan.walls && !plan.furniture && !plan.floorsData))) {
               plan = (draftObj && draftObj.plan) || draftObj;
-              if (plan && plan.plan) plan = plan.plan;
+              if (plan && plan.plan && !plan.walls && !plan.furniture) plan = plan.plan;
             }
           }
         } catch (_) {}
       }
 
       plan = plan || {};
-      var walls = plan.walls || [];
-      var openings = plan.openings || [];
-      var rooms = plan.rooms || [];
-      var furniture = plan.furniture || [];
+      var walls = (plan.walls || []).slice();
+      var openings = (plan.openings || []).slice();
+      var rooms = (plan.rooms || []).slice();
+      var furniture = (plan.furniture || []).slice();
 
       // Check editor project if plan had no walls or furniture
       if ((!walls.length || !furniture.length) && ui && ui.editor && ui.editor.project && ui.editor.project.plan) {
         var ep = ui.editor.project.plan;
-        if (!walls.length && ep.walls && ep.walls.length) walls = ep.walls;
-        if (!openings.length && ep.openings && ep.openings.length) openings = ep.openings;
-        if (!rooms.length && ep.rooms && ep.rooms.length) rooms = ep.rooms;
-        if (!furniture.length && ep.furniture && ep.furniture.length) furniture = ep.furniture;
+        if (!walls.length && ep.walls && ep.walls.length) walls = ep.walls.slice();
+        if (!openings.length && ep.openings && ep.openings.length) openings = ep.openings.slice();
+        if (!rooms.length && ep.rooms && ep.rooms.length) rooms = ep.rooms.slice();
+        if (!furniture.length && ep.furniture && ep.furniture.length) furniture = ep.furniture.slice();
+      }
+
+      // Multi-floor support: aggregate units from all floorsData floors and fall back to a populated floor if active floor is blank
+      if (plan.floorsData && typeof plan.floorsData === 'object') {
+        var seenFurnIds = {};
+        furniture.forEach(function (it) { if (it && it.id) seenFurnIds[String(it.id)] = true; });
+        var floorKeys = Array.isArray(plan.floors) && plan.floors.length
+          ? plan.floors.map(function (fl) { return fl && fl.id; }).filter(Boolean)
+          : Object.keys(plan.floorsData);
+        Object.keys(plan.floorsData).forEach(function (k) {
+          if (floorKeys.indexOf(k) === -1) floorKeys.push(k);
+        });
+        for (var fkIdx = 0; fkIdx < floorKeys.length; fkIdx++) {
+          var fk = floorKeys[fkIdx];
+          var fd = plan.floorsData[fk];
+          if (!fd || typeof fd !== 'object') continue;
+          if (!walls.length && Array.isArray(fd.walls) && fd.walls.length) {
+            walls = fd.walls.slice();
+            openings = Array.isArray(fd.openings) ? fd.openings.slice() : openings;
+            rooms = Array.isArray(fd.rooms) ? fd.rooms.slice() : rooms;
+          }
+          if (Array.isArray(fd.furniture)) {
+            fd.furniture.forEach(function (fItem) {
+              if (!fItem) return;
+              if (!fItem.id || !seenFurnIds[String(fItem.id)]) {
+                if (fItem.id) seenFurnIds[String(fItem.id)] = true;
+                furniture.push(fItem);
+              }
+            });
+          }
+        }
       }
 
       // Check activeRecord data.units or activeRecord.units
@@ -816,13 +864,15 @@
         rawUnits = activeRecord.units;
       }
 
-      // Check localStorage draft units
+      // Check localStorage draft units ONLY if it belongs to the same active project
       if (typeof localStorage !== 'undefined') {
         try {
           var draftRaw = localStorage.getItem('orbix_working_project_draft');
           if (draftRaw) {
             var draftParsed = JSON.parse(draftRaw);
-            if (draftParsed && Array.isArray(draftParsed.units) && draftParsed.units.length > 0) {
+            var dPid = String((draftParsed && draftParsed.projectId) || '');
+            var draftBelongs = (!actId && !dPid) || (actId && dPid && dPid === actId);
+            if (draftBelongs && draftParsed && Array.isArray(draftParsed.units) && draftParsed.units.length > 0) {
               if (!rawUnits || draftParsed.units.length > rawUnits.length) {
                 rawUnits = draftParsed.units;
               }
@@ -831,10 +881,13 @@
         } catch (_) {}
       }
 
-      // Check window.S.units
+      // Check window.S.units ONLY if window.S belongs to active project or has items
       if (typeof window !== 'undefined' && window.S && Array.isArray(window.S.units) && window.S.units.length > 0) {
-        if (!rawUnits || window.S.units.length >= rawUnits.length) {
-          rawUnits = window.S.units;
+        var inMemId = proj ? String(proj._projectId || (proj.meta && proj.meta.id) || proj.id || '') : '';
+        if (!actId || !inMemId || actId === inMemId) {
+          if (!rawUnits || window.S.units.length >= rawUnits.length) {
+            rawUnits = window.S.units;
+          }
         }
       }
 

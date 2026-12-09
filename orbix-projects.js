@@ -45,6 +45,7 @@
       'login': '/login',
       'plan': '/2d-plan',
       'design': '/3d-studio',
+      'prod3d': '/production-3d',
       'boq': '/pricing',
       'quote': '/quote',
       'quote-history': '/quote-history',
@@ -60,7 +61,7 @@
       'users': '/users'
     },
 
-    EMPLOYEE_ALLOWED: ['home', 'plan', 'design', 'elev', 'boq', 'quote-history'],
+    EMPLOYEE_ALLOWED: ['home', 'plan', 'design', 'prod3d', 'elev', 'boq', 'quote-history'],
 
     initialTargetView: (function () {
       var rawPath = (window.location.pathname || '').toLowerCase();
@@ -79,6 +80,9 @@
         '/3d studio': 'design',
         '/3d%20studio': 'design',
         '/design': 'design',
+        '/production-3d': 'prod3d',
+        '/production3d': 'prod3d',
+        '/prod3d': 'prod3d',
         '/pricing': 'boq',
         '/boq': 'boq',
         '/quote': 'quote',
@@ -979,7 +983,7 @@
     },
 
     getAllowedViews: function () {
-      var views = ['home', 'plan', 'design', 'elev', 'boq', 'quote-history'];
+      var views = ['home', 'plan', 'design', 'prod3d', 'elev', 'boq', 'quote-history'];
       if (this.isPrimaryLogsAdmin()) {
         views.push('logs');
       }
@@ -1030,40 +1034,82 @@
     },
 
     logout: function () {
+      var self = this;
+      var finishLogout = function () {
+        try {
+          OrbixProjects.apiFetch('/api/logout', { method: 'POST' }).catch(function () { });
+        } catch (_) { }
+        self.clearAuthStorage();
+        self.currentUser = null;
+        self.activeProjectId = null;
+        self.projects = [];
+        self._saveInFlight = false;
+        self._saveQueued = null;
+        self._saveDebounce = null;
+        self._isAwaitingHydration = false;
+        self._dirtyProjectId = null;
+        self._hasUnsavedChanges = false;
+        self._hasPendingOfflineSave = false;
+        self._cloudSyncPaused = false;
+        self._isUnauthorized = false;
+        if (window.OrbixLogs && typeof window.OrbixLogs.reset === 'function') {
+          window.OrbixLogs.reset();
+        }
+        var logsTab = document.getElementById('vtab-logs');
+        if (logsTab) {
+          logsTab.style.display = 'none';
+          logsTab.setAttribute('hidden', '');
+        }
+        if (window.OrbixUI) {
+          if (window.OrbixUI._autoSaveTimer) {
+            clearTimeout(window.OrbixUI._autoSaveTimer);
+            window.OrbixUI._autoSaveTimer = null;
+          }
+          window.OrbixUI._lastRendered3DProjId = null;
+          window.OrbixUI._3dDirty = true;
+          window.OrbixUI._structureDirty = true;
+          if (typeof window.OrbixUI.resetProject === 'function') {
+            window.OrbixUI.resetProject('New Project', { skipAutoSave: true, skipLocalSave: true });
+          }
+        }
+        if (window.S) {
+          window.S.units = [];
+          window.S.active = 0;
+          if (typeof renderRail === 'function') renderRail();
+          if (typeof buildScene === 'function') buildScene();
+        }
+        self.closeModal('userModal');
+        self.closeModal('loginModal');
+        self.closeModal('editUserModal');
+        self.showLogin();
+        if (OrbixRouter) {
+          OrbixRouter.updateUrl('login', false);
+        }
+        if (typeof showToast === 'function') {
+          showToast('Logged out of session.');
+        }
+      };
+
+      // Flush any unsaved or debounced edits to PostgreSQL BEFORE invalidating the session cookie!
       try {
-        OrbixProjects.apiFetch('/api/logout', { method: 'POST' }).catch(function () { });
+        if (window.OrbixUI && window.OrbixUI._autoSaveTimer) {
+          clearTimeout(window.OrbixUI._autoSaveTimer);
+          window.OrbixUI._autoSaveTimer = null;
+          this.markProjectDirty(this.activeProjectId);
+        }
+        if (this.currentUser && this.activeProjectId && (this._hasUnsavedChanges || this._saveDebounce || this._hasPendingOfflineSave)) {
+          var flushPromise = this.flushImmediateSave({ awaitSync: true });
+          if (flushPromise && typeof flushPromise.then === 'function') {
+            var timedOut = false;
+            var timerPromise = new Promise(function (resolve) {
+              setTimeout(function () { timedOut = true; resolve(); }, 1500);
+            });
+            Promise.race([flushPromise, timerPromise]).then(finishLogout, finishLogout);
+            return;
+          }
+        }
       } catch (_) { }
-      this.clearAuthStorage();
-      this.currentUser = null;
-      this.activeProjectId = null;
-      this.projects = [];
-      if (window.OrbixLogs && typeof window.OrbixLogs.reset === 'function') {
-        window.OrbixLogs.reset();
-      }
-      var logsTab = document.getElementById('vtab-logs');
-      if (logsTab) {
-        logsTab.style.display = 'none';
-        logsTab.setAttribute('hidden', '');
-      }
-      if (window.OrbixUI && typeof window.OrbixUI.resetProject === 'function') {
-        window.OrbixUI.resetProject('New Project');
-      }
-      if (window.S) {
-        window.S.units = [];
-        window.S.active = 0;
-        if (typeof renderRail === 'function') renderRail();
-        if (typeof buildScene === 'function') buildScene();
-      }
-      this.closeModal('userModal');
-      this.closeModal('loginModal');
-      this.closeModal('editUserModal');
-      this.showLogin();
-      if (OrbixRouter) {
-        OrbixRouter.updateUrl('login', false);
-      }
-      if (typeof showToast === 'function') {
-        showToast('Logged out of session.');
-      }
+      finishLogout();
     },
 
     setCurrentUser: function (user, expiresAt) {
@@ -2595,7 +2641,9 @@
       var prevId = this.activeProjectId;
       var inMemProj = (window.OrbixUI && window.OrbixUI.project) ? window.OrbixUI.project : null;
       var inMemId = inMemProj ? String(inMemProj._projectId || (inMemProj.meta && inMemProj.meta.id) || inMemProj.id || '') : '';
-      if (prevId && id && String(prevId) === String(id) && inMemId === String(id) && !this._isAwaitingHydration && (!idOrProj || typeof idOrProj === 'string' || !idOrProj.forceReload)) {
+      var inMemOpenStats = (prevId && id && String(prevId) === String(id) && inMemId === String(id)) ? this._countPlanElements(inMemProj) : { total: 0 };
+      var isSummaryProj = !!(project && project.data && project.data._isSummary);
+      if (prevId && id && String(prevId) === String(id) && inMemId === String(id) && !this._isAwaitingHydration && !isSummaryProj && inMemOpenStats.total > 0 && (!idOrProj || typeof idOrProj === 'string' || !idOrProj.forceReload)) {
         if (switchView !== false) {
           try {
             if (typeof window.setView === 'function') {
@@ -2646,8 +2694,11 @@
         }
       }
 
+      if (project && typeof project.data === 'string') {
+        try { project.data = JSON.parse(project.data); } catch (_) { }
+      }
       var cachedStats = this._countPlanElements(project);
-      var hasCachedPlan = !!(project && project.data && project.data.plan && (cachedStats.total > 0 || (project.data.plan.plan && Array.isArray(project.data.plan.plan.walls))));
+      var hasCachedPlan = !!(project && project.data && !project.data._isSummary && project.data.plan && (cachedStats.total > 0 || (project.data.plan.plan && Array.isArray(project.data.plan.plan.walls))));
       this._isAwaitingHydration = !hasCachedPlan;
 
       // 1. Immediately switch view and load workspace without waiting for async API!
@@ -2752,6 +2803,9 @@
         }
       } catch (e) { }
 
+      if (project && typeof project.data === 'string') {
+        try { project.data = JSON.parse(project.data); } catch (_) { }
+      }
       var planToLoad = null;
       var serverStats = self._countPlanElements(project);
       var serverUpdatedMs = Math.max(
@@ -2763,11 +2817,15 @@
       var inMemProj = (window.OrbixUI && window.OrbixUI.project) ? window.OrbixUI.project : null;
       var inMemId = inMemProj ? String(inMemProj._projectId || (inMemProj.meta && inMemProj.meta.id) || inMemProj.id || '') : '';
       var inMemSameProj = !!(activeId && inMemId && inMemId === String(activeId));
-      var inMemStats = inMemSameProj ? self._countPlanElements(inMemProj) : { walls: 0, furniture: 0, total: 0, lastModified: 0 };
+      var inMemStats = inMemSameProj ? self._countPlanElements(inMemProj) : { walls: 0, furniture: 0, openings: 0, stairs: 0, total: 0, lastModified: 0 };
 
-      // On background hydration, if in-memory workspace is already identical to or richer than incoming server snapshot,
-      // preserve in-memory work and only sync authoritative metadata without reloading scene or repeating logs!
-      if (loadOpts.isHydration && inMemSameProj && inMemStats.total > 0 && inMemStats.total >= serverStats.total) {
+      // On background hydration, preserve in-memory work ONLY if it has all walls, units, openings & stairs (>= server)
+      if (loadOpts.isHydration && inMemSameProj && inMemStats.total > 0 &&
+        inMemStats.walls >= serverStats.walls &&
+        inMemStats.furniture >= serverStats.furniture &&
+        inMemStats.openings >= serverStats.openings &&
+        inMemStats.stairs >= serverStats.stairs &&
+        inMemStats.total >= serverStats.total) {
         if (window.OrbixUI && window.OrbixUI.project && window.OrbixUI.project.meta) {
           var curMeta = window.OrbixUI.project.meta;
           if (project.title || project.name) curMeta.title = project.title || project.name;
@@ -2790,13 +2848,15 @@
             var localNewer = !!(localModMs > 0 && (!serverUpdatedMs || localModMs > serverUpdatedMs));
             var serverEmptyButLocalHasWork = !!(serverStats.total === 0 && localStats.total > 0);
             var serverMissingWalls = !!(serverStats.walls === 0 && localStats.walls > 0 && (!serverUpdatedMs || localModMs >= serverUpdatedMs));
+            var hasUnsyncedLocalDirty = !!(self._dirtyProjectId === String(activeId) && (self._hasUnsavedChanges || self._hasPendingOfflineSave));
 
-            // CRITICAL: NEVER overwrite rich server work (e.g. 27 units or walls) with an empty local draft!
+            // CRITICAL: NEVER overwrite richer server work (walls, units or decors) with an empty or partial local draft!
             var serverHasRichWorkButLocalEmpty = (serverStats.total > 0 && localStats.total === 0) ||
               (serverStats.furniture > 0 && localStats.furniture === 0) ||
               (serverStats.walls > 0 && localStats.walls === 0);
+            var serverHasMoreWork = !hasUnsyncedLocalDirty && (serverStats.furniture > localStats.furniture || serverStats.walls > localStats.walls);
 
-            if (!serverHasRichWorkButLocalEmpty && (localNewer || serverEmptyButLocalHasWork || serverMissingWalls)) {
+            if (!serverHasRichWorkButLocalEmpty && !serverHasMoreWork && (localNewer || serverEmptyButLocalHasWork || serverMissingWalls)) {
               planToLoad = parsedLocal;
               self._isAwaitingHydration = false;
               if (!loadOpts.isHydration || !inMemSameProj || inMemStats.total !== localStats.total) {
@@ -2811,14 +2871,14 @@
       if (!planToLoad && inMemSameProj && inMemStats.total > 0) {
         var inMemNewer = !!(inMemStats.lastModified > 0 && (!serverUpdatedMs || inMemStats.lastModified >= serverUpdatedMs));
         var inMemRicher = (inMemStats.total >= serverStats.total && inMemStats.walls >= serverStats.walls && inMemStats.furniture >= serverStats.furniture);
-        if (inMemNewer || (serverStats.total === 0 && inMemStats.total > 0) || (loadOpts.isHydration && inMemRicher && inMemStats.lastModified > 0)) {
+        if ((inMemNewer && inMemRicher) || (serverStats.total === 0 && inMemStats.total > 0) || (loadOpts.isHydration && inMemRicher && inMemStats.lastModified > 0)) {
           planToLoad = inMemProj;
           console.log('[Orbix Studio] Preserved same-project in-memory work (' + inMemStats.walls + ' walls, ' + inMemStats.furniture + ' units).');
         }
       }
 
       if (!planToLoad) {
-        if (project.data && project.data.plan && (project.data.plan.plan || project.data.plan.walls || project.data.plan.furniture)) {
+        if (project.data && project.data.plan && (project.data.plan.plan || project.data.plan.walls || project.data.plan.furniture || project.data.plan.floorsData || project.data.plan.rooms || project.data.plan.lights)) {
           try {
             planToLoad = JSON.parse(JSON.stringify(project.data.plan));
           } catch (e) {
@@ -2968,14 +3028,24 @@
         window.S.active = 0;
       }
 
-      // 3. Build 3D Studio scene, render architecture & frame camera
+      // 3. Build 3D Studio scene, render architecture & frame camera (force hard refresh on hydration so empty skeleton 3D cache never sticks)
       if (typeof renderRail === 'function') renderRail();
       if (typeof buildScene === 'function') buildScene();
-      if (window.OrbixUI && typeof window.OrbixUI.render3DHome === 'function') {
-        window.OrbixUI.render3DHome();
+      if (window.OrbixUI) {
+        window.OrbixUI._3dDirty = true;
+        window.OrbixUI._structureDirty = true;
+        if (typeof window.OrbixUI.render3DHome === 'function') {
+          window.OrbixUI.render3DHome(false, undefined, undefined, !!loadOpts.isHydration);
+        }
       }
       if (typeof fit === 'function') fit();
       if (typeof camApply === 'function') camApply();
+
+      if (typeof document !== 'undefined' && document.getElementById('view-elev') && document.getElementById('view-elev').classList.contains('is-on')) {
+        if (window.OrbixA4Drawings && typeof window.OrbixA4Drawings.renderActivePage === 'function') {
+          window.OrbixA4Drawings.renderActivePage();
+        }
+      }
 
       if (switchView !== false) {
         try {
@@ -3087,26 +3157,27 @@
       }
     },
 
-    flushImmediateSave: function () {
-      if (window.OrbixUI && window.OrbixUI._isProjectLoading) return;
-      if (this._isAwaitingHydration) return;
+    flushImmediateSave: function (opts) {
+      var flushOpts = opts || {};
+      if (window.OrbixUI && window.OrbixUI._isProjectLoading && !flushOpts.awaitSync) return Promise.resolve(false);
+      if (this._isAwaitingHydration) return Promise.resolve(false);
       if (window.OrbixUI && typeof window.OrbixUI.syncActiveFloorData === 'function') {
         window.OrbixUI.syncActiveFloorData();
       }
       var currentPlan = (window.OrbixUI && window.OrbixUI.project) ? window.OrbixUI.project : null;
-      if (!currentPlan) return;
+      if (!currentPlan) return Promise.resolve(false);
       var currentUnits = (window.S && Array.isArray(window.S.units)) ? window.S.units : [];
       var activeId = this.activeProjectId || (this.currentUser ? localStorage.getItem('orbix_active_proj_' + this.currentUser.id) : null);
-      if (!activeId) return;
+      if (!activeId) return Promise.resolve(false);
 
       // Cross-project safety check
       var planId = String(currentPlan._projectId || (currentPlan.meta && currentPlan.meta.id) || '');
-      if (planId && planId !== String(activeId)) return;
+      if (planId && planId !== String(activeId)) return Promise.resolve(false);
 
       var now = Date.now();
       currentPlan._projectId = String(activeId);
       if (!currentPlan._lastModified || this._hasUnsavedChanges) {
-        currentPlan._lastModified = now;
+        currentPlan._lastModified = Math.max(now, (currentPlan._lastModified || 0) + 1);
       }
 
       // 1. Synchronous lightweight localStorage backup (strips huge base64 underlays to avoid QuotaExceededError)
@@ -3126,7 +3197,7 @@
         console.warn('Flush immediate save error:', e);
       }
 
-      // 2. If there is a pending debounced save or unsaved edits, push to server immediately using keepalive!
+      // 2. If there is a pending debounced save or unsaved edits, push to server immediately!
       var hadPendingDebounce = !!this._saveDebounce;
       if (this._saveDebounce) {
         clearTimeout(this._saveDebounce);
@@ -3170,14 +3241,23 @@
           headers: { 'Content-Type': 'application/json' },
           body: bodyStr
         };
-        // Browser keepalive limit is 64 KB — use keepalive when within limit so tab close/refresh completes the PUT!
-        if (bodyStr.length < 60000) {
+        // Browser keepalive limit is 64 KB — use keepalive on unload when within limit, omit when explicitly awaiting sync
+        if (!flushOpts.awaitSync && bodyStr.length < 60000) {
           fetchOpts.keepalive = true;
         }
         try {
-          OrbixProjects.apiFetch('/api/projects/' + activeId, fetchOpts).catch(function () { });
+          var req = OrbixProjects.apiFetch('/api/projects/' + activeId, fetchOpts);
+          var selfFlush = this;
+          return req.then(function (r) {
+            if (r && r.ok) {
+              selfFlush._hasUnsavedChanges = false;
+              selfFlush._hasPendingOfflineSave = false;
+            }
+            return r;
+          }).catch(function () { return null; });
         } catch (_) { }
       }
+      return Promise.resolve(true);
     },
 
     _dispatchServerSave: function (payload) {
@@ -3257,7 +3337,15 @@
           self._isUnauthorized = false;
           return r.json().catch(function () { return {}; });
         })
-        .then(function () {
+        .then(function (respData) {
+          var respProj = respData && respData.project;
+          if (respProj && respProj._planPreserved && !respData._clockRetryDone) {
+            var srvMod = Number(respProj._latestLastModified || (respProj.data && respProj.data.plan && respProj.data.plan._lastModified) || 0);
+            var curPlan = (window.OrbixUI && window.OrbixUI.project) ? window.OrbixUI.project : null;
+            if (curPlan && srvMod > 0 && String(curPlan._projectId || '') === String(payload.activeId)) {
+              curPlan._lastModified = Math.max(curPlan._lastModified || 0, srvMod + 1);
+            }
+          }
           self._serverSaveFailures = 0;
           var d = new Date();
           var timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -4293,6 +4381,14 @@
                   if (typeof window.renderFoot === 'function') window.renderFoot();
                   if (typeof window.renderAll === 'function') window.renderAll();
                 }
+                if (window.OrbixUI) {
+                  window.OrbixUI._underlayLoadSeq = (window.OrbixUI._underlayLoadSeq || 0) + 1;
+                  if (window.OrbixUI.editor) {
+                    window.OrbixUI.editor.underlay = { img: null, dataUrl: null, calibPoints: [] };
+                  }
+                  var uCtrlNew = document.getElementById('planUnderlayControls');
+                  if (uCtrlNew) uCtrlNew.style.display = 'none';
+                }
                 try { localStorage.removeItem('cupboard-cad'); } catch (e) { }
 
                 self.closeModal('createProjectModal');
@@ -4355,6 +4451,14 @@
                 if (typeof window.renderLegend === 'function') window.renderLegend();
                 if (typeof window.renderFoot === 'function') window.renderFoot();
                 if (typeof window.renderAll === 'function') window.renderAll();
+              }
+              if (window.OrbixUI) {
+                window.OrbixUI._underlayLoadSeq = (window.OrbixUI._underlayLoadSeq || 0) + 1;
+                if (window.OrbixUI.editor) {
+                  window.OrbixUI.editor.underlay = { img: null, dataUrl: null, calibPoints: [] };
+                }
+                var uCtrlFb = document.getElementById('planUnderlayControls');
+                if (uCtrlFb) uCtrlFb.style.display = 'none';
               }
               try { localStorage.removeItem('cupboard-cad'); } catch (e) { }
 

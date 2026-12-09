@@ -614,6 +614,7 @@ class ProjectService {
     const formatted = formatProject(updated);
     if (planPreserved) {
       formatted._planPreserved = true;
+      formatted._latestLastModified = existingStats.lastModified || 0;
     }
     return formatted;
   }
