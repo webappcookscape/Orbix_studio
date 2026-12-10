@@ -9854,9 +9854,9 @@
       var appliances = appliancesEnabled ? (parseFloat(charges.appliances) || 0) : 0;
 
       // Elegant Surabhi Standard Design Fee Slab & 60% Discount (Non-editable / Untouchable)
-      var surabhiWoodwork = (charges.surabhiWoodworkSubtotal !== undefined)
-        ? Number(charges.surabhiWoodworkSubtotal)
-        : (this.getSurabhiWoodworkSubtotal ? this.getSurabhiWoodworkSubtotal() : woodworkSubtotal);
+      var surabhiWoodwork = (this.getSurabhiWoodworkSubtotal)
+        ? this.getSurabhiWoodworkSubtotal()
+        : ((charges.surabhiWoodworkSubtotal !== undefined) ? Number(charges.surabhiWoodworkSubtotal) : woodworkSubtotal);
       if (!surabhiWoodwork || isNaN(surabhiWoodwork)) surabhiWoodwork = woodworkSubtotal;
 
       var slabId = charges.surabhiDesignSlab || 'auto';

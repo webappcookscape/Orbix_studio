@@ -73,7 +73,7 @@ function resolveTemplateAssetPath(assetFileName) {
 
 function normalizeTemplateVariantKey(raw) {
   const s = String(raw || '').trim().toLowerCase();
-  if (s === 'custom' || s === 'custom variant' || s === 'custom (room-wise)') return 'custom';
+  if (s === 'custom' || s.includes('custom')) return 'custom';
   if (s === 'zappo - el pearl' || s === 'zappo-el pearl' || s === 'zappo-el-pearl' || s === 'zappo el pearl' || s === 'zappo' || s === 'p1' || s === 'price 1' || s === 'price1') return 'zappo - el pearl';
   if (s === 'pot&cafe' || s === 'pot & cafe' || s === 'pot and cafe' || s === 'pot cafe' || s === 'p2' || s === 'price 2' || s === 'price2') return 'pot&cafe';
   if (s === 'homespace' || s === 'home space' || s === 'home-space' || s === 'p3' || s === 'price 3' || s === 'price3') return 'homespace';

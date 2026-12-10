@@ -115,7 +115,7 @@ function recalculateVariantCommercial(comm, overrides) {
   const slabId = o.surabhiDesignSlab !== undefined ? o.surabhiDesignSlab : (c.surabhiDesignSlab || 'auto');
   const surabhiWoodwork = (o.surabhiWoodworkSubtotal !== undefined)
     ? Number(o.surabhiWoodworkSubtotal)
-    : (c.surabhiWoodworkSubtotal !== undefined ? Number(c.surabhiWoodworkSubtotal) : woodwork);
+    : woodwork;
 
   const activeSlab = (Core && Core.getSurabhiDesignFeeSlab)
     ? Core.getSurabhiDesignFeeSlab(surabhiWoodwork, slabId)
