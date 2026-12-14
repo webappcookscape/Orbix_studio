@@ -5418,7 +5418,37 @@
     }
 
     function clampPointInsideRoom3D(pt, poly, rotY2D, dims, plan) {
-      if (!poly || poly.length < 3) return { x: pt.x, y: pt.y };
+      var ux = Math.cos(rotY2D || 0), uy = Math.sin(rotY2D || 0);
+      var vx = -Math.sin(rotY2D || 0), vy = Math.cos(rotY2D || 0);
+      var halfW = ((dims && dims.W) || 600) * 0.5;
+      var halfD = ((dims && dims.D) || 600) * 0.5;
+      var walls = (plan && plan.walls) || [];
+
+      if (!poly || poly.length < 3) {
+        // Unclosed wall layout fallback: push unit out of any overlapping wall segment
+        var outOpen = { x: pt.x, y: pt.y };
+        for (var owi = 0; owi < walls.length; owi++) {
+          var ow = walls[owi];
+          if (!ow || ow.isDivider || !ow.start || !ow.end) continue;
+          var wdx0 = ow.end.x - ow.start.x, wdy0 = ow.end.y - ow.start.y;
+          var wl0 = Math.hypot(wdx0, wdy0);
+          if (wl0 < 1) continue;
+          var ex0 = wdx0 / wl0, ey0 = wdy0 / wl0;
+          var nx0 = -ey0, ny0 = ex0;
+          var proj0 = (outOpen.x - ow.start.x) * ex0 + (outOpen.y - ow.start.y) * ey0;
+          var margin0 = Math.max(halfW, halfD);
+          if (proj0 < -margin0 || proj0 > wl0 + margin0) continue;
+          var unitExt0 = Math.abs(ux * nx0 + uy * ny0) * halfW + Math.abs(vx * nx0 + vy * ny0) * halfD;
+          var minClr0 = ((ow.thickness || 150) * 0.5) + unitExt0;
+          var sDist0 = (outOpen.x - ow.start.x) * nx0 + (outOpen.y - ow.start.y) * ny0;
+          if (Math.abs(sDist0) < minClr0) {
+            var sign0 = sDist0 >= 0 ? 1 : -1;
+            outOpen.x += nx0 * sign0 * (minClr0 - Math.abs(sDist0));
+            outOpen.y += ny0 * sign0 * (minClr0 - Math.abs(sDist0));
+          }
+        }
+        return outOpen;
+      }
       var n = poly.length;
       var area2 = 0;
       for (var i = 0; i < n; i++) {
@@ -5426,14 +5456,9 @@
         area2 += (a.x * b.y - b.x * a.y);
       }
       var invSign = (area2 >= 0) ? 1 : -1;
-      var ux = Math.cos(rotY2D || 0), uy = Math.sin(rotY2D || 0);
-      var vx = -Math.sin(rotY2D || 0), vy = Math.cos(rotY2D || 0);
-      var halfW = ((dims && dims.W) || 600) * 0.5;
-      var halfD = ((dims && dims.D) || 600) * 0.5;
-      var walls = (plan && plan.walls) || [];
 
       var out = { x: pt.x, y: pt.y };
-      for (var pass = 0; pass < 2; pass++) {
+      for (var pass = 0; pass < 3; pass++) {
         for (var ei = 0; ei < n; ei++) {
           var pA = poly[ei], pB = poly[(ei + 1) % n];
           var edx = pB.x - pA.x, edy = pB.y - pA.y;
@@ -5460,7 +5485,8 @@
           }
 
           var projAlong = (out.x - pA.x) * ex + (out.y - pA.y) * ey;
-          if (projAlong < -halfW || projAlong > eLen + halfW) continue;
+          var cornerMargin = Math.max(halfW, halfD) + wallThick;
+          if (projAlong < -cornerMargin || projAlong > eLen + cornerMargin) continue;
 
           var unitExt = Math.abs(ux * inX + uy * inY) * halfW + Math.abs(vx * inX + vy * inY) * halfD;
           var minClr = (wallThick * 0.5) + unitExt;
@@ -5471,7 +5497,124 @@
           }
         }
       }
+      if (typeof window !== 'undefined' && window.OrbixCore && window.OrbixCore.Vec2 && window.OrbixCore.Vec2.pointInPolygon) {
+        if (!window.OrbixCore.Vec2.pointInPolygon(out, poly)) {
+          var bestPt = null, bestD = Infinity;
+          for (var ej = 0; ej < n; ej++) {
+            var eA = poly[ej], eB = poly[(ej + 1) % n];
+            var pr = window.OrbixCore.projectPointOnSegment ? window.OrbixCore.projectPointOnSegment(out, eA, eB) : null;
+            if (pr && pr.dist < bestD) {
+              var dxE = eB.x - eA.x, dyE = eB.y - eA.y, lE = Math.hypot(dxE, dyE) || 1;
+              var iX = (-dyE / lE) * invSign, iY = (dxE / lE) * invSign;
+              var uE = Math.abs(ux * iX + uy * iY) * halfW + Math.abs(vx * iX + vy * iY) * halfD;
+              bestD = pr.dist;
+              bestPt = { x: pr.point.x + iX * (75 + uE), y: pr.point.y + iY * (75 + uE) };
+            }
+          }
+          if (bestPt && window.OrbixCore.Vec2.pointInPolygon(bestPt, poly)) {
+            out = bestPt;
+          }
+        }
+      }
       return out;
+    }
+
+    function resolveFurnitureCollision3D(pos2D, rotY2D, dims, furn, plan, furnId, roomPoly, opts) {
+      if (!plan || !window.OrbixCore || typeof window.OrbixCore.checkPlacementOverlap !== 'function') {
+        return pos2D;
+      }
+      if (furn && (furn.isDecor || furn.excludeFromPricing || furn.category === 'decor' || furn.category === 'appliance_decor' || furn.category === 'wall_paneling')) {
+        return pos2D;
+      }
+      var cur = { x: pos2D.x, y: pos2D.y };
+      var activeDims = dims || (furn && furn.dimensions) || { W: 900, H: 850, D: 600 };
+      var elev = (opts && opts.elevation !== undefined) ? opts.elevation
+        : ((furn && furn.elevation !== undefined) ? furn.elevation : ((furn && furn.pos && furn.pos.z) || 0));
+      var ux = Math.cos(rotY2D || 0), uy = Math.sin(rotY2D || 0);
+      var vx = -Math.sin(rotY2D || 0), vy = Math.cos(rotY2D || 0);
+      var halfWA = (activeDims.W || 600) * 0.5;
+      var halfDA = (activeDims.D || 600) * 0.5;
+      var refStart = (opts && opts.prevValidPos) || (opts && opts.startPos) || (furn && furn.pos) || cur;
+
+      for (var pass = 0; pass < 3; pass++) {
+        var testUnit = {
+          id: furnId,
+          floorId: furn ? furn.floorId : undefined,
+          category: furn ? furn.category : undefined,
+          name: furn ? furn.name : undefined,
+          code: furn ? furn.code : undefined,
+          pos: { x: cur.x, y: cur.y, z: elev },
+          elevation: elev,
+          rotY: rotY2D,
+          dimensions: activeDims
+        };
+        var chk = window.OrbixCore.checkPlacementOverlap(testUnit, plan, furnId);
+        if (!chk || !chk.hasOverlap || chk.type !== 'furniture' || !chk.target) {
+          return cur;
+        }
+        var tgt = chk.target;
+        var tgtDims = tgt.dimensions || { W: 600, H: 850, D: 600 };
+        var tgtRot = tgt.rotY || 0;
+        var tux = Math.cos(tgtRot), tuy = Math.sin(tgtRot);
+        var tvx = -Math.sin(tgtRot), tvy = Math.cos(tgtRot);
+        var halfWB = (tgtDims.W || 600) * 0.5;
+        var halfDB = (tgtDims.D || 600) * 0.5;
+
+        // Project both OBBs onto local X (ux,uy) and local Z (vx,vy) axes to find flush non-overlapping separation
+        var dxAB = cur.x - tgt.pos.x;
+        var dyAB = cur.y - tgt.pos.y;
+        var extBXonA = Math.abs(tux * ux + tuy * uy) * halfWB + Math.abs(tvx * ux + tvy * uy) * halfDB;
+        var extBZonA = Math.abs(tux * vx + tuy * vy) * halfWB + Math.abs(tvx * vx + tvy * vy) * halfDB;
+
+        var projX = dxAB * ux + dyAB * uy;
+        var projZ = dxAB * vx + dyAB * vy;
+        var reqX = halfWA + extBXonA;
+        var reqZ = halfDA + extBZonA;
+        var penX = reqX - Math.abs(projX);
+        var penZ = reqZ - Math.abs(projZ);
+
+        if (penX <= 0 || penZ <= 0) break;
+
+        var pushAxis = (opts && opts.gizmoAxis === 'x') ? 'x'
+          : ((opts && opts.gizmoAxis === 'z') ? 'z'
+            : (penX <= penZ ? 'x' : 'z'));
+
+        if (pushAxis === 'x') {
+          var refProjX = (refStart.x - tgt.pos.x) * ux + (refStart.y - tgt.pos.y) * uy;
+          var signX = (Math.abs(projX) > 1) ? (projX >= 0 ? 1 : -1) : (refProjX >= 0 ? 1 : -1);
+          // Prefer staying on the side we approached from so fast drags cannot tunnel through
+          if (Math.abs(refProjX) >= reqX - 20) signX = refProjX >= 0 ? 1 : -1;
+          var targetProjX = signX * reqX;
+          cur.x += ux * (targetProjX - projX);
+          cur.y += uy * (targetProjX - projX);
+        } else {
+          var refProjZ = (refStart.x - tgt.pos.x) * vx + (refStart.y - tgt.pos.y) * vy;
+          var signZ = (Math.abs(projZ) > 1) ? (projZ >= 0 ? 1 : -1) : (refProjZ >= 0 ? 1 : -1);
+          if (Math.abs(refProjZ) >= reqZ - 20) signZ = refProjZ >= 0 ? 1 : -1;
+          var targetProjZ = signZ * reqZ;
+          cur.x += vx * (targetProjZ - projZ);
+          cur.y += vy * (targetProjZ - projZ);
+        }
+        cur = clampPointInsideRoom3D(cur, roomPoly, rotY2D, activeDims, plan);
+      }
+
+      // Final verification: if still overlapping (e.g. pinched between two units & wall), keep last valid position
+      var finalChk = window.OrbixCore.checkPlacementOverlap({
+        id: furnId,
+        floorId: furn ? furn.floorId : undefined,
+        category: furn ? furn.category : undefined,
+        name: furn ? furn.name : undefined,
+        code: furn ? furn.code : undefined,
+        pos: { x: cur.x, y: cur.y, z: elev },
+        elevation: elev,
+        rotY: rotY2D,
+        dimensions: activeDims
+      }, plan, furnId);
+      if (finalChk && finalChk.hasOverlap && finalChk.type === 'furniture' && opts && (opts.prevValidPos || opts.startPos)) {
+        var fb = opts.prevValidPos || opts.startPos;
+        return { x: fb.x, y: fb.y };
+      }
+      return cur;
     }
 
     function constrainAndSnap3DUnit(furnId, candX, candZ, candRotY2D, dims, opts) {
@@ -5484,24 +5627,30 @@
       var isLight = !!(opts.isLight || (!furn && plan && Array.isArray(plan.lights) && plan.lights.some(function (lt) { return lt && lt.id === furnId; })));
       var activeDims = dims || (furn && furn.dimensions) || { W: 900, H: 850, D: 600 };
 
+      var roomPoly = !isLight ? getActive3DRoomPoly(plan, furnId, opts.startPos || (furn && furn.pos)) : null;
       var isFree = !!(isLight || opts.freeMove || opts.shiftKey || opts.allowSnap === false ||
         (ed && (ed.forceFreePlacement || ed.furnitureSnapMode === 'free')));
       if (isFree) {
+        var freeClamped = (!isLight && roomPoly)
+          ? clampPointInsideRoom3D({ x: candX, y: candZ }, roomPoly, candRotY2D, activeDims, plan)
+          : { x: candX, y: candZ };
+        if (!isLight) {
+          freeClamped = resolveFurnitureCollision3D(freeClamped, candRotY2D, activeDims, furn, plan, furnId, roomPoly, opts);
+        }
         return {
-          x: Math.round(candX),
-          z: Math.round(candZ),
+          x: Math.round(freeClamped.x),
+          z: Math.round(freeClamped.y),
           rotY2D: candRotY2D,
           snapped: false,
           snappedType: 'free_placement'
         };
       }
 
-      var roomPoly = getActive3DRoomPoly(plan, furnId, opts.startPos || (furn && furn.pos));
       var pos2D = clampPointInsideRoom3D({ x: candX, y: candZ }, roomPoly, candRotY2D, activeDims, plan);
       var finalRotY2D = candRotY2D;
       var snappedType = null;
 
-      if (ed && typeof ed.snapFurniture === 'function' && furn) {
+      if (ed && typeof ed.snapFurniture === 'function' && furn && opts.gizmoAxis !== 'z') {
         var prevFree = ed.forceFreePlacement;
         var prevMode = ed.furnitureSnapMode;
         var prevShift = ed.isShiftDown;
@@ -5511,7 +5660,8 @@
         try {
           var snapRes = ed.snapFurniture(furn, pos2D, candRotY2D);
           if (snapRes && snapRes.pos) {
-            var nextRot = (snapRes.rotY !== undefined) ? snapRes.rotY : finalRotY2D;
+            var keepRotOnAxisX = (opts.gizmoAxis === 'x' && snapRes.type !== 'unit_joint');
+            var nextRot = (!keepRotOnAxisX && snapRes.rotY !== undefined) ? snapRes.rotY : finalRotY2D;
             var insideOk = true;
             if (roomPoly && window.OrbixCore && window.OrbixCore.Vec2 && window.OrbixCore.Vec2.pointInPolygon) {
               insideOk = window.OrbixCore.Vec2.pointInPolygon(snapRes.pos, roomPoly);
@@ -5528,6 +5678,8 @@
           ed.isShiftDown = prevShift;
         }
       }
+
+      pos2D = resolveFurnitureCollision3D(pos2D, finalRotY2D, activeDims, furn, plan, furnId, roomPoly, opts);
 
       return {
         x: Math.round(pos2D.x),
@@ -5799,12 +5951,16 @@
               var resG = constrainAndSnap3DUnit(gizmoDrag.id, gCandX, gCandZ, -(gizmoDrag.obj.rotation.y || 0), gizmoDrag.dims, {
                 allowSnap: !wantFreeG,
                 freeMove: wantFreeG,
+                gizmoAxis: gizmoDrag.axis,
                 isLight: !!gizmoDrag.isLight,
+                elevation: gizmoDrag.obj.position.y || 0,
                 shiftKey: e.shiftKey,
+                prevValidPos: gizmoDrag.lastValidPos || { x: gizmoDrag.startPos.x, y: gizmoDrag.startPos.z },
                 startPos: { x: gizmoDrag.startPos.x, y: gizmoDrag.startPos.z }
               });
               gizmoDrag.obj.position.x = resG.x;
               gizmoDrag.obj.position.z = resG.z;
+              gizmoDrag.lastValidPos = { x: resG.x, y: resG.z };
               if (resG.snapped && !gizmoDrag.isLight) {
                 gizmoDrag.obj.rotation.y = -resG.rotY2D;
                 gizmoDrag.snappedToWall = true;
@@ -5859,11 +6015,14 @@
                 allowSnap: !wantFree,
                 freeMove: wantFree,
                 isLight: !!furnDrag.isLight,
+                elevation: furnDrag.obj.position.y || 0,
                 shiftKey: e.shiftKey,
+                prevValidPos: furnDrag.lastValidPos || furnDrag.startPos,
                 startPos: furnDrag.startPos
               });
               furnDrag.obj.position.x = resF.x;
               furnDrag.obj.position.z = resF.z;
+              furnDrag.lastValidPos = { x: resF.x, y: resF.z };
               furnDrag.obj.rotation.y = -resF.rotY2D;
               furnDrag.snappedToWall = resF.snapped;
             }
@@ -7697,7 +7856,7 @@
 
     // Check employee role restrictions
     if (window.OrbixProjects && window.OrbixProjects.currentUser && !window.OrbixProjects.isAdmin()) {
-      var allowed = ['home', 'plan', 'design', 'prod3d', 'boq', 'elev', 'quote-history'];
+      var allowed = ['home', 'plan', 'design', 'prod3d', 'factory', 'boq', 'elev', 'quote-history'];
       if (allowed.indexOf(v) === -1) {
         if (typeof showToast === 'function') {
           showToast('Access restricted: Employees can only access Home, Floor Plan, 3D Studio, Pricing, and Quote History.');
@@ -7925,6 +8084,9 @@
       }
     }
     if (v === "boq" && window.OrbixUI) { window.OrbixUI.renderBOQ(true); }
+    if (v === "factory" && window.OrbixFactoryUI && typeof window.OrbixFactoryUI.onViewShown === 'function') {
+      window.OrbixFactoryUI.onViewShown();
+    }
     if (v === "quote-history") {
       if (window.OrbixQuoteHistory && typeof window.OrbixQuoteHistory.onViewShown === 'function') {
         window.OrbixQuoteHistory.onViewShown();

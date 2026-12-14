@@ -442,6 +442,7 @@ const SPA_VIEWS = [
   '/boq',
   '/quote',
   '/quote-history',
+  '/factory',
   '/logs',
   '/gallery',
   '/kitchen',

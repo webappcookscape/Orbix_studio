@@ -624,7 +624,8 @@
     var tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(1, 1);
-    tex.encoding = THREE.sRGBEncoding;
+    if (THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
+    if (tex.anisotropy !== undefined) tex.anisotropy = 8;
     tex._isProceduralFallback = true;
     ArchitecturalRenderer._floorTextures[type] = tex;
     return tex;
@@ -650,8 +651,141 @@
     var tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(12, 12);
+    if (tex.anisotropy !== undefined) tex.anisotropy = 8;
     ArchitecturalRenderer._wallBumpTex = tex;
     return tex;
+  };
+
+  ArchitecturalRenderer._wallSurfaceMaps = ArchitecturalRenderer._wallSurfaceMaps || {};
+  ArchitecturalRenderer.createWallSurfaceMaps = function (finishType) {
+    finishType = String(finishType || 'paint').toLowerCase();
+    if (ArchitecturalRenderer._wallSurfaceMaps[finishType]) {
+      return ArchitecturalRenderer._wallSurfaceMaps[finishType];
+    }
+    if (typeof document === 'undefined' || typeof THREE === 'undefined') return null;
+
+    var size = 512;
+    var albCanvas = document.createElement('canvas');
+    var rghCanvas = document.createElement('canvas');
+    var bmpCanvas = document.createElement('canvas');
+    albCanvas.width = rghCanvas.width = bmpCanvas.width = size;
+    albCanvas.height = rghCanvas.height = bmpCanvas.height = size;
+    var aCtx = albCanvas.getContext('2d');
+    var rCtx = rghCanvas.getContext('2d');
+    var bCtx = bmpCanvas.getContext('2d');
+    if (!aCtx || !rCtx || !bCtx) return null;
+
+    // Neutral bright base so material.color tints cleanly without darkening
+    if (finishType === 'concrete') {
+      aCtx.fillStyle = '#EAE8E4';
+      aCtx.fillRect(0, 0, size, size);
+      rCtx.fillStyle = '#E6E6E6';
+      rCtx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#808080';
+      bCtx.fillRect(0, 0, size, size);
+      // Board-formed architectural concrete seams & mineral mottling
+      for (var c = 0; c < 4800; c++) {
+        var cx = (c * 73) % size, cy = (c * 137) % size;
+        var rad = 2 + (c % 5);
+        aCtx.fillStyle = (c % 2 === 0) ? 'rgba(130,126,120,0.06)' : 'rgba(255,255,255,0.05)';
+        aCtx.fillRect(cx, cy, rad, rad);
+        bCtx.fillStyle = (c % 3 === 0) ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.08)';
+        bCtx.fillRect(cx, cy, rad, rad);
+        rCtx.fillStyle = (c % 2 === 0) ? 'rgba(255,255,255,0.08)' : 'rgba(180,180,180,0.08)';
+        rCtx.fillRect(cx, cy, rad + 2, rad + 2);
+      }
+      for (var seamY = 128; seamY < size; seamY += 128) {
+        aCtx.fillStyle = 'rgba(90,86,80,0.22)';
+        aCtx.fillRect(0, seamY, size, 2);
+        bCtx.fillStyle = '#404040';
+        bCtx.fillRect(0, seamY, size, 2);
+      }
+    } else if (finishType === 'brick') {
+      aCtx.fillStyle = '#D8D2C9'; // Mortar
+      aCtx.fillRect(0, 0, size, size);
+      rCtx.fillStyle = '#F2F2F2';
+      rCtx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#484848'; // Recessed mortar in bump
+      bCtx.fillRect(0, 0, size, size);
+      var rows = 8, cols = 4;
+      var bw = size / cols, bh = size / rows;
+      for (var br = 0; br < rows; br++) {
+        var offset = (br % 2 === 1) ? bw * 0.5 : 0;
+        for (var bc = -1; bc <= cols; bc++) {
+          var bx = bc * bw + offset + 4, by = br * bh + 4;
+          var tone = 228 + ((br * 7 + bc * 13) % 22);
+          aCtx.fillStyle = 'rgb(' + tone + ',' + (tone - 6) + ',' + (tone - 10) + ')';
+          aCtx.fillRect(bx, by, bw - 8, bh - 8);
+          rCtx.fillStyle = '#D8D8D8';
+          rCtx.fillRect(bx, by, bw - 8, bh - 8);
+          bCtx.fillStyle = '#BDBDBD';
+          bCtx.fillRect(bx, by, bw - 8, bh - 8);
+        }
+      }
+    } else if (finishType === 'marble') {
+      aCtx.fillStyle = '#FAFAFA';
+      aCtx.fillRect(0, 0, size, size);
+      rCtx.fillStyle = '#2A2A2A'; // Polished low roughness
+      rCtx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#808080';
+      bCtx.fillRect(0, 0, size, size);
+      for (var mv = 0; mv < 14; mv++) {
+        aCtx.strokeStyle = (mv % 2 === 0) ? 'rgba(148,142,134,0.18)' : 'rgba(180,174,165,0.12)';
+        aCtx.lineWidth = (mv % 3 === 0) ? 2.2 : 1.0;
+        aCtx.beginPath();
+        var sy = (mv * 39) % size;
+        aCtx.moveTo(0, sy);
+        aCtx.bezierCurveTo(170, (sy + 45) % size, 340, (sy + size - 35) % size, size, (sy + 20) % size);
+        aCtx.stroke();
+      }
+    } else {
+      // 'paint' / 'texture': Subtle architectural plaster & roller-stipple micro-variation
+      aCtx.fillStyle = '#FBFBF9';
+      aCtx.fillRect(0, 0, size, size);
+      rCtx.fillStyle = '#DCDCDC';
+      rCtx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#808080';
+      bCtx.fillRect(0, 0, size, size);
+      // Soft trowel clouds for natural light roll-off
+      for (var cl = 0; cl < 45; cl++) {
+        var gx = (cl * 113) % size, gy = (cl * 197) % size;
+        var gr = 42 + (cl % 36);
+        var grad = aCtx.createRadialGradient(gx, gy, 2, gx, gy, gr);
+        grad.addColorStop(0, (cl % 2 === 0) ? 'rgba(230,226,220,0.16)' : 'rgba(255,255,255,0.18)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        aCtx.fillStyle = grad;
+        aCtx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
+      }
+      // Fine eggshell plaster pores
+      var dotCount = (finishType === 'texture') ? 9000 : 5200;
+      for (var p = 0; p < dotCount; p++) {
+        var px = (p * 97 + (p % 17) * 13) % size;
+        var py = (p * 53 + (p % 19) * 29) % size;
+        var sz = (finishType === 'texture') ? 2.2 : 1.4;
+        bCtx.fillStyle = (p % 2 === 0) ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.14)';
+        bCtx.fillRect(px, py, sz, sz);
+        rCtx.fillStyle = (p % 2 === 0) ? 'rgba(255,255,255,0.10)' : 'rgba(170,170,170,0.10)';
+        rCtx.fillRect(px, py, sz + 0.6, sz + 0.6);
+      }
+    }
+
+    var rep = (finishType === 'brick' || finishType === 'concrete' || finishType === 'marble') ? 3 : 6;
+    var makeTex = function (cvs, isSrgb) {
+      var t = new THREE.CanvasTexture(cvs);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rep, rep);
+      if (isSrgb && THREE.sRGBEncoding !== undefined) t.encoding = THREE.sRGBEncoding;
+      if (t.anisotropy !== undefined) t.anisotropy = 8;
+      return t;
+    };
+
+    var bundle = {
+      map: makeTex(albCanvas, true),
+      roughnessMap: makeTex(rghCanvas, false),
+      bumpMap: makeTex(bmpCanvas, false)
+    };
+    ArchitecturalRenderer._wallSurfaceMaps[finishType] = bundle;
+    return bundle;
   };
 
   ArchitecturalRenderer.createWoodGrainBumpTexture = function () {
@@ -1073,34 +1207,42 @@
       type === 'tile_2' || type === 'designer_tile_2' || type === 'custom_tile_2' || type === 'floor_tile_2' ||
       type === 'tile_3' || type === 'designer_tile_3' || type === 'custom_tile_3' || type === 'floor_tile_3');
 
-    // Fast calibrated PBR Floor Finish (MeshStandardMaterial avoids per-pixel clearcoat IBL overhead on full-room floors)
+    // Calibrated Architectural PBR Floor Finish (Glazed Ceramic/Marble clearcoat & Satin Wood in Realistic mode)
+    var FloorMatClass = (!isDesignMode && typeof THREE.MeshPhysicalMaterial === 'function')
+      ? THREE.MeshPhysicalMaterial
+      : THREE.MeshStandardMaterial;
     var matOpts = {
       map: tex,
-      roughness: isWood ? 0.56 : 0.50,
+      roughness: isWood ? 0.44 : 0.28,
       metalness: 0.02,
-      envMapIntensity: isWood ? 0.72 : 0.85,
+      envMapIntensity: isWood ? 0.88 : 1.15,
       polygonOffset: true,
       polygonOffsetFactor: -1.0,
       polygonOffsetUnits: -1.0,
       side: THREE.DoubleSide
     };
+    if (FloorMatClass === THREE.MeshPhysicalMaterial) {
+      matOpts.clearcoat = isWood ? 0.22 : 0.58;
+      matOpts.clearcoatRoughness = isWood ? 0.36 : 0.14;
+      matOpts.reflectivity = isWood ? 0.45 : 0.82;
+    }
     if (!isDesignMode) {
       if (isWood) {
         var floorWoodBump = ArchitecturalRenderer.createWoodGrainBumpTexture();
         if (floorWoodBump) {
           matOpts.bumpMap = floorWoodBump;
-          matOpts.bumpScale = 0.03;
+          matOpts.bumpScale = 0.038;
         }
       } else {
         var tileMaps = ArchitecturalRenderer.createTileGroutMaps ? ArchitecturalRenderer.createTileGroutMaps() : null;
         if (tileMaps) {
           matOpts.bumpMap = tileMaps.bumpMap;
-          matOpts.bumpScale = 0.035;
+          matOpts.bumpScale = 0.048;
           matOpts.roughnessMap = tileMaps.roughnessMap;
         }
       }
     }
-    var fMat = new THREE.MeshStandardMaterial(matOpts);
+    var fMat = new FloorMatClass(matOpts);
     fMat.userData = fMat.userData || {};
     fMat.userData.isSharedCachedMaterial = true;
     ArchitecturalRenderer._floorMatCache[cacheKey] = fMat;
@@ -1184,16 +1326,22 @@
 
     var MatClass = (typeof THREE.MeshPhysicalMaterial === 'function') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
     var wallBump = ArchitecturalRenderer.createWallBumpTexture();
+    var wallMaps = ArchitecturalRenderer.createWallSurfaceMaps ? ArchitecturalRenderer.createWallSurfaceMaps('paint') : null;
 
-    // Wall Plaster: Fast MeshStandardMaterial with subtle tactile micro-pore bump (avoids clearcoat IBL shader overhead across full-screen walls)
-    this.materials.wall = new THREE.MeshStandardMaterial({
+    // Wall Plaster: Realistic micro-troweled eggshell plaster with albedo variation, roughness map & tactile bump
+    var defaultWallOpts = {
       color: 0xB89F82, // Elegant authentic Dark Beige plaster
-      roughness: 0.86,
+      roughness: 0.85,
       metalness: 0.0,
-      envMapIntensity: 0.55,
-      bumpMap: wallBump,
-      bumpScale: 0.035
-    });
+      envMapIntensity: 0.65,
+      bumpMap: (wallMaps && wallMaps.bumpMap) ? wallMaps.bumpMap : wallBump,
+      bumpScale: 0.045
+    };
+    if (wallMaps) {
+      defaultWallOpts.map = wallMaps.map;
+      defaultWallOpts.roughnessMap = wallMaps.roughnessMap;
+    }
+    this.materials.wall = new THREE.MeshStandardMaterial(defaultWallOpts);
 
     // Wall Core (Cutaway section interior)
     this.materials.wallCore = new THREE.MeshStandardMaterial({
@@ -1976,24 +2124,39 @@
       }
     }
 
-    var roughness = 0.88;
+    var roughness = 0.85;
     var bump = ArchitecturalRenderer.createWallBumpTexture ? ArchitecturalRenderer.createWallBumpTexture() : null;
-    if (finishType === 'concrete') roughness = 0.95;
-    else if (finishType === 'brick') roughness = 0.95;
-    else if (finishType === 'marble') roughness = 0.22;
-    else if (finishType === 'texture') roughness = 0.92;
+    var wallSurf = ArchitecturalRenderer.createWallSurfaceMaps ? ArchitecturalRenderer.createWallSurfaceMaps(finishType) : null;
+    if (finishType === 'concrete') roughness = 0.94;
+    else if (finishType === 'brick') roughness = 0.94;
+    else if (finishType === 'marble') roughness = 0.18;
+    else if (finishType === 'texture') roughness = 0.90;
 
+    var WallMatClass = (finishType === 'marble' && typeof THREE.MeshPhysicalMaterial === 'function')
+      ? THREE.MeshPhysicalMaterial
+      : THREE.MeshStandardMaterial;
     var matParams = {
       color: hexToInt(paintHex),
       roughness: roughness,
-      metalness: finishType === 'marble' ? 0.08 : 0.0,
+      metalness: finishType === 'marble' ? 0.04 : 0.0,
+      envMapIntensity: finishType === 'marble' ? 1.05 : 0.65,
       side: THREE.DoubleSide
     };
-    if (bump) {
-      matParams.bumpMap = bump;
-      matParams.bumpScale = finishType === 'texture' ? 0.09 : 0.035;
+    if (WallMatClass === THREE.MeshPhysicalMaterial) {
+      matParams.clearcoat = 0.52;
+      matParams.clearcoatRoughness = 0.14;
+      matParams.reflectivity = 0.8;
     }
-    var wallMaterial = new THREE.MeshStandardMaterial(matParams);
+    if (wallSurf) {
+      matParams.map = wallSurf.map;
+      matParams.roughnessMap = wallSurf.roughnessMap;
+      matParams.bumpMap = wallSurf.bumpMap;
+      matParams.bumpScale = (finishType === 'texture' || finishType === 'brick' || finishType === 'concrete') ? 0.095 : (finishType === 'marble' ? 0.015 : 0.045);
+    } else if (bump) {
+      matParams.bumpMap = bump;
+      matParams.bumpScale = finishType === 'texture' ? 0.09 : 0.042;
+    }
+    var wallMaterial = new WallMatClass(matParams);
     wallMaterial.userData = wallMaterial.userData || {};
     wallMaterial.userData.isSharedCachedMaterial = true;
     ArchitecturalRenderer._wallMatCache[finishType + '|' + String(paintHex).toLowerCase()] = wallMaterial;
@@ -2188,17 +2351,62 @@
       }
     }
 
+    // Compute clean L-corner outer extensions so perpendicular/angled wall joints meet flush with zero notch
+    var extStart = 0;
+    var extEnd = 0;
+    var planForJoints = this.currentPlan || (this.currentProject && this.currentProject.plan);
+    var jointWalls = (planForJoints && Array.isArray(planForJoints.walls)) ? planForJoints.walls : [];
+    var endPts = [
+      { pt: wall.start, isStart: true },
+      { pt: wall.end, isStart: false }
+    ];
+    for (var epi = 0; epi < endPts.length; epi++) {
+      var ep = endPts[epi];
+      for (var jwi = 0; jwi < jointWalls.length; jwi++) {
+        var jw = jointWalls[jwi];
+        if (!jw || jw.id === wall.id || jw.isDivider || !jw.start || !jw.end) continue;
+        var dS = Math.hypot(ep.pt.x - jw.start.x, ep.pt.y - jw.start.y);
+        var dE = Math.hypot(ep.pt.x - jw.end.x, ep.pt.y - jw.end.y);
+        if (Math.min(dS, dE) > 60) continue;
+        var jAng = Core.wallAngle(jw);
+        var sinDiff = Math.abs(Math.sin(angle - jAng));
+        if (sinDiff <= 0.25) continue; // Collinear continuation — no corner cap needed
+        var jThick = jw.thickness || 150;
+        var winsTie = (wThick > jThick) || (wThick === jThick && String(wall.id) < String(jw.id));
+        if (winsTie) {
+          var extVal = Math.round((jThick / 2) * 10) / 10;
+          if (ep.isStart && extVal > extStart) extStart = extVal;
+          if (!ep.isStart && extVal > extEnd) extEnd = extVal;
+        }
+      }
+    }
+
     if (validOps.length === 0) {
-      // Solid Wall: Single extruded box
-      var geo = new THREE.BoxGeometry(wLen, wHeight, wThick);
+      // Solid Wall: Single extruded box including flush corner extensions
+      var totalLen = wLen + extStart + extEnd;
+      var geo = new THREE.BoxGeometry(totalLen, wHeight, wThick);
       var mesh = new THREE.Mesh(geo, wallMat);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      mesh.position.set(wLen / 2, wHeight / 2, 0);
+      mesh.position.set(wLen / 2 + (extEnd - extStart) / 2, wHeight / 2, 0);
       group.add(mesh);
       addSkirting(0, wLen);
       addDadoTile(0, wLen);
     } else {
+      if (extStart > 0) {
+        var capS = new THREE.Mesh(new THREE.BoxGeometry(extStart, wHeight, wThick), wallMat);
+        capS.position.set(-extStart / 2, wHeight / 2, 0);
+        capS.castShadow = true;
+        capS.receiveShadow = true;
+        group.add(capS);
+      }
+      if (extEnd > 0) {
+        var capE = new THREE.Mesh(new THREE.BoxGeometry(extEnd, wHeight, wThick), wallMat);
+        capE.position.set(wLen + extEnd / 2, wHeight / 2, 0);
+        capE.castShadow = true;
+        capE.receiveShadow = true;
+        group.add(capE);
+      }
       validOps.sort(function (a, b) { return a.offset - b.offset; });
 
       var currX = 0;

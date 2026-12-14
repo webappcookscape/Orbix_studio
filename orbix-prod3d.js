@@ -80,6 +80,7 @@
 
     onEnter: function () {
       this.init();
+      this.updateRoomOptions();
       this.syncSwatchBadge();
       this.populatePreplaceSelects();
       this.renderLeftDock();
@@ -147,6 +148,24 @@
       var ui = root.OrbixUI;
       if (!ui) return null;
       return (typeof ui.getPlan === 'function') ? ui.getPlan() : (ui.project && ui.project.plan);
+    },
+
+    updateRoomOptions: function () {
+      if (typeof document === 'undefined') return;
+      var sel = document.getElementById('prod3dRoomSelect');
+      if (!sel) return;
+      var plan = this._getPlan();
+      var ui = root.OrbixUI;
+      var rooms = (plan && Array.isArray(plan.rooms)) ? plan.rooms : [];
+      var curVal = (ui && ui.currentIsolatedRoomId) ? ui.currentIsolatedRoomId : (sel.value || 'all');
+      var html = '<option value="all">🏠 All Rooms</option>';
+      rooms.forEach(function (rm, idx) {
+        if (!rm || !rm.id) return;
+        var rName = String(rm.name || ('Room ' + (idx + 1))).trim();
+        html += '<option value="' + rm.id + '">📍 ' + rName + '</option>';
+      });
+      sel.innerHTML = html;
+      sel.value = rooms.some(function (r) { return r && r.id === curVal; }) ? curVal : 'all';
     },
 
     getLaminates: function () {
@@ -2306,6 +2325,22 @@
       }
 
       // Camera & Scenes Bar
+      var roomSel = document.getElementById('prod3dRoomSelect');
+      if (roomSel) {
+        roomSel.addEventListener('change', function () {
+          var roomId = roomSel.value || 'all';
+          var ui = root.OrbixUI;
+          if (ui && typeof ui.render3DHome === 'function') {
+            ui.render3DHome(false, roomId);
+          }
+          var stSel = document.getElementById('studioRoomSelect');
+          if (stSel) stSel.value = roomId;
+          var opt = roomSel.options[roomSel.selectedIndex];
+          var label = opt ? opt.textContent : roomId;
+          self._setHud('Viewing ' + label);
+          if (typeof root.toast === 'function') root.toast('Production 3D: ' + label);
+        });
+      }
       var saveSc = document.getElementById('prod3dSaveSceneBtn');
       if (saveSc) saveSc.addEventListener('click', function () { self.saveCurrentScene(); });
       var fitBtn = document.getElementById('prod3dFitBtn');

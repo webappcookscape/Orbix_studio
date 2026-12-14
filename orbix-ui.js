@@ -1343,6 +1343,8 @@
       if (studioRoomSel) {
         studioRoomSel.addEventListener('change', function () {
           var roomId = studioRoomSel.value;
+          var p3Sel = document.getElementById('prod3dRoomSelect');
+          if (p3Sel) p3Sel.value = roomId;
           self.render3DHome(false, roomId);
           if (typeof window.toast === 'function') {
             var selOpt = studioRoomSel.options[studioRoomSel.selectedIndex];
@@ -2554,8 +2556,9 @@
 
     update3DStudioRoomOptions: function () {
       var studioRoomSel = document.getElementById('studioRoomSelect');
-      if (!studioRoomSel) return;
-      var curVal = studioRoomSel.value || 'all';
+      var prod3dRoomSel = document.getElementById('prod3dRoomSelect');
+      if (!studioRoomSel && !prod3dRoomSel) return;
+      var curVal = (this.currentIsolatedRoomId) || (studioRoomSel && studioRoomSel.value) || (prod3dRoomSel && prod3dRoomSel.value) || 'all';
       var plan = this.getPlan();
       var rooms = (plan && plan.rooms) ? plan.rooms : [];
       var html = '<option value="all">🏠 All Rooms</option>';
@@ -2563,11 +2566,14 @@
         var rName = (rm.name || ('Room ' + (idx + 1))).trim();
         html += '<option value="' + rm.id + '">📍 ' + rName + '</option>';
       });
-      studioRoomSel.innerHTML = html;
-      if (rooms.some(function (r) { return r.id === curVal; })) {
-        studioRoomSel.value = curVal;
-      } else {
-        studioRoomSel.value = 'all';
+      var validVal = rooms.some(function (r) { return r && r.id === curVal; }) ? curVal : 'all';
+      if (studioRoomSel) {
+        studioRoomSel.innerHTML = html;
+        studioRoomSel.value = validVal;
+      }
+      if (prod3dRoomSel) {
+        prod3dRoomSel.innerHTML = html;
+        prod3dRoomSel.value = validVal;
       }
     },
 

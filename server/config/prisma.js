@@ -260,6 +260,12 @@ class MockPrismaClient {
     this._sharesFile = path.join(DATA_DIR, 'shares_store.json');
     this._initStore();
 
+    this.manufacturingBOM = this._createJsonModel('manufacturing_boms_store.json', 'mbom');
+    this.manufacturingPart = this._createJsonModel('manufacturing_parts_store.json', 'mpart');
+    this.cuttingPlan = this._createJsonModel('cutting_plans_store.json', 'cplan');
+    this.offcutInventory = this._createJsonModel('offcut_inventory_store.json', 'offcut');
+    this.workOrder = this._createJsonModel('work_orders_store.json', 'wo');
+
     const self = this;
 
     // Mock User Model
@@ -457,6 +463,79 @@ class MockPrismaClient {
       if (where.isShared !== undefined && Boolean(p.isShared) !== Boolean(where.isShared)) return false;
       return true;
     });
+  }
+
+  _createJsonModel(fileName, idPrefix) {
+    const self = this;
+    const filePath = path.join(DATA_DIR, fileName);
+    const matchWhere = (row, where) => {
+      if (!where) return true;
+      return Object.keys(where).every((k) => {
+        if (where[k] === undefined) return true;
+        return row[k] === where[k];
+      });
+    };
+    return {
+      async findMany(args) {
+        let rows = self._read(filePath, []);
+        if (args && args.where) rows = rows.filter((r) => matchWhere(r, args.where));
+        if (args && args.orderBy && args.orderBy.createdAt === 'desc') {
+          rows = rows.slice().sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+        }
+        return rows;
+      },
+      async findUnique(args) {
+        const rows = self._read(filePath, []);
+        if (!args || !args.where) return null;
+        return rows.find((r) => matchWhere(r, args.where)) || null;
+      },
+      async findFirst(args) {
+        const rows = await this.findMany(args);
+        return rows[0] || null;
+      },
+      async create(args) {
+        const rows = self._read(filePath, []);
+        const now = new Date();
+        const item = {
+          ...args.data,
+          id: args.data.id || `${idPrefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+          createdAt: args.data.createdAt || now,
+          updatedAt: now
+        };
+        rows.push(item);
+        self._write(filePath, rows);
+        return item;
+      },
+      async createMany(args) {
+        const rows = self._read(filePath, []);
+        const now = new Date();
+        const list = Array.isArray(args && args.data) ? args.data : [];
+        list.forEach((d) => {
+          rows.push({
+            ...d,
+            id: d.id || `${idPrefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+            createdAt: d.createdAt || now,
+            updatedAt: now
+          });
+        });
+        self._write(filePath, rows);
+        return { count: list.length };
+      },
+      async update(args) {
+        const rows = self._read(filePath, []);
+        const idx = rows.findIndex((r) => matchWhere(r, args.where));
+        if (idx === -1) throw new Error(`${idPrefix} record not found`);
+        rows[idx] = { ...rows[idx], ...args.data, updatedAt: new Date() };
+        self._write(filePath, rows);
+        return rows[idx];
+      },
+      async deleteMany(args) {
+        const rows = self._read(filePath, []);
+        const kept = args && args.where ? rows.filter((r) => !matchWhere(r, args.where)) : [];
+        self._write(filePath, kept);
+        return { count: rows.length - kept.length };
+      }
+    };
   }
 
   _initStore() {

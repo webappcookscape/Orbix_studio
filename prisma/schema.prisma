@@ -118,3 +118,107 @@ model ClientQuote {
   @@map("client_quotes")
 }
 
+model ManufacturingBOM {
+  id              String   @id @default(cuid()) @db.VarChar(64)
+  projectId       String   @map("project_id") @db.VarChar(64)
+  status          String   @default("draft") @db.VarChar(32)
+  coreThickness   Int      @default(18) @map("core_thickness")
+  backThickness   Int      @default(8) @map("back_thickness")
+  sheetWidth      Int      @default(2440) @map("sheet_width")
+  sheetHeight     Int      @default(1220) @map("sheet_height")
+  totalParts      Int      @default(0) @map("total_parts")
+  totalAreaSft    Float    @default(0) @map("total_area_sft")
+  edgeBandRft     Float    @default(0) @map("edge_band_rft")
+  hardwareSummary Json     @default("{}") @map("hardware_summary")
+  partsSnapshot   Json     @default("[]") @map("parts_snapshot")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  parts        ManufacturingPart[]
+  cuttingPlans CuttingPlan[]
+  workOrders   WorkOrder[]
+
+  @@map("manufacturing_boms")
+}
+
+model ManufacturingPart {
+  id         String @id @default(cuid()) @db.VarChar(64)
+  bomId      String @map("bom_id") @db.VarChar(64)
+  projectId  String @map("project_id") @db.VarChar(64)
+  unitId     String @map("unit_id") @db.VarChar(64)
+  unitName   String @map("unit_name") @db.VarChar(128)
+  roomName   String @default("") @map("room_name") @db.VarChar(128)
+  partName   String @map("part_name") @db.VarChar(128)
+  partCode   String @default("") @map("part_code") @db.VarChar(64)
+  material   String @db.VarChar(128)
+  thickness  Int    @default(18)
+  lengthMm   Float  @map("length_mm")
+  widthMm    Float  @map("width_mm")
+  qty        Int    @default(1)
+  grain      String @default("vertical") @db.VarChar(16)
+  edgeTop    String @default("") @map("edge_top") @db.VarChar(32)
+  edgeBottom String @default("") @map("edge_bottom") @db.VarChar(32)
+  edgeLeft   String @default("") @map("edge_left") @db.VarChar(32)
+  edgeRight  String @default("") @map("edge_right") @db.VarChar(32)
+  edgeBandMm Float  @default(0) @map("edge_band_mm")
+  drillingOps Json  @default("[]") @map("drilling_ops")
+  labelCode  String @default("") @map("label_code") @db.VarChar(64)
+
+  bom ManufacturingBOM @relation(fields: [bomId], references: [id], onDelete: Cascade)
+
+  @@map("manufacturing_parts")
+}
+
+model CuttingPlan {
+  id             String   @id @default(cuid()) @db.VarChar(64)
+  bomId          String   @map("bom_id") @db.VarChar(64)
+  projectId      String   @map("project_id") @db.VarChar(64)
+  materialGroup  String   @map("material_group") @db.VarChar(128)
+  thickness      Int      @default(18)
+  sheetWidth     Int      @default(2440) @map("sheet_width")
+  sheetHeight    Int      @default(1220) @map("sheet_height")
+  kerfMm         Float    @default(4) @map("kerf_mm")
+  sheetsCount    Int      @default(0) @map("sheets_count")
+  utilizationPct Float    @default(0) @map("utilization_pct")
+  wastePct       Float    @default(0) @map("waste_pct")
+  layouts        Json     @default("[]")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  bom ManufacturingBOM @relation(fields: [bomId], references: [id], onDelete: Cascade)
+
+  @@map("cutting_plans")
+}
+
+model OffcutInventory {
+  id            String   @id @default(cuid()) @db.VarChar(64)
+  projectId     String   @map("project_id") @db.VarChar(64)
+  cuttingPlanId String?  @map("cutting_plan_id") @db.VarChar(64)
+  material      String   @db.VarChar(128)
+  thickness     Int      @default(18)
+  lengthMm      Float    @map("length_mm")
+  widthMm       Float    @map("width_mm")
+  areaSft       Float    @default(0) @map("area_sft")
+  status        String   @default("available") @db.VarChar(32)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("offcut_inventory")
+}
+
+model WorkOrder {
+  id          String   @id @default(cuid()) @db.VarChar(64)
+  bomId       String   @map("bom_id") @db.VarChar(64)
+  projectId   String   @map("project_id") @db.VarChar(64)
+  orderNumber String   @unique @map("order_number") @db.VarChar(64)
+  title       String   @db.VarChar(256)
+  status      String   @default("queued") @db.VarChar(32)
+  stages      Json     @default("[]")
+  notes       String?  @default("")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  bom ManufacturingBOM @relation(fields: [bomId], references: [id], onDelete: Cascade)
+
+  @@map("work_orders")
+}
+

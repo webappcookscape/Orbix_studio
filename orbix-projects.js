@@ -28,6 +28,7 @@
       '/boq': 'boq',
       '/quote': 'quote',
       '/quote-history': 'quote-history',
+      '/factory': 'factory',
       '/logs': 'logs',
       '/gallery': 'gallery',
       '/kitchen': 'kitchen',
@@ -46,6 +47,7 @@
       'plan': '/2d-plan',
       'design': '/3d-studio',
       'prod3d': '/production-3d',
+      'factory': '/factory',
       'boq': '/pricing',
       'quote': '/quote',
       'quote-history': '/quote-history',
@@ -61,7 +63,7 @@
       'users': '/users'
     },
 
-    EMPLOYEE_ALLOWED: ['home', 'plan', 'design', 'prod3d', 'elev', 'boq', 'quote-history'],
+    EMPLOYEE_ALLOWED: ['home', 'plan', 'design', 'prod3d', 'factory', 'elev', 'boq', 'quote-history'],
 
     initialTargetView: (function () {
       var rawPath = (window.location.pathname || '').toLowerCase();
@@ -83,10 +85,12 @@
         '/production-3d': 'prod3d',
         '/production3d': 'prod3d',
         '/prod3d': 'prod3d',
+        '/factory': 'factory',
         '/pricing': 'boq',
         '/boq': 'boq',
         '/quote': 'quote',
         '/quote-history': 'quote-history',
+      '/factory': 'factory',
         '/logs': 'logs',
         '/gallery': 'gallery',
         '/kitchen': 'kitchen',
@@ -179,7 +183,7 @@
           window.setView = function (v) {
             var allowed = (typeof OrbixProjects.getAllowedViews === 'function')
               ? OrbixProjects.getAllowedViews()
-              : ['home', 'plan', 'design', 'elev', 'boq', 'quote-history'];
+              : ['home', 'plan', 'design', 'prod3d', 'factory', 'elev', 'boq', 'quote-history'];
             if (allowed.indexOf(v) === -1) {
               if (window.location.pathname !== '/home') {
                 self.updateUrl('home', false);
@@ -276,7 +280,7 @@
 
       var allowed = (typeof OrbixProjects.getAllowedViews === 'function')
         ? OrbixProjects.getAllowedViews()
-        : ['home', 'plan', 'design', 'elev', 'boq', 'quote-history'];
+        : ['home', 'plan', 'design', 'prod3d', 'factory', 'elev', 'boq', 'quote-history'];
       if (allowed.indexOf(v) === -1) {
         if (v === 'logs' && typeof showToast === 'function') {
           showToast('Access restricted: Activity Logs are available only for admin@cookscape.com');
@@ -357,7 +361,7 @@
 
       var allowed = (typeof OrbixProjects.getAllowedViews === 'function')
         ? OrbixProjects.getAllowedViews()
-        : ['home', 'plan', 'design', 'elev', 'boq', 'quote-history'];
+        : ['home', 'plan', 'design', 'prod3d', 'factory', 'elev', 'boq', 'quote-history'];
       if (!v || allowed.indexOf(v) === -1) {
         v = 'home';
       }
@@ -983,7 +987,7 @@
     },
 
     getAllowedViews: function () {
-      var views = ['home', 'plan', 'design', 'prod3d', 'elev', 'boq', 'quote-history'];
+      var views = ['home', 'plan', 'design', 'prod3d', 'factory', 'elev', 'boq', 'quote-history'];
       if (this.isPrimaryLogsAdmin()) {
         views.push('logs');
       }
@@ -3026,6 +3030,9 @@
       } else if (window.S) {
         window.S.units = (project.data && project.data.units && Array.isArray(project.data.units)) ? project.data.units : [];
         window.S.active = 0;
+      }
+      if (window.OrbixFactoryUI && typeof window.OrbixFactoryUI.onProjectSwitched === 'function') {
+        window.OrbixFactoryUI.onProjectSwitched(project);
       }
 
       // 3. Build 3D Studio scene, render architecture & frame camera (force hard refresh on hydration so empty skeleton 3D cache never sticks)
