@@ -1569,10 +1569,8 @@
         origRow._valColor = '#1D4ED8';
         cRows.push(origRow);
         if (Number(comm.discountAmount || 0) > 0) {
-          var wwAfter = comm.woodworkAfterDiscount !== undefined
-            ? Number(comm.woodworkAfterDiscount)
-            : Math.max(0, Math.round((Number(comm.woodworkSubtotal) || 0) - (Number(comm.discountAmount) || 0)));
-          var wwDiscRow = ['Discount on Wood Work', fmtINR(wwAfter)];
+          var wwDiscAmt = Number(comm.discountAmount || 0);
+          var wwDiscRow = ['Discount on Wood Work (' + (comm.discountPercent || 0) + '%)', '(-) ' + fmtINR(wwDiscAmt)];
           wwDiscRow._bg = '#FFF4E5';
           wwDiscRow._borderColor = '#EA580C';
           wwDiscRow._borderWidth = 1.2;
@@ -1581,10 +1579,8 @@
           cRows.push(wwDiscRow);
         }
         if (Number(comm.adpAmount || 0) > 0) {
-          var dcAfter = comm.designAfterDiscount !== undefined
-            ? Number(comm.designAfterDiscount)
-            : Math.max(0, Math.round((Number(comm.designAmount) || 0) - (Number(comm.adpAmount) || 0)));
-          var dcDiscRow = ['Discount on Design Charge', fmtINR(dcAfter)];
+          var dcDiscAmt = Number(comm.adpAmount || 0);
+          var dcDiscRow = ['Discount on Design Charge (' + (comm.adpPercent || 60) + '%)', '(-) ' + fmtINR(dcDiscAmt)];
           dcDiscRow._bg = '#FFF4E5';
           dcDiscRow._borderColor = '#EA580C';
           dcDiscRow._borderWidth = 1.2;

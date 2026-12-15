@@ -636,7 +636,7 @@
 
         var html = '';
         projectRooms.forEach(function (rm) {
-          var selTier = currentTiers[rm.id] || currentTiers[rm.name] || proj.rateCard.selectedTier || 'CC MATTE';
+          var selTier = currentTiers[rm.id] || currentTiers[rm.name] || 'CC GLOSSY';
           html += '<div style="background:#fff;border:1px solid #E2E8F0;border-radius:6px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
             '  <div>' +
             '    <div style="font-size:12px;font-weight:700;color:#0F172A;">' + esc(rm.name) + '</div>' +
