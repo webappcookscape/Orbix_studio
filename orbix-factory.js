@@ -479,10 +479,14 @@
       }
       var margin = boqTotal > 0 ? (boqTotal - pb.totalMaterialCost) : 0;
 
-      var summaryBanner = '<div class="factory-part-detail" style="background:#f0fdf4;border-color:#86efac;color:#14532d;">' +
+      var summaryBanner = '<div class="factory-part-detail" style="background:#f0fdf4;border-color:#86efac;color:#14532d;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">' +
         '<div><b>BOM (Raw Material &amp; Hardware Purchase Cost): ₹' + pb.totalMaterialCost.toLocaleString('en-IN') + '</b>' +
         (boqTotal > 0 ? (' · <span>Client BOQ Selling Price: <b>₹' + boqTotal.toLocaleString('en-IN') + '</b> · Gross Margin before Labour/Site: <b>₹' + margin.toLocaleString('en-IN') + '</b></span>') : '') +
-        '</div><span style="font-size:11px;">Edit Purchase Rates below per project</span></div>';
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:10px;">' +
+          '<span style="font-size:11px;">Edit Purchase Rates below per project</span>' +
+          '<button type="button" id="facPrintBomA4Btn" class="factory-btn" style="background:#0f172a;color:#fff;border-color:#0f172a;padding:6px 12px;font-size:12px;font-weight:600;">🖨️ Print Procurement BOM (A4)</button>' +
+        '</div></div>';
 
       var rows = pb.items.map(function (it) {
         return '<tr>' +
@@ -500,6 +504,9 @@
         '<div style="overflow:auto;max-height:560px;"><table class="factory-table">' +
         '<thead><tr><th>Category</th><th>Material / Hardware</th><th>Specification</th><th>Required Qty</th><th>Wastage</th><th>Purchase Rate (₹)</th><th>Material Cost (₹)</th></tr></thead>' +
         '<tbody>' + rows + '</tbody></table></div>';
+
+      var bomA4Btn = document.getElementById('facPrintBomA4Btn');
+      if (bomA4Btn) bomA4Btn.addEventListener('click', function () { self._printProcurementA4(); });
 
       body.querySelectorAll('.fac-rate-inp[data-rkey]').forEach(function (inp) {
         inp.addEventListener('change', function () {
@@ -741,9 +748,139 @@
           );
         }
       });
-      body.innerHTML = '<div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">' +
-        '<span style="font-size:12px;color:#475569;">' + cards.length + ' printable part stickers ready (use <b>🖨️ Print</b> button above for A4 sticker sheet)</span>' +
+      body.innerHTML = '<div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+        '<span style="font-size:12px;color:#475569;">' + cards.length + ' printable part stickers ready (100&times;50mm standard thermal roll or A4 sheet)</span>' +
+        '<div style="display:flex;align-items:center;gap:8px;">' +
+          '<select id="facThermalSizeSel" class="factory-btn" style="padding:5px 8px;font-size:12px;">' +
+            '<option value="100x50" selected>Thermal 100 &times; 50 mm (Standard 4&times;2&quot;)</option>' +
+            '<option value="75x50">Thermal 75 &times; 50 mm (3&times;2&quot;)</option>' +
+            '<option value="50x25">Thermal 50 &times; 25 mm (2&times;1&quot;)</option>' +
+            '<option value="a4">Normal A4 Sticker Sheet</option>' +
+          '</select>' +
+          '<button type="button" id="facPrintThermalBtn" class="factory-btn" style="background:#0f172a;color:#fff;border-color:#0f172a;padding:6px 12px;font-size:12px;font-weight:600;">🏷️ Print Thermal Labels</button>' +
+        '</div>' +
         '</div><div class="factory-stickers-grid">' + cards.join('') + '</div>';
+
+      var thBtn = document.getElementById('facPrintThermalBtn');
+      if (thBtn) {
+        thBtn.addEventListener('click', function () {
+          var sel = document.getElementById('facThermalSizeSel');
+          self._printPartLabelsThermal(sel ? sel.value : '100x50');
+        });
+      }
+    },
+
+    _openPrintWindow: function (title, css, bodyHtml) {
+      var w = root.open('', '_blank', 'width=960,height=720');
+      if (!w) {
+        if (typeof root.alert === 'function') root.alert('Please allow pop-ups to print.');
+        return;
+      }
+      w.document.open();
+      w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + title + '</title><style>' + css + '</style></head><body>' + bodyHtml + '</body></html>');
+      w.document.close();
+      w.focus();
+      setTimeout(function () { w.print(); }, 220);
+    },
+
+    _printProcurementA4: function () {
+      var pb = this.procurementBom || { items: [], totalMaterialCost: 0 };
+      if (!pb.items || !pb.items.length) return;
+      var proj = this._getProject();
+      var meta = (proj && proj.meta) || {};
+      var projName = meta.title || meta.projectName || 'Interior Project';
+      var clientName = meta.clientName || '-';
+      var dateStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+      var rowsHtml = pb.items.map(function (it, idx) {
+        return '<tr>' +
+          '<td style="text-align:center;">' + (idx + 1) + '</td>' +
+          '<td><b>' + it.category + '</b></td>' +
+          '<td>' + it.material + '</td>' +
+          '<td>' + it.spec + '</td>' +
+          '<td style="text-align:right;"><b>' + it.qty + ' ' + it.unit + '</b></td>' +
+          '<td style="text-align:center;">' + (it.wastagePct || 0) + '%</td>' +
+          '<td style="text-align:right;">₹' + Number(it.rate || 0).toLocaleString('en-IN') + '</td>' +
+          '<td style="text-align:right;"><b>₹' + Number(it.amount || 0).toLocaleString('en-IN') + '</b></td>' +
+        '</tr>';
+      }).join('');
+      var css = '@page{size:A4 portrait;margin:12mm;}body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:11px;margin:0;}' +
+        '.hdr{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:12px;}' +
+        '.hdr h1{margin:0;font-size:17px;} .meta{font-size:11px;color:#334155;text-align:right;}' +
+        'table{width:100%;border-collapse:collapse;margin-bottom:16px;}' +
+        'th,td{border:1px solid #cbd5e1;padding:6px 7px;text-align:left;}' +
+        'th{background:#f1f5f9;font-size:10.5px;text-transform:uppercase;}' +
+        'tfoot td{background:#f8fafc;font-weight:700;font-size:12px;}' +
+        '.signs{display:flex;justify-content:space-between;margin-top:34px;font-size:11px;color:#334155;}' +
+        '.sign-box{border-top:1px solid #64748b;padding-top:4px;width:170px;text-align:center;}';
+      var bodyHtml = '<div class="hdr"><div><h1>Procurement BOM (Materials &amp; Hardware)</h1>' +
+        '<div>Project: <b>' + projName + '</b> &middot; Client: <b>' + clientName + '</b></div></div>' +
+        '<div class="meta">Date: ' + dateStr + '<br>Items: ' + pb.items.length + '</div></div>' +
+        '<table><thead><tr><th style="width:28px;text-align:center;">#</th><th>Category</th><th>Material / Hardware</th><th>Specification</th><th style="text-align:right;">Qty</th><th style="text-align:center;">Wastage</th><th style="text-align:right;">Rate</th><th style="text-align:right;">Cost</th></tr></thead>' +
+        '<tbody>' + rowsHtml + '</tbody>' +
+        '<tfoot><tr><td colspan="7" style="text-align:right;">Total Estimated Material Purchase Cost</td><td style="text-align:right;">₹' + Number(pb.totalMaterialCost || 0).toLocaleString('en-IN') + '</td></tr></tfoot></table>' +
+        '<div class="signs"><div class="sign-box">Prepared By (Production)</div><div class="sign-box">Approved By (Purchase)</div></div>';
+      this._openPrintWindow('Procurement BOM - ' + projName, css, bodyHtml);
+    },
+
+    _printPartLabelsThermal: function (sizeKey) {
+      var self = this;
+      var parts = (this.bomData && this.bomData.parts) || [];
+      if (!parts.length) return;
+      var dims = {
+        '100x50': { w: 100, h: 50, pad: 2.2, titleSz: 12, bodySz: 9, cutSz: 11.5, compact: false },
+        '75x50':  { w: 75,  h: 50, pad: 2.0, titleSz: 10.5, bodySz: 8, cutSz: 10, compact: false },
+        '50x25':  { w: 50,  h: 25, pad: 1.2, titleSz: 8, bodySz: 6.5, cutSz: 8, compact: true }
+      };
+      var isA4 = (sizeKey === 'a4');
+      var cfg = dims[sizeKey] || dims['100x50'];
+      var labelsHtml = [];
+      parts.forEach(function (p) {
+        var qty = Math.max(1, p.qty || 1);
+        for (var q = 0; q < qty; q++) {
+          var lbl = p.labelCode + (qty > 1 ? ('-' + (q + 1)) : '');
+          var ebHtml = [
+            p.edgeTop ? '<span class="eb on">T:' + p.edgeTop + '</span>' : '<span class="eb">T</span>',
+            p.edgeBottom ? '<span class="eb on">B:' + p.edgeBottom + '</span>' : '<span class="eb">B</span>',
+            p.edgeLeft ? '<span class="eb on">L:' + p.edgeLeft + '</span>' : '<span class="eb">L</span>',
+            p.edgeRight ? '<span class="eb on">R:' + p.edgeRight + '</span>' : '<span class="eb">R</span>'
+          ].join('');
+          labelsHtml.push(
+            '<div class="t-label">' +
+              '<div class="t-hdr"><span class="t-code">' + lbl + '</span><span class="t-thick">' + p.thickness + 'mm &middot; ' + (p.grain === 'none' ? 'Free' : p.grain) + '</span></div>' +
+              '<div class="t-unit"><b>' + p.unitName + '</b> (' + p.roomName + ')</div>' +
+              '<div class="t-part">' + p.partName + (cfg.compact ? '' : (' &middot; ' + p.material)) + '</div>' +
+              '<div class="t-cut">Cut: <b>' + p.lengthMm + ' &times; ' + p.widthMm + ' mm</b></div>' +
+              '<div class="t-ftr"><div class="t-ebs">' + ebHtml + '</div>' + (cfg.compact ? '' : ('<div class="t-bc">' + self._renderBarcodeSvg(lbl) + '</div>')) + '</div>' +
+            '</div>'
+          );
+        }
+      });
+      var css;
+      if (isA4) {
+        css = '@page{size:A4 portrait;margin:8mm;}body{font-family:Arial,Helvetica,sans-serif;margin:0;color:#000;}' +
+          '.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;}' +
+          '.t-label{border:1px solid #000;padding:2.5mm;border-radius:1.5mm;break-inside:avoid;font-size:8.5pt;}' +
+          '.t-hdr{display:flex;justify-content:space-between;border-bottom:1px solid #000;padding-bottom:1mm;margin-bottom:1mm;font-weight:700;}' +
+          '.t-cut{font-size:10pt;margin:1mm 0;} .t-ebs{display:flex;gap:3px;flex-wrap:wrap;}' +
+          '.eb{border:1px solid #94a3b8;padding:0 3px;font-size:7pt;color:#64748b;} .eb.on{background:#000;color:#fff;border-color:#000;font-weight:700;}';
+        this._openPrintWindow('Part Labels (A4)', css, '<div class="grid">' + labelsHtml.join('') + '</div>');
+      } else {
+        css = '@page{size:' + cfg.w + 'mm ' + cfg.h + 'mm;margin:1mm;}' +
+          '*{box-sizing:border-box;}body{font-family:Arial,Helvetica,sans-serif;margin:0;color:#000;}' +
+          '.t-label{width:' + (cfg.w - 2) + 'mm;height:' + (cfg.h - 2) + 'mm;padding:' + cfg.pad + 'mm;border:0.4mm solid #000;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;page-break-after:always;break-after:page;}' +
+          '.t-label:last-child{page-break-after:auto;break-after:auto;}' +
+          '.t-hdr{display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.35mm solid #000;padding-bottom:0.6mm;}' +
+          '.t-code{font-size:' + cfg.titleSz + 'pt;font-weight:800;letter-spacing:0.2px;}' +
+          '.t-thick{font-size:' + cfg.bodySz + 'pt;font-weight:700;}' +
+          '.t-unit,.t-part{font-size:' + cfg.bodySz + 'pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+          '.t-cut{font-size:' + cfg.cutSz + 'pt;}' +
+          '.t-ftr{display:flex;justify-content:space-between;align-items:flex-end;gap:2mm;}' +
+          '.t-ebs{display:flex;gap:1mm;flex-wrap:wrap;}' +
+          '.eb{border:0.25mm solid #666;padding:0.2mm 1mm;font-size:' + Math.max(6, cfg.bodySz - 1.5) + 'pt;color:#555;}' +
+          '.eb.on{background:#000;color:#fff;border-color:#000;font-weight:700;}' +
+          '.t-bc svg{height:12px;width:auto;margin-top:0;}';
+        this._openPrintWindow('Part Thermal Labels (' + cfg.w + 'x' + cfg.h + 'mm)', css, labelsHtml.join(''));
+      }
     },
 
     _renderOffcuts: function (body) {
