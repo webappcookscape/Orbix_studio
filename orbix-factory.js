@@ -790,35 +790,103 @@
       var meta = (proj && proj.meta) || {};
       var projName = meta.title || meta.projectName || 'Interior Project';
       var clientName = meta.clientName || '-';
+      var clientLoc = meta.location || meta.clientAddress || meta.address || '-';
+      var clientPhone = meta.clientPhone || meta.phone || '';
+      var projId = (proj && proj.id) ? String(proj.id).slice(-8).toUpperCase() : 'DRAFT';
       var dateStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+      var totalSheets = (this.cuttingData && this.cuttingData.totalSheets) || 0;
+      var totalParts = (this.bomData && this.bomData.totalParts) || 0;
+      var totalUnits = (this.bomData && this.bomData.totalCabinets) || 0;
+
+      var catTotals = {};
+      var catBadge = function (cat) {
+        var c = String(cat || '').toLowerCase();
+        if (c.indexOf('board') !== -1 || c.indexOf('ply') !== -1 || c.indexOf('mdf') !== -1) return 'background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;';
+        if (c.indexOf('lam') !== -1) return 'background:#fef3c7;color:#b45309;border-color:#fde68a;';
+        if (c.indexOf('edge') !== -1) return 'background:#f3e8ff;color:#7e22ce;border-color:#e9d5ff;';
+        if (c.indexOf('hard') !== -1) return 'background:#ecfdf5;color:#047857;border-color:#a7f3d0;';
+        return 'background:#f1f5f9;color:#334155;border-color:#cbd5e1;';
+      };
+
       var rowsHtml = pb.items.map(function (it, idx) {
+        var catKey = it.category || 'Other';
+        catTotals[catKey] = (catTotals[catKey] || 0) + Number(it.amount || 0);
         return '<tr>' +
-          '<td style="text-align:center;">' + (idx + 1) + '</td>' +
-          '<td><b>' + it.category + '</b></td>' +
-          '<td>' + it.material + '</td>' +
-          '<td>' + it.spec + '</td>' +
-          '<td style="text-align:right;"><b>' + it.qty + ' ' + it.unit + '</b></td>' +
-          '<td style="text-align:center;">' + (it.wastagePct || 0) + '%</td>' +
-          '<td style="text-align:right;">₹' + Number(it.rate || 0).toLocaleString('en-IN') + '</td>' +
-          '<td style="text-align:right;"><b>₹' + Number(it.amount || 0).toLocaleString('en-IN') + '</b></td>' +
+          '<td class="num c-muted">' + (idx + 1) + '</td>' +
+          '<td><span class="pill" style="' + catBadge(catKey) + '">' + catKey + '</span></td>' +
+          '<td><b>' + it.material + '</b></td>' +
+          '<td class="c-muted">' + (it.spec || '-') + '</td>' +
+          '<td class="num"><b>' + it.qty + '</b> <span class="u">' + it.unit + '</span></td>' +
+          '<td class="num c-muted">' + (it.wastagePct || 0) + '%</td>' +
+          '<td class="num">₹' + Number(it.rate || 0).toLocaleString('en-IN') + '</td>' +
+          '<td class="num"><b>₹' + Number(it.amount || 0).toLocaleString('en-IN') + '</b></td>' +
         '</tr>';
       }).join('');
-      var css = '@page{size:A4 portrait;margin:12mm;}body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:11px;margin:0;}' +
-        '.hdr{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:12px;}' +
-        '.hdr h1{margin:0;font-size:17px;} .meta{font-size:11px;color:#334155;text-align:right;}' +
-        'table{width:100%;border-collapse:collapse;margin-bottom:16px;}' +
-        'th,td{border:1px solid #cbd5e1;padding:6px 7px;text-align:left;}' +
-        'th{background:#f1f5f9;font-size:10.5px;text-transform:uppercase;}' +
-        'tfoot td{background:#f8fafc;font-weight:700;font-size:12px;}' +
-        '.signs{display:flex;justify-content:space-between;margin-top:34px;font-size:11px;color:#334155;}' +
-        '.sign-box{border-top:1px solid #64748b;padding-top:4px;width:170px;text-align:center;}';
-      var bodyHtml = '<div class="hdr"><div><h1>Procurement BOM (Materials &amp; Hardware)</h1>' +
-        '<div>Project: <b>' + projName + '</b> &middot; Client: <b>' + clientName + '</b></div></div>' +
-        '<div class="meta">Date: ' + dateStr + '<br>Items: ' + pb.items.length + '</div></div>' +
-        '<table><thead><tr><th style="width:28px;text-align:center;">#</th><th>Category</th><th>Material / Hardware</th><th>Specification</th><th style="text-align:right;">Qty</th><th style="text-align:center;">Wastage</th><th style="text-align:right;">Rate</th><th style="text-align:right;">Cost</th></tr></thead>' +
+
+      var catCardsHtml = Object.keys(catTotals).map(function (k) {
+        return '<div class="cat-chip"><span>' + k + '</span><b>₹' + Math.round(catTotals[k]).toLocaleString('en-IN') + '</b></div>';
+      }).join('');
+
+      var css = '@page{size:A4 portrait;margin:10mm 11mm;}' +
+        '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +
+        'body{font-family:"Segoe UI",Arial,Helvetica,sans-serif;color:#0f172a;font-size:10.5px;margin:0;line-height:1.4;}' +
+        '.top-bar{background:#0f172a;color:#fff;padding:12px 16px;border-radius:6px 6px 0 0;border-bottom:3.5px solid #dc2626;display:flex;justify-content:space-between;align-items:center;}' +
+        '.brand-tag{font-size:9px;letter-spacing:1.6px;text-transform:uppercase;color:#fca5a5;font-weight:700;margin-bottom:2px;}' +
+        '.top-bar h1{margin:0;font-size:16px;font-weight:800;letter-spacing:0.3px;}' +
+        '.doc-ref{text-align:right;font-size:10px;color:#cbd5e1;} .doc-ref b{color:#fff;font-size:11px;}' +
+        '.info-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:10px;margin:10px 0 12px;}' +
+        '.info-card{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:9px 12px;}' +
+        '.info-lbl{font-size:8.5px;text-transform:uppercase;letter-spacing:0.8px;color:#64748b;font-weight:700;margin-bottom:4px;}' +
+        '.info-row{display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:2px;}' +
+        '.kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}' +
+        '.kpi{background:#fff;border:1px solid #e2e8f0;border-radius:5px;padding:5px 8px;}' +
+        '.kpi small{display:block;font-size:8.5px;color:#64748b;text-transform:uppercase;} .kpi b{font-size:12px;color:#0f172a;}' +
+        '.kpi.hi{background:#fef2f2;border-color:#fecaca;} .kpi.hi b{color:#b91c1c;}' +
+        'table{width:100%;border-collapse:collapse;margin-bottom:10px;border:1px solid #cbd5e1;}' +
+        'thead th{background:#1e293b;color:#fff;font-size:9.2px;text-transform:uppercase;letter-spacing:0.5px;padding:7px 7px;text-align:left;border:1px solid #334155;}' +
+        'tbody td{padding:6px 7px;border-bottom:1px solid #e2e8f0;border-right:1px solid #f1f5f9;vertical-align:middle;}' +
+        'tbody tr:nth-child(even){background:#f8fafc;}' +
+        '.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}' +
+        '.c-muted{color:#475569;} .u{font-size:9px;color:#64748b;font-weight:600;}' +
+        '.pill{display:inline-block;padding:1.5px 6px;border-radius:999px;border:1px solid;font-size:8.8px;font-weight:700;white-space:nowrap;}' +
+        'tfoot td{background:#0f172a;color:#fff;font-weight:700;font-size:11.5px;padding:8px 8px;}' +
+        '.cat-strip{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}' +
+        '.cat-chip{background:#f8fafc;border:1px solid #cbd5e1;border-radius:5px;padding:4px 9px;font-size:9.5px;display:flex;gap:6px;align-items:center;}' +
+        '.cat-chip span{color:#475569;} .cat-chip b{color:#0f172a;}' +
+        '.notes{background:#fffbeb;border:1px solid #fde68a;border-radius:5px;padding:7px 10px;font-size:9.5px;color:#78350f;margin-bottom:22px;}' +
+        '.signs{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:26px;}' +
+        '.sign-box{border-top:1px solid #475569;padding-top:5px;text-align:center;font-size:9.5px;color:#334155;font-weight:600;}' +
+        'tr{break-inside:avoid;}';
+
+      var bodyHtml =
+        '<div class="top-bar">' +
+          '<div><div class="brand-tag">Cookscape &middot; Studio@IB Manufacturing</div><h1>PROCUREMENT BILL OF MATERIALS (BOM)</h1></div>' +
+          '<div class="doc-ref">Ref: <b>BOM-' + projId + '</b><br>Date: <b>' + dateStr + '</b></div>' +
+        '</div>' +
+        '<div class="info-grid">' +
+          '<div class="info-card">' +
+            '<div class="info-lbl">Project &amp; Client Details</div>' +
+            '<div class="info-row"><span>Project:</span><b>' + projName + '</b></div>' +
+            '<div class="info-row"><span>Client:</span><b>' + clientName + (clientPhone ? (' (' + clientPhone + ')') : '') + '</b></div>' +
+            '<div class="info-row"><span>Site / Scope:</span><span>' + clientLoc + ' &middot; ' + totalUnits + ' Units / ' + totalParts + ' Parts</span></div>' +
+          '</div>' +
+          '<div class="info-card">' +
+            '<div class="info-lbl">Procurement Summary</div>' +
+            '<div class="kpi-grid">' +
+              '<div class="kpi"><small>Line Items</small><b>' + pb.items.length + ' Items</b></div>' +
+              '<div class="kpi"><small>Optimized Boards</small><b>' + totalSheets + ' Sheets</b></div>' +
+              '<div class="kpi"><small>Standard Sheet</small><b>2440 &times; 1220 mm</b></div>' +
+              '<div class="kpi hi"><small>Total Purchase Cost</small><b>₹' + Number(pb.totalMaterialCost || 0).toLocaleString('en-IN') + '</b></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<table><thead><tr><th style="width:28px;text-align:right;">#</th><th>Category</th><th>Material / Hardware</th><th>Specification</th><th class="num">Required Qty</th><th class="num">Wastage</th><th class="num">Unit Rate</th><th class="num">Total Cost</th></tr></thead>' +
         '<tbody>' + rowsHtml + '</tbody>' +
-        '<tfoot><tr><td colspan="7" style="text-align:right;">Total Estimated Material Purchase Cost</td><td style="text-align:right;">₹' + Number(pb.totalMaterialCost || 0).toLocaleString('en-IN') + '</td></tr></tfoot></table>' +
-        '<div class="signs"><div class="sign-box">Prepared By (Production)</div><div class="sign-box">Approved By (Purchase)</div></div>';
+        '<tfoot><tr><td colspan="7" style="text-align:right;">TOTAL ESTIMATED MATERIAL &amp; HARDWARE PURCHASE COST</td><td class="num">₹' + Number(pb.totalMaterialCost || 0).toLocaleString('en-IN') + '</td></tr></tfoot></table>' +
+        '<div class="cat-strip">' + catCardsHtml + '</div>' +
+        '<div class="notes"><b>Procurement Notes:</b> Quantities include configured saw-kerf &amp; wastage allowances from the 2440&times;1220 mm cutting optimization. Verify laminate shade codes and hardware brand specs before issuing final PO to vendor.</div>' +
+        '<div class="signs"><div class="sign-box">Prepared By (Design / Production)</div><div class="sign-box">Verified By (Purchase Dept.)</div><div class="sign-box">Approved By (Factory Head)</div></div>';
+
       this._openPrintWindow('Procurement BOM - ' + projName, css, bodyHtml);
     },
 
