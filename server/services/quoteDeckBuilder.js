@@ -44,6 +44,15 @@ function resolveAddonBrand(item) {
 function enrichCommercialAddons(comm) {
   if (!comm || typeof comm !== 'object') return {};
   const out = Object.assign({}, comm);
+  if (out.discountAmount === undefined && Number(out.discountPercent || 0) > 0) {
+    out.discountAmount = Math.round(Number(out.woodworkSubtotal || 0) * (Number(out.discountPercent) / 100));
+  }
+  if (out.adpAmount === undefined && Number(out.adpPercent || 0) > 0) {
+    out.adpAmount = Math.round(Number(out.designAmount || 0) * (Number(out.adpPercent) / 100));
+  }
+  if (out.totalSavings === undefined) {
+    out.totalSavings = Math.round(Number(out.discountAmount || 0) + Number(out.adpAmount || 0));
+  }
   if (Array.isArray(out.selectedAddons)) {
     out.selectedAddons = out.selectedAddons.map((it) => {
       if (!it || typeof it !== 'object') return it;
