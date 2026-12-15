@@ -15,16 +15,20 @@
   var DEFAULT_SHEET_W = 2440;
   var DEFAULT_SHEET_H = 1220;
   var DEFAULT_KERF = 4;
-  var DEFAULT_TRIM = 10;
+  var DEFAULT_TRIM = 4;
   var MIN_OFFCUT_MM = 300;
 
   var STRATEGIES = [
-    { name: 'area_shorter', sort: 'area', split: 'shorter' },
-    { name: 'area_longer', sort: 'area', split: 'longer' },
-    { name: 'maxside_shorter', sort: 'maxside', split: 'shorter' },
-    { name: 'maxside_longer', sort: 'maxside', split: 'longer' },
-    { name: 'length_rip', sort: 'length', split: 'horizontal' },
-    { name: 'width_crosscut', sort: 'width', split: 'vertical' }
+    { name: 'area_shorter', sort: 'area', split: 'shorter', globalBest: false },
+    { name: 'area_longer', sort: 'area', split: 'longer', globalBest: false },
+    { name: 'maxside_shorter', sort: 'maxside', split: 'shorter', globalBest: false },
+    { name: 'maxside_longer', sort: 'maxside', split: 'longer', globalBest: false },
+    { name: 'length_rip', sort: 'length', split: 'horizontal', globalBest: false },
+    { name: 'width_crosscut', sort: 'width', split: 'vertical', globalBest: false },
+    { name: 'global_best_short', sort: 'area', split: 'shorter', globalBest: true },
+    { name: 'global_best_long', sort: 'area', split: 'longer', globalBest: true },
+    { name: 'global_maxside_best', sort: 'maxside', split: 'shorter', globalBest: true },
+    { name: 'global_width_strip', sort: 'width', split: 'vertical', globalBest: true }
   ];
 
   function coalesceFreeRects(rects) {
@@ -108,7 +112,7 @@
     return arr;
   }
 
-  function tryPlaceOnSheet(sheet, piece, canRotate, kerf, splitRule) {
+  function findBestPlacementOnSheet(sheet, piece, canRotate) {
     var bestIdx = -1;
     var bestScore = Infinity;
     var bestW = piece.lengthMm;
@@ -117,21 +121,31 @@
 
     for (var i = 0; i < sheet.freeRects.length; i++) {
       var r = sheet.freeRects[i];
-      if (piece.lengthMm <= r.w && piece.widthMm <= r.h) {
-        var score1 = Math.min(r.w - piece.lengthMm, r.h - piece.widthMm);
+      if (piece.lengthMm <= r.w + 0.01 && piece.widthMm <= r.h + 0.01) {
+        var short1 = Math.min(r.w - piece.lengthMm, r.h - piece.widthMm);
+        var area1 = (r.w * r.h) - (piece.lengthMm * piece.widthMm);
+        var score1 = short1 * 100000 + area1 * 0.001;
         if (score1 < bestScore) {
           bestScore = score1; bestIdx = i; bestW = piece.lengthMm; bestH = piece.widthMm; bestRot = false;
         }
       }
-      if (canRotate && piece.widthMm <= r.w && piece.lengthMm <= r.h) {
-        var score2 = Math.min(r.w - piece.widthMm, r.h - piece.lengthMm);
+      if (canRotate && piece.widthMm <= r.w + 0.01 && piece.lengthMm <= r.h + 0.01) {
+        var short2 = Math.min(r.w - piece.widthMm, r.h - piece.lengthMm);
+        var area2 = (r.w * r.h) - (piece.widthMm * piece.lengthMm);
+        var score2 = short2 * 100000 + area2 * 0.001;
         if (score2 < bestScore) {
           bestScore = score2; bestIdx = i; bestW = piece.widthMm; bestH = piece.lengthMm; bestRot = true;
         }
       }
     }
+    return bestIdx === -1 ? null : { idx: bestIdx, score: bestScore, w: bestW, h: bestH, rot: bestRot };
+  }
 
-    if (bestIdx === -1) return false;
+  function commitPlacementOnSheet(sheet, piece, match, kerf, splitRule) {
+    var bestIdx = match.idx;
+    var bestW = match.w;
+    var bestH = match.h;
+    var bestRot = match.rot;
     var target = sheet.freeRects.splice(bestIdx, 1)[0];
 
     sheet.placements.push({
@@ -157,15 +171,15 @@
 
     var remW = target.w - bestW - kerf;
     var remH = target.h - bestH - kerf;
-    if (remW > 20 || remH > 20) {
+    if (remW > 10 || remH > 10) {
       var doVertical = splitRule === 'vertical'
         ? true
         : (splitRule === 'horizontal'
           ? false
           : (splitRule === 'longer' ? (target.w - bestW < target.h - bestH) : (target.w - bestW >= target.h - bestH)));
       if (doVertical) {
-        if (remH > 20) sheet.freeRects.push({ x: target.x, y: target.y + bestH + kerf, w: bestW, h: remH });
-        if (remW > 20) sheet.freeRects.push({ x: target.x + bestW + kerf, y: target.y, w: remW, h: target.h });
+        if (remH > 10) sheet.freeRects.push({ x: target.x, y: target.y + bestH + kerf, w: bestW, h: remH });
+        if (remW > 10) sheet.freeRects.push({ x: target.x + bestW + kerf, y: target.y, w: remW, h: target.h });
         if (remW > 0) {
           sheet.cutLines.push({ axis: 'V', x1: target.x + bestW, y1: target.y, x2: target.x + bestW, y2: target.y + target.h });
         }
@@ -173,8 +187,8 @@
           sheet.cutLines.push({ axis: 'H', x1: target.x, y1: target.y + bestH, x2: target.x + bestW, y2: target.y + bestH });
         }
       } else {
-        if (remW > 20) sheet.freeRects.push({ x: target.x + bestW + kerf, y: target.y, w: remW, h: bestH });
-        if (remH > 20) sheet.freeRects.push({ x: target.x, y: target.y + bestH + kerf, w: target.w, h: remH });
+        if (remW > 10) sheet.freeRects.push({ x: target.x + bestW + kerf, y: target.y, w: remW, h: bestH });
+        if (remH > 10) sheet.freeRects.push({ x: target.x, y: target.y + bestH + kerf, w: target.w, h: remH });
         if (remH > 0) {
           sheet.cutLines.push({ axis: 'H', x1: target.x, y1: target.y + bestH, x2: target.x + target.w, y2: target.y + bestH });
         }
@@ -185,6 +199,12 @@
       coalesceFreeRects(sheet.freeRects);
     }
     return true;
+  }
+
+  function tryPlaceOnSheet(sheet, piece, canRotate, kerf, splitRule) {
+    var m = findBestPlacementOnSheet(sheet, piece, canRotate);
+    if (!m) return false;
+    return commitPlacementOnSheet(sheet, piece, m, kerf, splitRule);
   }
 
   function guillotinePackGroup(pieces, opts, strategy) {
@@ -237,8 +257,23 @@
     ordered.forEach(function (piece) {
       var canRotate = (piece.grain === 'none');
       var placed = false;
-      for (var si = 0; si < sheets.length && !placed; si++) {
-        placed = tryPlaceOnSheet(sheets[si], piece, canRotate, kerf, strategy.split);
+      if (strategy.globalBest) {
+        var bestSheetIdx = -1;
+        var bestMatch = null;
+        for (var si = 0; si < sheets.length; si++) {
+          var m = findBestPlacementOnSheet(sheets[si], piece, canRotate);
+          if (m && (!bestMatch || m.score < bestMatch.score)) {
+            bestMatch = m;
+            bestSheetIdx = si;
+          }
+        }
+        if (bestSheetIdx !== -1 && bestMatch) {
+          placed = commitPlacementOnSheet(sheets[bestSheetIdx], piece, bestMatch, kerf, strategy.split);
+        }
+      } else {
+        for (var si2 = 0; si2 < sheets.length && !placed; si2++) {
+          placed = tryPlaceOnSheet(sheets[si2], piece, canRotate, kerf, strategy.split);
+        }
       }
       if (!placed) {
         var ns = newSheet();
@@ -378,12 +413,17 @@
       });
     });
     var overallYieldPct = totalSheetAreaAll > 0 ? Math.round((totalUsedAreaAll / totalSheetAreaAll) * 1000) / 10 : 0;
+    var totalOffcutAreaAll = allOffcuts.reduce(function (acc, o) { return acc + ((o.lengthMm || 0) * (o.widthMm || 0)); }, 0);
+    var reusableOffcutPct = totalSheetAreaAll > 0 ? Math.round((totalOffcutAreaAll / totalSheetAreaAll) * 1000) / 10 : 0;
+    var netScrapPct = Math.max(0, Math.round((100 - overallYieldPct - reusableOffcutPct) * 10) / 10);
 
     return {
       totalSheets: totalSheets,
       totalFullSheets: totalFullSheets,
       totalOffcutsReused: totalOffcutsReused,
       overallYieldPct: overallYieldPct,
+      reusableOffcutPct: reusableOffcutPct,
+      netScrapPct: netScrapPct,
       overallWastePct: Math.round((100 - overallYieldPct) * 10) / 10,
       estimatedSheetCost: totalEstimatedCost,
       plans: plans,

@@ -405,7 +405,7 @@
       var stepIdx = 0;
       this._isOptimizing = true;
       this._optProgressPct = 10;
-      this._optBannerMsg = 'Starting 6-Pass Plywood Cutlist Optimization...';
+      this._optBannerMsg = 'Starting 10-Pass Plywood Cutlist Optimization...';
       this.renderBody();
 
       var runNextPass = function () {
@@ -434,11 +434,12 @@
           self._isOptimizing = false;
           self._optProgressPct = 100;
           var bestYield = (self.cuttingData && self.cuttingData.overallYieldPct !== undefined) ? self.cuttingData.overallYieldPct : 0;
-          var bestWaste = Math.round((100 - bestYield) * 10) / 10;
-          self._optBannerMsg = '✓ Optimized Best Layout · ' + self.cuttingData.totalSheets + ' Sheets · ' + bestYield + '% Yield (' + bestWaste + '% Waste)';
+          var bestOffcut = (self.cuttingData && self.cuttingData.reusableOffcutPct !== undefined) ? self.cuttingData.reusableOffcutPct : 0;
+          var bestScrap = (self.cuttingData && self.cuttingData.netScrapPct !== undefined) ? self.cuttingData.netScrapPct : Math.round((100 - bestYield) * 10) / 10;
+          self._optBannerMsg = '✓ Optimized Best Layout · ' + self.cuttingData.totalSheets + ' Sheets · ' + bestYield + '% Yield · ' + bestOffcut + '% Reusable Offcut · ' + bestScrap + '% True Scrap';
           self.renderKpis();
           self.renderBody();
-          if (typeof root.toast === 'function') root.toast('✨ Plywood Cutlist Optimized: ' + bestYield + '% Yield (' + bestWaste + '% Waste)');
+          if (typeof root.toast === 'function') root.toast('✨ Plywood Cutlist Optimized: ' + bestYield + '% Yield · ' + bestScrap + '% True Scrap');
         }
       };
 
@@ -722,10 +723,11 @@
       var self = this;
       var plans = (this.cuttingData && this.cuttingData.plans) || [];
       var avgYield = (this.cuttingData && this.cuttingData.overallYieldPct !== undefined) ? this.cuttingData.overallYieldPct : 0;
-      var avgWaste = Math.round((100 - avgYield) * 10) / 10;
+      var avgOffcut = (this.cuttingData && this.cuttingData.reusableOffcutPct !== undefined) ? this.cuttingData.reusableOffcutPct : 0;
+      var avgScrap = (this.cuttingData && this.cuttingData.netScrapPct !== undefined) ? this.cuttingData.netScrapPct : Math.round((100 - avgYield) * 10) / 10;
       var optHeaderHtml = '<div class="factory-opt-bar-wrap">' +
         '<div>' +
-          '<b id="facOptStatusText">' + (this._optBannerMsg || ('Multi-Pass Guillotine Plan · ' + ((this.cuttingData && this.cuttingData.totalSheets) || 0) + ' Sheets · ' + avgYield + '% Yield (' + avgWaste + '% Waste)')) + '</b>' +
+          '<b id="facOptStatusText">' + (this._optBannerMsg || ('10-Pass Best Layout · ' + ((this.cuttingData && this.cuttingData.totalSheets) || 0) + ' Sheets · ' + avgYield + '% Yield · ' + avgOffcut + '% Reusable Offcut · ' + avgScrap + '% True Scrap')) + '</b>' +
         '</div>' +
         '<button type="button" class="btn small primary" id="facRunOptimizeAnimBtn"' + (this._isOptimizing ? ' disabled' : '') + '>' +
           (this._isOptimizing ? '🪚 Optimizing & Merging...' : '✨ Optimize Plywood Cutlist') +
