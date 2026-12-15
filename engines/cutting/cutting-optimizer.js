@@ -391,6 +391,26 @@
     };
   }
 
+  var POST_PROCESSORS = [
+    { id: 'syntec',   label: 'Syntec CNC (.nc)',            ext: 'nc',  kind: 'gcode' },
+    { id: 'ncstudio', label: 'NCStudio (.nc)',              ext: 'nc',  kind: 'gcode' },
+    { id: 'richauto', label: 'RichAuto DSP (.nc)',          ext: 'nc',  kind: 'gcode' },
+    { id: 'mach3',    label: 'Mach3 / Mach4 (.tap)',        ext: 'tap', kind: 'gcode' },
+    { id: 'fanuc',    label: 'Fanuc ISO (.nc)',             ext: 'nc',  kind: 'gcode' },
+    { id: 'homag',    label: 'Homag / Weeke WoodWOP (.mpr)',ext: 'mpr', kind: 'mpr' },
+    { id: 'biesse',   label: 'Biesse BiesseWorks (.cix)',   ext: 'cix', kind: 'cix' },
+    { id: 'scm',      label: 'SCM Xilog Plus (.xxl)',       ext: 'xxl', kind: 'xxl' },
+    { id: 'dxf',      label: 'Universal Layered DXF (.dxf)',ext: 'dxf', kind: 'dxf' }
+  ];
+
+  function getPostProcessor(postId) {
+    var key = String(postId || 'syntec').toLowerCase();
+    for (var i = 0; i < POST_PROCESSORS.length; i++) {
+      if (POST_PROCESSORS[i].id === key) return POST_PROCESSORS[i];
+    }
+    return POST_PROCESSORS[0];
+  }
+
   function toDXF(sheetLayout) {
     var lines = ['0', 'SECTION', '2', 'ENTITIES'];
     function addRect(x, y, w, h, layer) {
@@ -403,47 +423,176 @@
     }
     addRect(0, 0, sheetLayout.sheetWidth || DEFAULT_SHEET_W, sheetLayout.sheetHeight || DEFAULT_SHEET_H, 'SHEET');
     (sheetLayout.placements || []).forEach(function (p) {
-      addRect(p.x, p.y, p.w, p.h, 'PARTS');
+      addRect(p.x || 0, p.y || 0, p.w || 100, p.h || 100, 'PARTS');
       lines.push('0', 'TEXT', '8', 'LABELS',
-        '10', String(Math.round(p.x + 15)), '20', String(Math.round(p.y + 15)), '30', '0',
-        '40', '18', '1', String(p.labelCode || p.partName));
+        '10', String(Math.round((p.x || 0) + 15)), '20', String(Math.round((p.y || 0) + 15)), '30', '0',
+        '40', '18', '1', String(p.labelCode || p.partName || 'PART'));
       (p.drillingOps || []).forEach(function (d) {
+        var dia = Number(d.diaMm) || 5;
         lines.push('0', 'CIRCLE', '8', 'DRILLING',
-          '10', String(p.x + d.xMm), '20', String(p.y + d.yMm), '30', '0',
-          '40', String((d.diaMm || 5) / 2));
+          '10', String((p.x || 0) + (d.xMm || 0)), '20', String((p.y || 0) + (d.yMm || 0)), '30', '0',
+          '40', String(dia / 2));
       });
     });
     lines.push('0', 'ENDSEC', '0', 'EOF');
     return lines.join('\n');
   }
 
-  function toGCode(placement, thickness) {
-    var zSafe = (Number(thickness) || 18) + 12;
-    var g = [
-      '(ORBIX CNC PROGRAM - ' + (placement.labelCode || placement.partName || 'PART') + ')',
-      'G21 (METRIC MM)',
-      'G90 (ABSOLUTE)',
-      'G0 Z' + zSafe.toFixed(1)
-    ];
+  function _emitGCodeHeader(postId, title, zSafe, rpm) {
+    var lines = [];
+    if (postId === 'fanuc') {
+      lines.push('%', 'O0001 (' + title + ')', 'G90 G54 G17 G21 G40 G49 G80', 'T1 M6', 'G43 H1 Z' + zSafe.toFixed(1), 'M3 S' + rpm);
+    } else if (postId === 'mach3') {
+      lines.push('(ORBIX MACH3 - ' + title + ')', 'G21 G90 G40 G49 G80', 'T1 M6', 'G0 Z' + zSafe.toFixed(1), 'M3 S' + rpm);
+    } else if (postId === 'richauto') {
+      lines.push('(ORBIX RICHAUTO DSP - ' + title + ')', 'G90 G21', 'M3', 'G4 P1', 'G0 Z' + zSafe.toFixed(1));
+    } else if (postId === 'ncstudio') {
+      lines.push('(ORBIX NCSTUDIO - ' + title + ')', 'G90 G17 G21', 'M03 S' + rpm, 'G0 Z' + zSafe.toFixed(1));
+    } else {
+      lines.push('(ORBIX SYNTEC - ' + title + ')', 'G90 G21 G17 G54', 'T1 M6', 'M3 S' + rpm, 'G0 Z' + zSafe.toFixed(1));
+    }
+    return lines;
+  }
+
+  function _emitGCodeFooter(postId, zSafe) {
+    var lines = ['G0 Z' + zSafe.toFixed(1), 'M5', 'G0 X0.00 Y0.00', 'M30'];
+    if (postId === 'fanuc') lines.push('%');
+    return lines;
+  }
+
+  function _emitGCodePlacement(g, placement, thickness, zSafe, cutFeed, plungeFeed) {
+    var label = placement.labelCode || placement.partName || 'PART';
     (placement.drillingOps || []).forEach(function (d) {
       var px = (placement.x || 0) + (d.xMm || 0);
       var py = (placement.y || 0) + (d.yMm || 0);
       var depth = -(Number(d.depthMm) || 12);
-      g.push('G0 X' + px.toFixed(2) + ' Y' + py.toFixed(2) + ' (' + (d.op || 'DRILL') + ')');
-      g.push('G1 Z' + depth.toFixed(2) + ' F350');
+      g.push('G0 X' + px.toFixed(2) + ' Y' + py.toFixed(2) + ' (' + label + ' ' + (d.op || 'DRILL') + ')');
+      g.push('G1 Z' + depth.toFixed(2) + ' F' + plungeFeed);
       g.push('G0 Z' + zSafe.toFixed(1));
     });
     var x0 = placement.x || 0, y0 = placement.y || 0;
     var x1 = x0 + (placement.w || 100), y1 = y0 + (placement.h || 100);
-    g.push('G0 X' + x0.toFixed(2) + ' Y' + y0.toFixed(2) + ' (PERIMETER)');
-    g.push('G1 Z-' + ((Number(thickness) || 18) + 0.5).toFixed(2) + ' F600');
-    g.push('G1 X' + x1.toFixed(2) + ' Y' + y0.toFixed(2) + ' F1800');
+    g.push('G0 X' + x0.toFixed(2) + ' Y' + y0.toFixed(2) + ' (' + label + ' PERIMETER)');
+    g.push('G1 Z-' + ((Number(thickness) || 18) + 0.5).toFixed(2) + ' F' + plungeFeed);
+    g.push('G1 X' + x1.toFixed(2) + ' Y' + y0.toFixed(2) + ' F' + cutFeed);
     g.push('G1 X' + x1.toFixed(2) + ' Y' + y1.toFixed(2));
     g.push('G1 X' + x0.toFixed(2) + ' Y' + y1.toFixed(2));
     g.push('G1 X' + x0.toFixed(2) + ' Y' + y0.toFixed(2));
     g.push('G0 Z' + zSafe.toFixed(1));
-    g.push('M30');
-    return g.join('\n');
+  }
+
+  function _toHomagMPR(sheetW, sheetH, thickness, placements, title) {
+    var out = [
+      '[H',
+      'VERSION="4.0"',
+      'OP="1"',
+      '_BSX=' + sheetW.toFixed(2),
+      '_BSY=' + sheetH.toFixed(2),
+      '_BSZ=' + thickness.toFixed(2),
+      'COMMENT="' + title + '"',
+      ''
+    ];
+    placements.forEach(function (p) {
+      var x0 = p.x || 0, y0 = p.y || 0, w = p.w || 100, h = p.h || 100;
+      (p.drillingOps || []).forEach(function (d) {
+        out.push('<102 \\BohrVert\\', 'XA="' + (x0 + (d.xMm || 0)).toFixed(2) + '"', 'YA="' + (y0 + (d.yMm || 0)).toFixed(2) + '"',
+          'BM="LS"', 'TI="' + (Number(d.depthMm) || 12).toFixed(2) + '"', 'DU="' + (Number(d.diaMm) || 5).toFixed(2) + '"', '');
+      });
+      out.push('<105 \\Kontur\\', 'XA="' + x0.toFixed(2) + '"', 'YA="' + y0.toFixed(2) + '"',
+        'LA="' + w.toFixed(2) + '"', 'BR="' + h.toFixed(2) + '"', 'TI="' + (thickness + 0.5).toFixed(2) + '"', '');
+    });
+    out.push('!');
+    return out.join('\n');
+  }
+
+  function _toBiesseCIX(sheetW, sheetH, thickness, placements, title) {
+    var out = [
+      'BEGIN ID CID3',
+      '  REL= 5.0',
+      'END ID',
+      'BEGIN MAINDATA',
+      '  LPX=' + sheetW.toFixed(2),
+      '  LPY=' + sheetH.toFixed(2),
+      '  LPZ=' + thickness.toFixed(2),
+      '  COMMENT="' + title + '"',
+      'END MAINDATA'
+    ];
+    var id = 1001;
+    placements.forEach(function (p) {
+      var x0 = p.x || 0, y0 = p.y || 0, x1 = x0 + (p.w || 100), y1 = y0 + (p.h || 100);
+      (p.drillingOps || []).forEach(function (d) {
+        out.push('BEGIN MACRO', '  NAME=BG', '  PARAM,NAME=ID,VALUE="B' + (id++) + '"',
+          '  PARAM,NAME=X,VALUE=' + (x0 + (d.xMm || 0)).toFixed(2),
+          '  PARAM,NAME=Y,VALUE=' + (y0 + (d.yMm || 0)).toFixed(2),
+          '  PARAM,NAME=DP,VALUE=' + (Number(d.depthMm) || 12).toFixed(2),
+          '  PARAM,NAME=DIA,VALUE=' + (Number(d.diaMm) || 5).toFixed(2),
+          'END MACRO');
+      });
+      out.push('BEGIN MACRO', '  NAME=ROUT', '  PARAM,NAME=ID,VALUE="R' + (id++) + '"',
+        '  PARAM,NAME=X,VALUE=' + x0.toFixed(2), '  PARAM,NAME=Y,VALUE=' + y0.toFixed(2),
+        '  PARAM,NAME=X2,VALUE=' + x1.toFixed(2), '  PARAM,NAME=Y2,VALUE=' + y1.toFixed(2),
+        '  PARAM,NAME=DP,VALUE=' + (thickness + 0.5).toFixed(2), 'END MACRO');
+    });
+    return out.join('\n');
+  }
+
+  function _toScmXXL(sheetW, sheetH, thickness, placements, title) {
+    var out = [
+      'H DX=' + sheetW.toFixed(2) + ' DY=' + sheetH.toFixed(2) + ' DZ=' + thickness.toFixed(2) + ' -AD C=0 T=0 *MM ; ' + title
+    ];
+    placements.forEach(function (p) {
+      var x0 = p.x || 0, y0 = p.y || 0, x1 = x0 + (p.w || 100), y1 = y0 + (p.h || 100);
+      (p.drillingOps || []).forEach(function (d) {
+        out.push('XB X=' + (x0 + (d.xMm || 0)).toFixed(2) + ' Y=' + (y0 + (d.yMm || 0)).toFixed(2) +
+          ' Z=' + (Number(d.depthMm) || 12).toFixed(2) + ' D=' + (Number(d.diaMm) || 5).toFixed(2) + ' F=1');
+      });
+      out.push('XG0 X=' + x0.toFixed(2) + ' Y=' + y0.toFixed(2) + ' Z=' + (thickness + 0.5).toFixed(2) + ' E=1 T=101');
+      out.push('XL2P X=' + x1.toFixed(2) + ' Y=' + y0.toFixed(2));
+      out.push('XL2P X=' + x1.toFixed(2) + ' Y=' + y1.toFixed(2));
+      out.push('XL2P X=' + x0.toFixed(2) + ' Y=' + y1.toFixed(2));
+      out.push('XL2P X=' + x0.toFixed(2) + ' Y=' + y0.toFixed(2));
+    });
+    return out.join('\n');
+  }
+
+  function exportSheetProgram(sheetLayout, postId, opts) {
+    var o = opts || {};
+    var post = getPostProcessor(postId);
+    var thick = Number(o.thickness) || Number(sheetLayout.thickness) || 18;
+    var sheetW = Number(sheetLayout.sheetWidth) || DEFAULT_SHEET_W;
+    var sheetH = Number(sheetLayout.sheetHeight) || DEFAULT_SHEET_H;
+    var placements = sheetLayout.placements || [];
+    var title = o.title || ('SHEET-' + (sheetLayout.sheetIndex || 1));
+
+    if (post.kind === 'dxf') return { content: toDXF(sheetLayout), ext: post.ext, post: post };
+    if (post.kind === 'mpr') return { content: _toHomagMPR(sheetW, sheetH, thick, placements, title), ext: post.ext, post: post };
+    if (post.kind === 'cix') return { content: _toBiesseCIX(sheetW, sheetH, thick, placements, title), ext: post.ext, post: post };
+    if (post.kind === 'xxl') return { content: _toScmXXL(sheetW, sheetH, thick, placements, title), ext: post.ext, post: post };
+
+    var zSafe = thick + 12;
+    var g = _emitGCodeHeader(post.id, title, zSafe, Number(o.rpm) || 18000);
+    placements.forEach(function (p) {
+      _emitGCodePlacement(g, p, thick, zSafe, Number(o.cutFeed) || 1800, Number(o.plungeFeed) || 350);
+    });
+    return { content: g.concat(_emitGCodeFooter(post.id, zSafe)).join('\n'), ext: post.ext, post: post };
+  }
+
+  function exportPartProgram(placement, postId, opts) {
+    var thick = Number((opts && opts.thickness) || placement.thickness) || 18;
+    var sheetLike = {
+      sheetWidth: (placement.x || 0) + (placement.w || 100) + 20,
+      sheetHeight: (placement.y || 0) + (placement.h || 100) + 20,
+      thickness: thick,
+      placements: [placement]
+    };
+    return exportSheetProgram(sheetLike, postId, Object.assign({}, opts, {
+      thickness: thick,
+      title: placement.labelCode || placement.partName || 'PART'
+    }));
+  }
+
+  function toGCode(placement, thickness) {
+    return exportPartProgram(placement, 'syntec', { thickness: thickness }).content;
   }
 
   return {
@@ -451,8 +600,12 @@
     DEFAULT_SHEET_H: DEFAULT_SHEET_H,
     DEFAULT_KERF: DEFAULT_KERF,
     STRATEGIES: STRATEGIES,
+    POST_PROCESSORS: POST_PROCESSORS,
+    getPostProcessor: getPostProcessor,
     optimizeParts: optimizeParts,
     toDXF: toDXF,
-    toGCode: toGCode
+    toGCode: toGCode,
+    exportSheetProgram: exportSheetProgram,
+    exportPartProgram: exportPartProgram
   };
 }));

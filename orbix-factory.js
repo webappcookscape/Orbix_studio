@@ -6,7 +6,18 @@
 (function (root) {
   'use strict';
 
-  var STAGES = ['queued', 'cutting', 'edge_banding', 'drilling', 'assembly', 'qc', 'packed', 'dispatched'];
+  var STAGES = ['queued', 'pasting', 'cutting', 'drilling', 'edge_banding', 'assembly', 'qc', 'packed', 'dispatched'];
+  var STAGE_LABELS = {
+    queued: 'Queued',
+    pasting: 'Hot / Cold Press Pasting',
+    cutting: 'Panel Saw (Saw-1 / Saw-2)',
+    drilling: 'CNC Router',
+    edge_banding: 'Edge Banding (EB-1 / EB-2)',
+    assembly: 'Assembly',
+    qc: 'QC',
+    packed: 'Packed',
+    dispatched: 'Dispatched'
+  };
 
   var OrbixFactoryUI = {
     _bound: false,
@@ -99,6 +110,8 @@
       var woBtn = document.getElementById('factoryCreateWoBtn');
       if (woBtn) woBtn.addEventListener('click', function () { self.createWorkOrder(); });
 
+      var postEl = (typeof document !== 'undefined') ? document.getElementById('facCncPost') : null;
+      if (postEl) postEl.addEventListener('change', function () { self.renderBody(); });
       ['facSheetPreset', 'facCoreThick', 'facBackThick', 'facKerfMm', 'facRoomFilter', 'facDeductEdge', 'facUseOffcuts', 'facCommonCarcass', 'facRotateSolids'].forEach(function (id) {
         var el = document.getElementById(id);
         if (el) el.addEventListener('change', function () { self.computeLocal(); });
@@ -460,10 +473,149 @@
         return;
       }
       if (this.activeTab === 'layouts') return this._renderLayouts(body);
+      if (this.activeTab === 'stations') return this._renderStations(body);
       if (this.activeTab === 'procurement') return this._renderProcurement(body);
       if (this.activeTab === 'bom') return this._renderBom(body);
       if (this.activeTab === 'labels') return this._renderLabels(body);
       if (this.activeTab === 'offcuts') return this._renderOffcuts(body);
+    },
+
+    _getCncPostId: function () {
+      var el = (typeof document !== 'undefined') ? document.getElementById('facCncPost') : null;
+      return (el && el.value) || 'syntec';
+    },
+
+    _downloadSheetProgram: function (grp, sheet) {
+      if (!sheet || !root.OrbixCuttingOptimizer) return;
+      var postId = this._getCncPostId();
+      var res = (typeof root.OrbixCuttingOptimizer.exportSheetProgram === 'function')
+        ? root.OrbixCuttingOptimizer.exportSheetProgram(sheet, postId, {
+            thickness: grp.thickness || 18,
+            title: (grp.materialGroup || 'SHEET') + '-S' + sheet.sheetIndex
+          })
+        : { content: root.OrbixCuttingOptimizer.toDXF(sheet), ext: 'dxf' };
+      var safeMat = String(grp.materialGroup || 'sheet').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 28);
+      this._downloadText('Orbix-' + safeMat + '-Sheet' + sheet.sheetIndex + '-' + postId + '.' + res.ext, res.content, 'text/plain');
+    },
+
+    _renderStations: function (body) {
+      var self = this;
+      var plans = (this.cuttingData && this.cuttingData.plans) || [];
+      var parts = (this.bomData && this.bomData.parts) || [];
+      var postId = this._getCncPostId();
+      var postInfo = (root.OrbixCuttingOptimizer && typeof root.OrbixCuttingOptimizer.getPostProcessor === 'function')
+        ? root.OrbixCuttingOptimizer.getPostProcessor(postId)
+        : { id: postId, label: postId.toUpperCase(), ext: 'nc' };
+
+      // 1. Pasting Station (Hot Press 1 + Cold Press 1)
+      var pastingRows = plans.map(function (grp, idx) {
+        var isCold = /back|8\s*mm|6\s*mm|acrylic|pvc|cold/i.test(grp.materialGroup || '');
+        var press = isCold ? 'Cold Press (1 No)' : 'Hot Press (1 No)';
+        return '<tr>' +
+          '<td><span style="padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;background:' + (isCold ? '#eff6ff;color:#1d4ed8' : '#fef2f2;color:#b91c1c') + ';">' + press + '</span></td>' +
+          '<td><b>' + grp.materialGroup + '</b></td>' +
+          '<td>' + grp.thickness + ' mm</td>' +
+          '<td><b>' + grp.sheetsCount + ' Sheets</b></td>' +
+          '<td>' + (isCold ? 'PVA / D3 Cold Glue · 45 min press' : 'UF / Hot-Melt · 110°C · 4 min press') + '</td>' +
+        '</tr>';
+      }).join('') || '<tr><td colspan="5">No sheets to press.</td></tr>';
+
+      // 2. Panel Saw (Saw-1 & Saw-2 balanced split)
+      var allSheets = [];
+      plans.forEach(function (grp, gi) {
+        (grp.sheets || []).forEach(function (s, si) {
+          allSheets.push({ grp: grp, gi: gi, sheet: s, si: si });
+        });
+      });
+      var sawRows = allSheets.map(function (entry, idx) {
+        var machine = (idx % 2 === 0) ? 'Panel Saw #1' : 'Panel Saw #2';
+        return '<tr>' +
+          '<td><b>' + machine + '</b></td>' +
+          '<td>' + entry.grp.materialGroup + ' (Sheet #' + entry.sheet.sheetIndex + ')</td>' +
+          '<td>' + entry.sheet.placements.length + ' parts</td>' +
+          '<td>' + entry.sheet.utilizationPct + '% yield</td>' +
+          '<td><button type="button" class="btn small" data-st-dxf-g="' + entry.gi + '" data-st-dxf-s="' + entry.si + '">⬇ DXF</button></td>' +
+        '</tr>';
+      }).join('') || '<tr><td colspan="5">No sheets queued for Panel Saw.</td></tr>';
+
+      // 3. CNC Router (1 No — Full-sheet nesting export in selected brand)
+      var cncRows = allSheets.map(function (entry) {
+        var drills = entry.sheet.placements.reduce(function (a, p) { return a + ((p.drillingOps && p.drillingOps.length) || 0); }, 0);
+        return '<tr>' +
+          '<td><b>CNC Router #1</b></td>' +
+          '<td>' + entry.grp.materialGroup + ' (Sheet #' + entry.sheet.sheetIndex + ')</td>' +
+          '<td>' + entry.sheet.placements.length + ' parts · ' + drills + ' drill ops</td>' +
+          '<td><button type="button" class="btn small primary" data-st-cnc-g="' + entry.gi + '" data-st-cnc-s="' + entry.si + '">⬇ ' + postInfo.label + '</button></td>' +
+        '</tr>';
+      }).join('') || '<tr><td colspan="4">No CNC programs generated.</td></tr>';
+
+      // 4. Edge Banding (EB-1 & EB-2)
+      var ebGroups = {};
+      parts.forEach(function (p) {
+        var qty = Math.max(1, p.qty || 1);
+        var L = p.lengthMm || 0, W = p.widthMm || 0;
+        var addEdge = function (thk, lenMm) {
+          if (!thk || thk <= 0) return;
+          var k = thk + 'mm REHAU';
+          if (!ebGroups[k]) ebGroups[k] = { spec: k, partsCount: 0, totalMm: 0 };
+          ebGroups[k].partsCount += qty;
+          ebGroups[k].totalMm += lenMm * qty;
+        };
+        addEdge(p.edgeTop, L);
+        addEdge(p.edgeBottom, L);
+        addEdge(p.edgeLeft, W);
+        addEdge(p.edgeRight, W);
+      });
+      var ebKeys = Object.keys(ebGroups);
+      var ebRows = ebKeys.map(function (k, idx) {
+        var g = ebGroups[k];
+        var m = (g.totalMm / 1000).toFixed(1);
+        var rft = (g.totalMm / 304.8).toFixed(1);
+        var machine = (idx % 2 === 0) ? 'Edge Bander #1 (EB-1)' : 'Edge Bander #2 (EB-2)';
+        return '<tr><td><b>' + machine + '</b></td><td>' + g.spec + '</td><td>' + g.partsCount + ' edges</td><td><b>' + m + ' m</b> (' + rft + ' rft)</td></tr>';
+      }).join('') || '<tr><td colspan="4">No REHAU edge banding required.</td></tr>';
+
+      body.innerHTML =
+        '<div class="factory-part-detail" style="background:#f8fafc;border-color:#cbd5e1;color:#0f172a;">' +
+          '<div><b>5-Station Factory Floor</b> — Hot Press (1) · Cold Press (1) · Panel Saw (2) · CNC Router (1 · <b>' + postInfo.label + '</b>) · Edge Banding (2)</div>' +
+          '<button type="button" class="btn small primary" id="facDownloadAllCncBtn">⬇ Download All Sheets (' + postInfo.ext.toUpperCase() + ')</button>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:1fr;gap:14px;">' +
+          '<div class="factory-sheet-group"><div class="factory-sheet-group-hdr"><span>1. Laminate Pasting — Hot Press (1) &amp; Cold Press (1)</span><span>Press before cutting</span></div>' +
+            '<table class="factory-table"><thead><tr><th>Press Machine</th><th>Board &amp; Laminate Group</th><th>Thickness</th><th>Sheets</th><th>Process Note</th></tr></thead><tbody>' + pastingRows + '</tbody></table></div>' +
+          '<div class="factory-sheet-group"><div class="factory-sheet-group-hdr"><span>2. Board Cutting — Panel Saw #1 &amp; Panel Saw #2 (2 Nos)</span><span>' + allSheets.length + ' sheets split</span></div>' +
+            '<table class="factory-table"><thead><tr><th>Machine</th><th>Sheet</th><th>Parts</th><th>Yield</th><th>CAD</th></tr></thead><tbody>' + sawRows + '</tbody></table></div>' +
+          '<div class="factory-sheet-group"><div class="factory-sheet-group-hdr"><span>3. CNC Router #1 (1 No) — ' + postInfo.label + '</span><span>Full-sheet nesting</span></div>' +
+            '<table class="factory-table"><thead><tr><th>Machine</th><th>Sheet</th><th>Operations</th><th>Export Program</th></tr></thead><tbody>' + cncRows + '</tbody></table></div>' +
+          '<div class="factory-sheet-group"><div class="factory-sheet-group-hdr"><span>4. Edge Banding — EB-1 &amp; EB-2 (2 Nos)</span><span>0.8mm &amp; 2.0mm REHAU</span></div>' +
+            '<table class="factory-table"><thead><tr><th>Machine</th><th>REHAU Tape</th><th>Edges</th><th>Total Length</th></tr></thead><tbody>' + ebRows + '</tbody></table></div>' +
+        '</div>';
+
+      var allCncBtn = document.getElementById('facDownloadAllCncBtn');
+      if (allCncBtn) {
+        allCncBtn.addEventListener('click', function () {
+          allSheets.forEach(function (entry) { self._downloadSheetProgram(entry.grp, entry.sheet); });
+        });
+      }
+      body.querySelectorAll('button[data-st-cnc-g]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var gi = parseInt(btn.getAttribute('data-st-cnc-g'), 10);
+          var si = parseInt(btn.getAttribute('data-st-cnc-s'), 10);
+          var grp = plans[gi];
+          if (grp && grp.sheets && grp.sheets[si]) self._downloadSheetProgram(grp, grp.sheets[si]);
+        });
+      });
+      body.querySelectorAll('button[data-st-dxf-g]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var gi = parseInt(btn.getAttribute('data-st-dxf-g'), 10);
+          var si = parseInt(btn.getAttribute('data-st-dxf-s'), 10);
+          var grp = plans[gi];
+          var sheet = grp && grp.sheets && grp.sheets[si];
+          if (sheet && root.OrbixCuttingOptimizer) {
+            self._downloadText('Orbix-' + grp.thickness + 'mm-sheet-' + sheet.sheetIndex + '.dxf', root.OrbixCuttingOptimizer.toDXF(sheet), 'application/dxf');
+          }
+        });
+      });
     },
 
     _renderProcurement: function (body) {
@@ -584,7 +736,7 @@
       '</div>' +
       '<div class="factory-legend">' +
         '<span class="factory-legend-item"><span class="factory-legend-swatch" style="background:#F3DFC1;border-color:#4A3520;"></span> Cut Wood Panel</span>' +
-        '<span class="factory-legend-item"><span class="factory-legend-swatch" style="background:#b45309;border-color:#92400e;"></span> PVC Edge Band</span>' +
+        '<span class="factory-legend-item"><span class="factory-legend-swatch" style="background:#b45309;border-color:#92400e;"></span> REHAU Edge Band</span>' +
         '<span class="factory-legend-item"><span class="factory-legend-swatch" style="background:#dc2626;border-radius:50%;"></span> CNC Drill / Saw Kerf</span>' +
         '<span class="factory-legend-item"><span class="factory-legend-swatch" style="background:rgba(34,197,94,0.2);border-color:#16a34a;"></span> Reusable Offcut (&ge;300mm)</span>' +
       '</div>';
@@ -611,7 +763,10 @@
           return '<div class="factory-sheet-card' + (self._isOptimizing ? ' is-cutting' : '') + '">' +
             '<div class="factory-sheet-meta">' +
               '<span>' + sheetTag + ' · ' + s.placements.length + ' parts <span class="factory-yield-pill ' + yCls + '">' + s.utilizationPct + '% Yield</span></span>' +
-              '<button type="button" class="btn small" data-dxf-g="' + gi + '" data-dxf-s="' + si + '">⬇ DXF</button>' +
+              '<span style="display:flex;gap:4px;">' +
+                '<button type="button" class="btn small" data-cnc-g="' + gi + '" data-cnc-s="' + si + '">⬇ CNC</button>' +
+                '<button type="button" class="btn small" data-dxf-g="' + gi + '" data-dxf-s="' + si + '">⬇ DXF</button>' +
+              '</span>' +
             '</div>' +
             self._renderSheetSvg(s, gi, si) +
             seqHtml +
@@ -627,6 +782,16 @@
       if (optBtn) {
         optBtn.addEventListener('click', function () { self.runAnimatedOptimization(); });
       }
+
+      body.querySelectorAll('button[data-cnc-g]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var gi = parseInt(btn.getAttribute('data-cnc-g'), 10);
+          var si = parseInt(btn.getAttribute('data-cnc-s'), 10);
+          var grp = plans[gi];
+          var sheet = grp && grp.sheets && grp.sheets[si];
+          if (sheet) self._downloadSheetProgram(grp, sheet);
+        });
+      });
 
       body.querySelectorAll('button[data-dxf-g]').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -658,8 +823,11 @@
       var gcodeSelBtn = document.getElementById('facSelPartGcodeBtn');
       if (gcodeSelBtn && this.selectedPlacement && root.OrbixCuttingOptimizer) {
         gcodeSelBtn.addEventListener('click', function () {
-          var nc = root.OrbixCuttingOptimizer.toGCode(self.selectedPlacement.placement, self.selectedPlacement.thickness);
-          self._downloadText(self.selectedPlacement.placement.labelCode + '.nc', nc, 'text/plain');
+          var postId = self._getCncPostId();
+          var res = (typeof root.OrbixCuttingOptimizer.exportPartProgram === 'function')
+            ? root.OrbixCuttingOptimizer.exportPartProgram(self.selectedPlacement.placement, postId, { thickness: self.selectedPlacement.thickness })
+            : { content: root.OrbixCuttingOptimizer.toGCode(self.selectedPlacement.placement, self.selectedPlacement.thickness), ext: 'nc' };
+          self._downloadText(self.selectedPlacement.placement.labelCode + '-' + postId + '.' + res.ext, res.content, 'text/plain');
         });
       }
     },
@@ -699,11 +867,15 @@
         btn.addEventListener('click', function () {
           var p = parts[parseInt(btn.getAttribute('data-nc-idx'), 10)];
           if (!p || !root.OrbixCuttingOptimizer) return;
-          var nc = root.OrbixCuttingOptimizer.toGCode({
+          var postId = self._getCncPostId();
+          var pl = {
             x: 10, y: 10, w: p.lengthMm, h: p.widthMm,
             labelCode: p.labelCode, partName: p.partName, drillingOps: p.drillingOps || []
-          }, p.thickness);
-          self._downloadText(p.labelCode + '.nc', nc, 'text/plain');
+          };
+          var res = (typeof root.OrbixCuttingOptimizer.exportPartProgram === 'function')
+            ? root.OrbixCuttingOptimizer.exportPartProgram(pl, postId, { thickness: p.thickness })
+            : { content: root.OrbixCuttingOptimizer.toGCode(pl, p.thickness), ext: 'nc' };
+          self._downloadText(p.labelCode + '-' + postId + '.' + res.ext, res.content, 'text/plain');
         });
       });
     },
@@ -973,7 +1145,7 @@
         var curIdx = STAGES.indexOf(wo.status || 'queued');
         var btns = STAGES.map(function (st, si) {
           var cls = si < curIdx ? 'is-done' : (si === curIdx ? 'is-current' : '');
-          return '<button type="button" class="factory-stage-btn ' + cls + '" data-wo-id="' + wo.id + '" data-wo-st="' + st + '">' + st.replace('_', ' ') + '</button>';
+          return '<button type="button" class="factory-stage-btn ' + cls + '" data-wo-id="' + wo.id + '" data-wo-st="' + st + '">' + (STAGE_LABELS[st] || st.replace('_', ' ')) + '</button>';
         }).join('');
         return '<div class="factory-wo-card">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;"><strong>' + wo.orderNumber + ' — ' + wo.title + '</strong><span>Status: <b>' + wo.status + '</b></span></div>' +

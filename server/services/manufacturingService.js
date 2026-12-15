@@ -10,9 +10,10 @@ const CuttingOptimizer = require(path.join(__dirname, '../../engines/cutting/cut
 
 const WORK_ORDER_STAGES = [
   'queued',
+  'pasting',
   'cutting',
-  'edge_banding',
   'drilling',
+  'edge_banding',
   'assembly',
   'qc',
   'packed',

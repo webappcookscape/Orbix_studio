@@ -6444,12 +6444,25 @@ body.role-employee #adminCreateEmpBox,
             <label>Saw Kerf
               <input type="number" id="facKerfMm" value="4" min="0" max="8" step="0.5" style="width:62px;">
             </label>
+            <label title="CNC Router controller / post-processor brand for sheet &amp; part exports">CNC Brand
+              <select id="facCncPost">
+                <option value="syntec" selected>Syntec CNC (.nc)</option>
+                <option value="ncstudio">NCStudio (.nc)</option>
+                <option value="richauto">RichAuto DSP (.nc)</option>
+                <option value="mach3">Mach3 / Mach4 (.tap)</option>
+                <option value="fanuc">Fanuc ISO (.nc)</option>
+                <option value="homag">Homag WoodWOP (.mpr)</option>
+                <option value="biesse">BiesseWorks (.cix)</option>
+                <option value="scm">SCM Xilog (.xxl)</option>
+                <option value="dxf">Layered DXF (.dxf)</option>
+              </select>
+            </label>
             <label>Room
               <select id="facRoomFilter">
                 <option value="all">All Rooms</option>
               </select>
             </label>
-            <label title="Subtract PVC edge-band thickness (0.8/2.0mm) from Finished Size to get raw Cut Size">
+            <label title="Subtract REHAU edge-band thickness (0.8/2.0mm) from Finished Size to get raw Cut Size">
               <input type="checkbox" id="facDeductEdge" checked> Deduct Edge Band
             </label>
             <label title="Pack parts onto saved reusable offcuts before opening new 8x4 sheets">
@@ -6476,6 +6489,7 @@ body.role-employee #adminCreateEmpBox,
           <div class="factory-tabs" id="factorySubTabs">
             <button type="button" class="factory-tab is-on" data-ftab="layouts">📐 Cutting Layouts
               (2440&times;1220)</button>
+            <button type="button" class="factory-tab" data-ftab="stations">⚙️ 5-Station Floor</button>
             <button type="button" class="factory-tab" data-ftab="procurement">📦 Procurement BOM (Materials)</button>
             <button type="button" class="factory-tab" data-ftab="bom">📋 Part Cutlist &amp; CNC</button>
             <button type="button" class="factory-tab" data-ftab="labels">🏷️ Part Labels / Stickers</button>
@@ -9355,7 +9369,7 @@ body.role-employee #adminCreateEmpBox,
   <script src="orbix-core.js?v=73"></script>
   <script src="engines/manufacturing/cabinet-decomposer.js?v=4"></script>
   <script src="engines/cutting/cutting-optimizer.js?v=5"></script>
-  <script src="orbix-factory.js?v=9"></script>
+  <script src="orbix-factory.js?v=10"></script>
   <script src="orbix-plan.js?v=78"></script>
   <script src="orbix-3d.js?v=78"></script>
   <script src="orbix-ui.js?v=81"></script>
