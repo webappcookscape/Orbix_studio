@@ -3346,11 +3346,18 @@
         })
         .then(function (respData) {
           var respProj = respData && respData.project;
-          if (respProj && respProj._planPreserved && !respData._clockRetryDone) {
+          if (respProj && respProj._planPreserved && !payload.isClockRetry) {
             var srvMod = Number(respProj._latestLastModified || (respProj.data && respProj.data.plan && respProj.data.plan._lastModified) || 0);
             var curPlan = (window.OrbixUI && window.OrbixUI.project) ? window.OrbixUI.project : null;
             if (curPlan && srvMod > 0 && String(curPlan._projectId || '') === String(payload.activeId)) {
-              curPlan._lastModified = Math.max(curPlan._lastModified || 0, srvMod + 1);
+              var nextMod = Math.max(curPlan._lastModified || 0, srvMod + 1);
+              curPlan._lastModified = nextMod;
+              if (payload.data && payload.data.plan) {
+                payload.data.plan._lastModified = nextMod;
+                if (payload.data.plan.plan) payload.data.plan.plan._lastModified = nextMod;
+              }
+              self._saveQueued = Object.assign({}, payload, { isClockRetry: true });
+              return;
             }
           }
           self._serverSaveFailures = 0;

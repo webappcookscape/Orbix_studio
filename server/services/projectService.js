@@ -438,6 +438,7 @@ class ProjectService {
     }
 
     let planPreserved = false;
+    let latestLastModified = 0;
     const hasMetadataFieldUpdate = (
       updates.title !== undefined || updates.client !== undefined ||
       updates.contact_number !== undefined || updates.location !== undefined ||
@@ -446,6 +447,7 @@ class ProjectService {
     if ((updates.data !== undefined && updates.data && typeof updates.data === 'object') || hasMetadataFieldUpdate) {
       const existingData = (existing.data && typeof existing.data === 'object') ? existing.data : {};
       const existingStats = getPlanIntegrityStats(existingData);
+      latestLastModified = existingStats.lastModified || 0;
       const incomingStats = getPlanIntegrityStats(incomingData);
       const allowDestructive = isExplicitDestructiveUpdate(updates);
 
@@ -569,7 +571,7 @@ class ProjectService {
         });
       }
 
-      // Automatic Rolling Revision History (keep last 5 snapshots)
+      // Automatic Rolling Revision History (keep last 25 snapshots)
       const revisions = Array.isArray(existingData._revisions) ? [...existingData._revisions] : [];
       const snapshot = {
         timestamp: Date.now(),
@@ -585,7 +587,7 @@ class ProjectService {
         const isTooRecent = lastRev && (Date.now() - lastRev.timestamp < 30000) && lastRev.unitsCount === snapshot.unitsCount && lastRev.wallsCount === snapshot.wallsCount;
         if (!isTooRecent) {
           revisions.unshift(snapshot);
-          if (revisions.length > 5) revisions.length = 5;
+          if (revisions.length > 25) revisions.length = 25;
         }
       }
       mergedData._revisions = revisions;
@@ -614,7 +616,7 @@ class ProjectService {
     const formatted = formatProject(updated);
     if (planPreserved) {
       formatted._planPreserved = true;
-      formatted._latestLastModified = existingStats.lastModified || 0;
+      formatted._latestLastModified = latestLastModified;
     }
     return formatted;
   }
