@@ -708,7 +708,7 @@
         : (base + (url.indexOf('/') === 0 ? '' : '/') + url);
 
       // Support AbortController timeout to prevent requests from hanging indefinitely on network timeout
-      var timeoutMs = options.timeoutMs || 12000;
+      var timeoutMs = options.timeoutMs || 30000;
       var controller = (typeof AbortController !== 'undefined' && !options.signal) ? new AbortController() : null;
       var timer = null;
       if (controller) {
@@ -987,8 +987,27 @@
       return String(this.currentUser.email || '').trim().toLowerCase() === 'admin@cookscape.com';
     },
 
+    getRoleLabel: function (role) {
+      var r = String(role || (this.currentUser && this.currentUser.role) || 'employee').trim().toLowerCase();
+      if (r === 'admin') return 'Admin';
+      if (r === 'fa') return 'FA';
+      if (r === 'la') return 'LA';
+      if (r === 'factory') return 'Factory';
+      return 'Employee';
+    },
+
     getAllowedViews: function () {
-      var views = ['home', 'plan', 'design', 'prod3d', 'factory', 'elev', 'boq', 'quote-history'];
+      var r = String((this.currentUser && this.currentUser.role) || 'employee').trim().toLowerCase();
+      var views;
+      if (r === 'fa') {
+        views = ['home', 'plan', 'design', 'prod3d', 'boq', 'quote-history'];
+      } else if (r === 'la') {
+        views = ['home', 'plan', 'design', 'elev', 'prod3d', 'factory', 'boq', 'quote-history'];
+      } else if (r === 'factory') {
+        views = ['home', 'elev', 'prod3d', 'factory'];
+      } else {
+        views = ['home', 'plan', 'design', 'prod3d', 'factory', 'elev', 'boq', 'quote-history'];
+      }
       if (this.isPrimaryLogsAdmin()) {
         views.push('logs');
       }
@@ -1231,7 +1250,7 @@
       // 3. Update topbar compact user avatar icon + role pill AND nearby quick popover menu
       var avatarEl = document.getElementById('userAvatarBtn');
       if (avatarEl && this.currentUser) {
-        var roleLabel = isAdm ? 'Admin' : 'Employee';
+        var roleLabel = this.getRoleLabel(this.currentUser.role);
         var roleClass = isAdm ? 'badge-admin' : 'badge-employee';
         var initials = this.currentUser.avatar || String(this.currentUser.name || 'US').trim().substring(0, 2).toUpperCase();
         avatarEl.innerHTML = '<span class="u-avatar ' + (isAdm ? 'is-admin-avatar' : '') + '">' +
@@ -1272,7 +1291,8 @@
       if (modalRole) modalRole.textContent = (this.currentUser ? (this.currentUser.designation || this.currentUser.role) : '') + ' • ' + (this.currentUser ? this.currentUser.company : '');
       var modalBadge = document.getElementById('curUserBadge');
       if (modalBadge) {
-        modalBadge.textContent = isAdm ? 'Admin (Full Access)' : 'Employee';
+        var roleLbl = this.getRoleLabel(this.currentUser && this.currentUser.role);
+        modalBadge.textContent = isAdm ? 'Admin (Full Access)' : roleLbl;
         modalBadge.className = 'role-badge ' + (isAdm ? 'admin' : 'employee');
       }
 
@@ -2652,7 +2672,7 @@
         if (switchView !== false) {
           try {
             if (typeof window.setView === 'function') {
-              window.setView('plan');
+              window.setView((self.currentUser && String(self.currentUser.role || '').toLowerCase() === 'factory') ? 'elev' : 'plan');
             } else if (root.OrbixRouter && typeof root.OrbixRouter.navigateTo === 'function') {
               root.OrbixRouter.navigateTo('plan');
             }
@@ -3058,7 +3078,7 @@
       if (switchView !== false) {
         try {
           if (typeof window.setView === 'function') {
-            window.setView('plan');
+            window.setView((self.currentUser && String(self.currentUser.role || '').toLowerCase() === 'factory') ? 'elev' : 'plan');
           } else if (root.OrbixRouter && typeof root.OrbixRouter.navigateTo === 'function') {
             root.OrbixRouter.navigateTo('plan');
           }
@@ -3244,7 +3264,9 @@
       if (payload) this._pendingRetryPayload = payload;
       this._hasPendingOfflineSave = true;
       this.setSaveIndicator('retrying');
-      this._showVpsSyncOverlay(!!this._isUnauthorized);
+      if (this._serverSaveFailures >= 2 || this._isUnauthorized || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        this._showVpsSyncOverlay(!!this._isUnauthorized);
+      }
       if (this._vpsRetryTimer) return;
       this._vpsRetryTimer = setInterval(function () {
         if (!self._hasPendingOfflineSave && !self._pendingRetryPayload) {
@@ -3425,6 +3447,7 @@
 
       OrbixProjects.apiFetch('/api/projects/' + payload.activeId, {
         method: 'PUT',
+        timeoutMs: 45000,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(putBody)
       })
@@ -3486,11 +3509,12 @@
             self._hasUnsavedChanges = false;
           }
         })
-        .catch(function () {
+        .catch(function (err) {
           self._serverSaveFailures = (self._serverSaveFailures || 0) + 1;
-          if (!self._lastOfflineLogged || Date.now() - self._lastOfflineLogged > 120000) {
+          var errMsg = (err && (err.name || err.message)) ? ((err.name || 'Error') + ': ' + (err.message || '')) : 'unknown';
+          if (!self._lastOfflineLogged || Date.now() - self._lastOfflineLogged > 30000) {
             self._lastOfflineLogged = Date.now();
-            console.warn('[AutoSave] VPS unreachable or error — retrying every 5s (local draft preserved)');
+            console.warn('[AutoSave] VPS unreachable or error (' + errMsg + ') — retrying every 5s (local draft preserved)');
           }
           self._startVpsRetryLoop(payload);
         })
@@ -4833,7 +4857,7 @@
             var appEl = document.getElementById('app');
             if (appEl) appEl.style.display = 'flex';
             if (typeof showToast === 'function') {
-              showToast('✓ Welcome back, ' + user.name + ' (' + (user.role === 'admin' ? 'Admin' : 'Employee') + ')');
+              showToast('✓ Welcome back, ' + user.name + ' (' + self.getRoleLabel(user.role) + ')');
             }
             var targetView = 'home';
             try {
@@ -5317,7 +5341,7 @@
       var filtered = allUsers.filter(function (u) {
         var uIsAdmin = (u.role || '').toLowerCase() === 'admin' || (u.role || '').toLowerCase().indexOf('admin') !== -1;
         if (roleVal === 'admin' && !uIsAdmin) return false;
-        if (roleVal === 'employee' && uIsAdmin) return false;
+        if (roleVal !== 'all' && String(u.role || 'employee').toLowerCase() !== roleVal) return false;
         if (desigVal !== 'all' && String(u.designation || '').trim().toLowerCase() !== desigVal) return false;
         if (searchVal) {
           var hay = [u.name, u.username, u.email, u.phone, u.designation, u.role].filter(Boolean).join(' ').toLowerCase();
@@ -5342,7 +5366,8 @@
       filtered.forEach(function (u) {
         var isCurrent = self.currentUser && self.currentUser.id === u.id;
         var uIsAdmin = (u.role || '').toLowerCase() === 'admin' || (u.role || '').toLowerCase().indexOf('admin') !== -1;
-        var roleBadgeHtml = '<span class="role-badge ' + (uIsAdmin ? 'admin' : 'employee') + '">' + (uIsAdmin ? 'Admin' : 'Employee') + '</span>';
+        var uRoleLbl = self.getRoleLabel(u.role);
+        var roleBadgeHtml = '<span class="role-badge ' + (uIsAdmin ? 'admin' : 'employee') + '">' + uRoleLbl + '</span>';
         var isPrimaryAdmin = u.id === 'usr_admin' || (u.email && u.email.toLowerCase() === 'admin@cookscape.com');
 
         var actionsHtml = '<div class="u-switch-actions">';
@@ -5422,7 +5447,8 @@
 
       var isPrimaryAdmin = u.id === 'usr_admin' || (u.email && u.email.toLowerCase() === 'admin@cookscape.com');
       if (roleEl) {
-        roleEl.value = (u.role || '').toLowerCase() === 'admin' ? 'admin' : 'employee';
+        var rVal = String(u.role || 'employee').trim().toLowerCase();
+        roleEl.value = ['admin', 'fa', 'la', 'factory', 'employee'].indexOf(rVal) !== -1 ? rVal : 'employee';
         roleEl.disabled = isPrimaryAdmin;
       }
 

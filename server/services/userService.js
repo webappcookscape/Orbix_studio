@@ -166,7 +166,9 @@ class UserService {
     }
     const hashedPassword = bcrypt.hashSync(rawPassword, 10);
 
-    const role = (userData.role === 'admin') ? 'admin' : 'employee';
+    const VALID_ROLES = ['admin', 'employee', 'fa', 'la', 'factory'];
+    const rawRole = String(userData.role || 'employee').trim().toLowerCase();
+    const role = VALID_ROLES.includes(rawRole) ? rawRole : 'employee';
     const designation = (userData.designation || 'Modular Designer').trim();
     const company = (userData.company || 'Cookscape').trim();
     const phone = String(userData.phone || '').trim().slice(0, 64);
@@ -229,7 +231,9 @@ class UserService {
     if (id === 'usr_admin' || (existing.email && existing.email.toLowerCase() === 'admin@cookscape.com')) {
       data.role = 'admin';
     } else if (updates.role !== undefined && updates.role !== null) {
-      data.role = (updates.role === 'admin') ? 'admin' : 'employee';
+      const VALID_ROLES = ['admin', 'employee', 'fa', 'la', 'factory'];
+      const rawRole = String(updates.role).trim().toLowerCase();
+      data.role = VALID_ROLES.includes(rawRole) ? rawRole : 'employee';
     }
 
     if (updates.password && updates.password.trim() !== '') {

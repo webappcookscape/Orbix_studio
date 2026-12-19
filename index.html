@@ -2271,7 +2271,10 @@
             <div class="form-group" style="margin-bottom:12px;">
               <label class="form-label">Role</label>
               <select id="newEmpRole" class="form-input">
-                <option value="employee" selected>Employee (Home, 2D Plan, 3D, Pricing)</option>
+                <option value="fa">FA — Feasibility Architect (Home, 2D, 3D, Prod 3D, Pricing, Quotes)</option>
+                <option value="la">LA — Loading Architect (All Design + Prod Studio + Cutlist &amp; Factory)</option>
+                <option value="factory">Factory Employee (Home, Prod Studio, Prod 3D, Cutlist &amp; Factory)</option>
+                <option value="employee" selected>Employee (Standard Full Access)</option>
                 <option value="admin">Admin (All Menus &amp; All Projects)</option>
               </select>
             </div>
@@ -2293,6 +2296,11 @@
             <select id="userListRoleFilter" class="form-input" style="padding:7px 8px;font-size:12.5px;">
               <option value="all">All Roles</option>
               <option value="admin">Admin</option>
+              <option value="fa">FA</option>
+              <option value="la">LA</option>
+              <option value="factory">Factory</option>
+              <option value="employee">Employee</option>
+            </select>
               <option value="employee">Employee</option>
             </select>
             <select id="userListDesigFilter" class="form-input" style="padding:7px 8px;font-size:12.5px;">
@@ -2361,7 +2369,10 @@
           <div class="form-group">
             <label class="form-label">Role</label>
             <select id="editUserRole" class="form-input">
-              <option value="employee">Employee (Home, 2D Plan, 3D, Pricing)</option>
+              <option value="fa">FA — Feasibility Architect (Home, 2D, 3D, Prod 3D, Pricing, Quotes)</option>
+              <option value="la">LA — Loading Architect (All Design + Prod Studio + Cutlist &amp; Factory)</option>
+              <option value="factory">Factory Employee (Home, Prod Studio, Prod 3D, Cutlist &amp; Factory)</option>
+              <option value="employee">Employee (Standard Full Access)</option>
               <option value="admin">Admin (All Menus &amp; All Projects)</option>
             </select>
           </div>
@@ -3302,7 +3313,7 @@
     })();
   </script>
   <script src="orbix-unit-icons.js?v=63"></script>
-  <script src="orbix-projects.js?v=79"></script>
+  <script src="orbix-projects.js?v=81"></script>
   <script src="orbix-live-sync.js?v=63"></script>
   <script src="orbix-decors-catalog.js?v=67"></script>
   <script src="orbix-decors-parametric.js?v=67"></script>

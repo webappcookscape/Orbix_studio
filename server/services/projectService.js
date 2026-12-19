@@ -198,7 +198,7 @@ class ProjectService {
           FROM projects
         `;
         let rows;
-        const isRestricted = !!(user && user.role !== 'admin');
+        const isRestricted = !!(user && user.role !== 'admin' && user.role !== 'factory');
         if (hasLimit) {
           if (isRestricted) {
             rows = await prisma.$queryRawUnsafe(
@@ -261,7 +261,7 @@ class ProjectService {
     }
 
     let where = {};
-    if (user && user.role !== 'admin') {
+    if (user && user.role !== 'admin' && user.role !== 'factory') {
       where = {
         OR: [
           { createdBy: user.id },
@@ -303,7 +303,7 @@ class ProjectService {
     if (!project) return null;
 
     // Authorization check
-    if (user && user.role !== 'admin') {
+    if (user && user.role !== 'admin' && user.role !== 'factory') {
       const isOwner = isProjectOwner(project, user);
       const isShared = project.isShared;
       if (!isOwner && !isShared) {
@@ -571,14 +571,27 @@ class ProjectService {
         });
       }
 
-      // Automatic Rolling Revision History (keep last 25 snapshots)
+      // Automatic Rolling Revision History (keep last 25 snapshots, strip heavy base64 underlays)
+      const stripHeavyFromPlan = (pl) => {
+        if (!pl || typeof pl !== 'object') return null;
+        const copy = Object.assign({}, pl);
+        delete copy.underlayDataUrl;
+        delete copy.blueprintDataUrl;
+        delete copy.previewDataUrl;
+        if (copy.plan && typeof copy.plan === 'object') {
+          copy.plan = Object.assign({}, copy.plan);
+          delete copy.plan.underlayDataUrl;
+          delete copy.plan.blueprintDataUrl;
+        }
+        return copy;
+      };
       const revisions = Array.isArray(existingData._revisions) ? [...existingData._revisions] : [];
       const snapshot = {
         timestamp: Date.now(),
         savedAt: new Date().toISOString(),
         unitsCount: existingStats.furniture || existing.unitsCount || 0,
         wallsCount: existingStats.walls || 0,
-        plan: existingData.plan || null,
+        plan: stripHeavyFromPlan(existingData.plan),
         units: existingData.units || null,
         savedBy: user ? (user.name || user.username || user.id) : 'autosave'
       };
