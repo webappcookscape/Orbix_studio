@@ -765,16 +765,20 @@ def build_pdf(payload, out_path):
             'val_color': C_ORIG_VAL,
             'bold': False
         })
-        if float(comm.get('discountAmount') or 0) > 0:
+        if float(comm.get('discountAmount') or 0) != 0:
             ww_disc_amt = float(comm.get('discountAmount') or 0)
             ww_disc_pct = comm.get('discountPercent') or 0
+            is_add = ww_disc_amt < 0
             c_rows.append({
-                'cells': [f'Discount on Wood Work ({ww_disc_pct}%)', '(-) ' + fmt_inr(ww_disc_amt)],
-                'bg': C_DISC_BG,
-                'border': C_DISC_BORDER,
+                'cells': [
+                    f'Wood Work Adjustment (+{abs(ww_disc_pct)}%)' if is_add else f'Discount on Wood Work ({ww_disc_pct}%)',
+                    ('(+) ' if is_add else '(-) ') + fmt_inr(abs(ww_disc_amt))
+                ],
+                'bg': C_ORIG_BG if is_add else C_DISC_BG,
+                'border': C_ORIG_BORDER if is_add else C_DISC_BORDER,
                 'lw': 0.8,
-                'text_color': C_DISC_TEXT,
-                'val_color': C_DISC_VAL,
+                'text_color': C_ORIG_TEXT if is_add else C_DISC_TEXT,
+                'val_color': C_ORIG_VAL if is_add else C_DISC_VAL,
                 'bold': False
             })
         if float(comm.get('adpAmount') or 0) > 0:

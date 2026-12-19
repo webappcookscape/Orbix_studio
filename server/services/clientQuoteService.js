@@ -129,11 +129,11 @@ function recalculateVariantCommercial(comm, overrides) {
   const freightAmount = freightEnabled ? Math.round(woodwork * (freightPercent / 100)) : 0;
   const originalBillableValue = Math.round(woodwork + designAmount + freightAmount);
 
-  const discP = Math.max(0, Math.min(100, Number(o.discountPercent !== undefined ? o.discountPercent : c.discountPercent) || 0));
+  const discP = Math.max(-100, Math.min(100, Number(o.discountPercent !== undefined ? o.discountPercent : c.discountPercent) || 0));
   const discountAmount = Math.round(woodwork * (discP / 100));
   const woodworkAfterDiscount = Math.max(0, woodwork - discountAmount);
   const designAfterDiscount = Math.max(0, designAmount - adpAmount);
-  const totalSavings = discountAmount + adpAmount;
+  const totalSavings = Math.max(0, discountAmount + adpAmount);
   const hasDiscount = totalSavings > 0;
 
   // Core Modular Proposal (Without Add-ons / Accessories & Appliances so they don't distort final discounted value)

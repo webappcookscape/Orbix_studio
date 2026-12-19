@@ -510,10 +510,16 @@ def inject_quotation_tables_into_slide(slide_xml, variant_quote, payload, slide_
     if orig_billable is None:
         orig_billable = round(float(comm.get('woodworkSubtotal') or 0) + float(comm.get('designAmount') or 0) + (float(comm.get('freightAmount') or 0) if frt_enabled else 0))
     comm_items.append(('Original Billable Value', fmt_inr(orig_billable), False, 'orig'))
-    if float(comm.get('discountAmount') or 0) > 0:
+    if float(comm.get('discountAmount') or 0) != 0:
         ww_disc_amt = float(comm.get('discountAmount') or 0)
         ww_disc_pct = comm.get('discountPercent') or 0
-        comm_items.append((f'Discount on Wood Work ({ww_disc_pct}%)', '(-) ' + fmt_inr(ww_disc_amt), False, 'discount'))
+        is_add = ww_disc_amt < 0
+        comm_items.append((
+            f'Wood Work Adjustment (+{abs(ww_disc_pct)}%)' if is_add else f'Discount on Wood Work ({ww_disc_pct}%)',
+            ('(+) ' if is_add else '(-) ') + fmt_inr(abs(ww_disc_amt)),
+            False,
+            'orig' if is_add else 'discount'
+        ))
     if float(comm.get('adpAmount') or 0) > 0:
         dc_disc_amt = float(comm.get('adpAmount') or 0)
         dc_disc_pct = comm.get('adpPercent') or 60
