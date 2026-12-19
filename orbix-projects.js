@@ -3189,12 +3189,51 @@
       });
     },
 
+    _showVpsSyncOverlay: function (isUnauth) {
+      if (typeof document === 'undefined' || !document.body) return;
+      var ov = document.getElementById('orbixVpsSyncOverlay');
+      if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'orbixVpsSyncOverlay';
+        ov.className = 'orbix-vps-overlay';
+        document.body.appendChild(ov);
+      }
+      var self = this;
+      if (isUnauth) {
+        ov.innerHTML = '<div class="orbix-vps-card">' +
+          '<div class="orbix-vps-spinner" style="border-top-color:#f59e0b;"></div>' +
+          '<h3>Session Expired</h3>' +
+          '<p>Your login session expired. Please sign in again to save your work to the VPS.</p>' +
+          '<button type="button" class="orbix-vps-btn" id="orbixOverlayReloginBtn">Sign In &amp; Sync</button>' +
+        '</div>';
+        var rb = document.getElementById('orbixOverlayReloginBtn');
+        if (rb) rb.onclick = function () { self._hideVpsSyncOverlay(); if (typeof self.showAuthModal === 'function') self.showAuthModal(); };
+      } else {
+        ov.innerHTML = '<div class="orbix-vps-card">' +
+          '<div class="orbix-vps-spinner"></div>' +
+          '<h3>Network Issue — Syncing to VPS</h3>' +
+          '<p>Connection to the VPS was interrupted. Holding changes safely and retrying automatically every 5 seconds...</p>' +
+          '<button type="button" class="orbix-vps-btn" id="orbixOverlayRetryBtn">Force Push to VPS Now</button>' +
+        '</div>';
+        var btn = document.getElementById('orbixOverlayRetryBtn');
+        if (btn) btn.onclick = function () { self.forcePushToVps(); };
+      }
+      ov.style.display = 'flex';
+    },
+
+    _hideVpsSyncOverlay: function () {
+      if (typeof document === 'undefined') return;
+      var ov = document.getElementById('orbixVpsSyncOverlay');
+      if (ov) ov.style.display = 'none';
+    },
+
     _startVpsRetryLoop: function (payload) {
       var self = this;
       this._ensureVpsRetryHooks();
       if (payload) this._pendingRetryPayload = payload;
       this._hasPendingOfflineSave = true;
       this.setSaveIndicator('retrying');
+      this._showVpsSyncOverlay(!!this._isUnauthorized);
       if (this._vpsRetryTimer) return;
       this._vpsRetryTimer = setInterval(function () {
         if (!self._hasPendingOfflineSave && !self._pendingRetryPayload) {
@@ -3212,6 +3251,7 @@
         this._vpsRetryTimer = null;
       }
       this._pendingRetryPayload = null;
+      this._hideVpsSyncOverlay();
     },
 
     forcePushToVps: function () {
