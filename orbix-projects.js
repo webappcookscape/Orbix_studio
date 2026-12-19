@@ -90,7 +90,7 @@
         '/boq': 'boq',
         '/quote': 'quote',
         '/quote-history': 'quote-history',
-      '/factory': 'factory',
+        '/factory': 'factory',
         '/logs': 'logs',
         '/gallery': 'gallery',
         '/kitchen': 'kitchen',
@@ -3149,18 +3149,79 @@
     },
 
     setSaveIndicator: function (status, timeStr) {
+      var self = this;
       var el = document.getElementById('autoSaveIndicator');
       if (!el) return;
 
       if (status === 'saving') {
         el.className = 'autosave-pill saving';
-        el.innerHTML = '<span class="save-dot"></span><span class="save-text">Auto-saving...</span>';
+        el.innerHTML = '<span class="save-dot"></span><span class="save-text">Syncing to VPS...</span>';
       } else if (status === 'saved') {
         el.className = 'autosave-pill saved';
-        el.innerHTML = '<span class="save-dot"></span><span class="save-text">Auto-saved ' + (timeStr || '') + '</span>';
-      } else if (status === 'offline') {
-        el.className = 'autosave-pill offline';
-        el.innerHTML = '<span class="save-dot"></span><span class="save-text">Saved locally</span>';
+        el.innerHTML = '<span class="save-dot"></span><span class="save-text">Saved to VPS ' + (timeStr || '') + '</span>';
+      } else if (status === 'retrying' || status === 'offline') {
+        if (this._isUnauthorized) {
+          el.className = 'autosave-pill retrying';
+          el.innerHTML = '<span class="save-dot" style="background:#DC2626;"></span><span class="save-text">Session expired — Re-login to sync</span>';
+        } else {
+          el.className = 'autosave-pill retrying';
+          el.innerHTML = '<span class="save-spinner"></span><span class="save-text">Network issue — Retrying VPS...</span><span class="retry-chip">Retry</span>';
+          el.title = 'Unable to reach VPS. Retrying automatically every 5s. Click to force push now.';
+          el.onclick = function () { self.forcePushToVps(); };
+        }
+      }
+    },
+
+    _ensureVpsRetryHooks: function () {
+      var self = this;
+      if (this._vpsRetryHooksBound || typeof window === 'undefined') return;
+      this._vpsRetryHooksBound = true;
+      window.addEventListener('online', function () {
+        if (self._hasPendingOfflineSave || self._pendingRetryPayload) {
+          self.forcePushToVps();
+        }
+      });
+      window.addEventListener('beforeunload', function (e) {
+        if (self._hasPendingOfflineSave || self._saveInFlight || self._vpsRetryTimer) {
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      });
+    },
+
+    _startVpsRetryLoop: function (payload) {
+      var self = this;
+      this._ensureVpsRetryHooks();
+      if (payload) this._pendingRetryPayload = payload;
+      this._hasPendingOfflineSave = true;
+      this.setSaveIndicator('retrying');
+      if (this._vpsRetryTimer) return;
+      this._vpsRetryTimer = setInterval(function () {
+        if (!self._hasPendingOfflineSave && !self._pendingRetryPayload) {
+          self._stopVpsRetryLoop();
+          return;
+        }
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        self.forcePushToVps();
+      }, 5000);
+    },
+
+    _stopVpsRetryLoop: function () {
+      if (this._vpsRetryTimer) {
+        clearInterval(this._vpsRetryTimer);
+        this._vpsRetryTimer = null;
+      }
+      this._pendingRetryPayload = null;
+    },
+
+    forcePushToVps: function () {
+      if (this._saveInFlight) return;
+      this._cloudSyncPaused = false;
+      this._isUnauthorized = false;
+      if (this._pendingRetryPayload) {
+        this._dispatchServerSave(this._pendingRetryPayload);
+      } else {
+        this.saveActiveProject({ immediate: true, force: true, changeAction: 'force_retry' });
       }
     },
 
@@ -3360,11 +3421,16 @@
               return;
             }
           }
+          var wasRetrying = !!(self._vpsRetryTimer || self._hasPendingOfflineSave);
           self._serverSaveFailures = 0;
+          self._stopVpsRetryLoop();
           var d = new Date();
           var timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
           self.setSaveIndicator('saved', timeStr);
           self._hasPendingOfflineSave = false;
+          if (wasRetrying && typeof self.showToast === 'function') {
+            self.showToast('✓ Network restored — synced to VPS!', 'success');
+          }
           if (!self._saveQueued && payload.saveSeq >= self._saveSeq) {
             self._hasUnsavedChanges = false;
           }
@@ -3373,10 +3439,9 @@
           self._serverSaveFailures = (self._serverSaveFailures || 0) + 1;
           if (!self._lastOfflineLogged || Date.now() - self._lastOfflineLogged > 120000) {
             self._lastOfflineLogged = Date.now();
-            console.log('[AutoSave] Working in offline mode (draft saved locally in browser/app storage)');
+            console.warn('[AutoSave] VPS unreachable or error — retrying every 5s (local draft preserved)');
           }
-          self.setSaveIndicator('offline');
-          self._hasPendingOfflineSave = true;
+          self._startVpsRetryLoop(payload);
         })
         .then(function () {
           self._saveInFlight = false;
@@ -3462,8 +3527,7 @@
         self._isUnauthorized = false;
       }
       if ((typeof navigator !== 'undefined' && navigator.onLine === false) || self._cloudSyncPaused || self._isUnauthorized) {
-        self.setSaveIndicator('offline');
-        self._hasPendingOfflineSave = true;
+        self._startVpsRetryLoop(null);
         return;
       }
 

@@ -200,6 +200,21 @@ input,select{font:inherit;color:inherit}
 .autosave-pill.offline .save-dot{
   background:#F59E0B;
 }
+.autosave-pill.retrying{
+  background:#FEF2F2;border-color:#FCA5A5;color:#B91C1C;cursor:pointer;
+}
+.autosave-pill .save-spinner{
+  width:11px;height:11px;border-radius:50%;
+  border:2px solid rgba(185,28,28,0.25);border-top-color:#DC2626;
+  animation:orbixSpin .75s linear infinite;flex-shrink:0;
+}
+.autosave-pill .retry-chip{
+  background:#DC2626;color:#fff;border-radius:4px;padding:1px 5px;
+  font-size:10px;font-weight:700;margin-left:2px;
+}
+@keyframes orbixSpin{
+  to{transform:rotate(360deg)}
+}
 @keyframes savePulse{
   from{transform:scale(.8);opacity:.5}
   to{transform:scale(1.3);opacity:1}
