@@ -945,6 +945,7 @@
         self.loadAfterAuth();
       });
       this.startAutoSaveLoop();
+      this._ensureVpsRetryHooks();
       this.guardViews();
 
       if (typeof window !== 'undefined') {
@@ -3176,6 +3177,16 @@
       var self = this;
       if (this._vpsRetryHooksBound || typeof window === 'undefined') return;
       this._vpsRetryHooksBound = true;
+      var fsBtn = (typeof document !== 'undefined') ? document.getElementById('forceSaveVpsBtn') : null;
+      if (fsBtn && !fsBtn._boundForceVps) {
+        fsBtn._boundForceVps = true;
+        fsBtn.addEventListener('click', function () {
+          self._cloudSyncPaused = false;
+          self._isUnauthorized = false;
+          self.saveActiveProject({ immediate: true, force: true, changeAction: 'manual_force_save' });
+          if (typeof self.showToast === 'function') self.showToast('☁️ Force saving to VPS...', 'info');
+        });
+      }
       window.addEventListener('online', function () {
         if (self._hasPendingOfflineSave || self._pendingRetryPayload) {
           self.forcePushToVps();
