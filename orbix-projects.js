@@ -3436,6 +3436,12 @@
       var dateTime = pMeta.dateTime || pMeta.dateCreated || pDetails.dateTime || pDetails.dateCreated || '';
       var titleStr = pMeta.title || pData.title || '';
 
+      var cleanPutData = payload.data;
+      if (cleanPutData && typeof cleanPutData === 'object' && cleanPutData._revisions !== undefined) {
+        cleanPutData = Object.assign({}, cleanPutData);
+        delete cleanPutData._revisions;
+      }
+
       var putBody = {
         title: titleStr,
         client: clientName,
@@ -3444,7 +3450,7 @@
         bh_name: bhName,
         cp_code: cpCode,
         date_time: dateTime,
-        data: payload.data,
+        data: cleanPutData,
         units_count: payload.unitsCount,
         changeAction: payload.changeAction || 'autosave',
         allowEmptyPlan: !!payload.allowEmptyPlan

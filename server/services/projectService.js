@@ -98,6 +98,11 @@ function isExplicitDestructiveUpdate(updates) {
 function formatProject(p) {
   if (!p) return null;
   const d = (p.data && p.data.details) ? p.data.details : {};
+  let cleanData = p.data;
+  if (cleanData && typeof cleanData === 'object' && cleanData._revisions !== undefined) {
+    cleanData = Object.assign({}, cleanData);
+    delete cleanData._revisions;
+  }
   let dateVal = p.date_time || d.dateTime || d.dateCreated || '';
   if (!dateVal && p.createdAt) {
     dateVal = typeof p.createdAt.toISOString === 'function' ? p.createdAt.toISOString() : String(p.createdAt);
@@ -107,6 +112,7 @@ function formatProject(p) {
 
   return {
     ...p,
+    data: cleanData,
     title: p.title || p.name || '',
     name: p.name || p.title || '',
     owner_name: p.owner_name || p.ownerName || '',
@@ -571,19 +577,19 @@ class ProjectService {
         });
       }
 
-      // Automatic Rolling Revision History (keep last 25 snapshots, strip heavy base64 underlays)
+      // Automatic Rolling Revision History (keep last 25 snapshots, strip any heavy base64 images)
       const stripHeavyFromPlan = (pl) => {
         if (!pl || typeof pl !== 'object') return null;
-        const copy = Object.assign({}, pl);
-        delete copy.underlayDataUrl;
-        delete copy.blueprintDataUrl;
-        delete copy.previewDataUrl;
-        if (copy.plan && typeof copy.plan === 'object') {
-          copy.plan = Object.assign({}, copy.plan);
-          delete copy.plan.underlayDataUrl;
-          delete copy.plan.blueprintDataUrl;
+        try {
+          return JSON.parse(JSON.stringify(pl, (k, v) => {
+            if (typeof v === 'string' && v.length > 4096 && (v.startsWith('data:image/') || /underlay|blueprint|preview|dataurl/i.test(k))) {
+              return undefined;
+            }
+            return v;
+          }));
+        } catch (_) {
+          return null;
         }
-        return copy;
       };
       const revisions = Array.isArray(existingData._revisions) ? [...existingData._revisions] : [];
       const snapshot = {
