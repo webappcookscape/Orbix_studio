@@ -3289,6 +3289,11 @@
 
     forcePushToVps: function () {
       if (this._saveInFlight) return;
+      if (!this.currentUser || (!this._pendingRetryPayload && !this.activeProjectId)) {
+        this._hasPendingOfflineSave = false;
+        this._stopVpsRetryLoop();
+        return;
+      }
       this._cloudSyncPaused = false;
       this._isUnauthorized = false;
       if (this._pendingRetryPayload) {
@@ -3557,6 +3562,8 @@
       // ZERO-UNIT PROTECT GUARD (across all floors so switching to an empty upper floor never blocks saving):
       if (prevUnitsCount > 0 && newUnitsCount === 0 && !isExplicitClear) {
         console.warn('[OrbixProjects] Guarded saveActiveProject from accidental 0-unit overwrite for ' + activeId);
+        this._hasPendingOfflineSave = false;
+        this._stopVpsRetryLoop();
         return;
       }
 
