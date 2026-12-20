@@ -275,17 +275,17 @@ function buildClientQuoteDeck(quoteRecord) {
       title: 'CUSTOM VARIANT (Room-Wise)',
       shortTitle: 'Custom Variant',
       dividerAsset: (tpl.assets && tpl.assets.customDividerAsset) || 'slide_22.jpg',
-      specTables: [
-        {
-          title: 'Room-Wise Custom Finishes',
-          rows: roomList.map((rm) => [
+      specTables: roomList.length ? [
+        [
+          ['ROOM', 'SELECTED FINISH VARIANT', 'UNITS', 'AMOUNT'],
+          ...roomList.map((rm) => [
             rm.name || 'Room',
             rm.variantLabel || rm.variant || 'Custom Finish',
             `${rm.itemCount || 0} Units`,
             `₹ ${(rm.roomSubtotal || 0).toLocaleString('en-IN')}`
           ])
-        }
-      ],
+        ]
+      ] : [],
       selectedSubVariantKeys: uniqueSubKeys
     };
     variantMap['custom'] = customTpl;
@@ -357,17 +357,19 @@ function buildClientQuoteDeck(quoteRecord) {
     });
 
     // 3b. Specification Slide(s) (Slides 8 / 11 / 14 / 17 / 20)
-    slides.push({
-      id: `var_${idx}_specs`,
-      type: 'specs_table',
-      section: sectionLabel,
-      title: displayTitle,
-      variantTitle: displayTitle,
-      logoAsset,
-      logoRect,
-      tables: tplVar.specTables || [],
-      footer: footerText
-    });
+    if (Array.isArray(tplVar.specTables) && tplVar.specTables.length > 0) {
+      slides.push({
+        id: `var_${idx}_specs`,
+        type: 'specs_table',
+        section: sectionLabel,
+        title: displayTitle,
+        variantTitle: displayTitle,
+        logoAsset,
+        logoRect,
+        tables: tplVar.specTables,
+        footer: footerText
+      });
+    }
 
     if (tplVar.key === 'custom' && Array.isArray(tplVar.selectedSubVariantKeys)) {
       tplVar.selectedSubVariantKeys.forEach((subKey, subIdx) => {

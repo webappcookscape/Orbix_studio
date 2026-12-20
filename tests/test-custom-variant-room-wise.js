@@ -73,8 +73,9 @@ const customSpecsSlide = deckSlides.find(s => s.id === 'var_0_specs');
 assert.ok(customSpecsSlide, 'Must include custom variant specifications slide');
 assert.strictEqual(customSpecsSlide.title, 'CUSTOM VARIANT (Room-Wise)');
 assert.ok(customSpecsSlide.tables && customSpecsSlide.tables.length > 0, 'Specs slide must include Room-Wise Custom Finishes table');
-assert.strictEqual(customSpecsSlide.tables[0].title, 'Room-Wise Custom Finishes');
-assert.strictEqual(customSpecsSlide.tables[0].rows.length, 3, 'Must contain 3 room rows');
+assert.strictEqual(customSpecsSlide.tables[0][0][0], 'ROOM');
+assert.strictEqual(customSpecsSlide.tables[0].length, 4, 'Must contain header + 3 room rows');
+assert.ok(deckSlides.some(s => s.id.startsWith('var_0_specs_sub_')), 'Must include selected sub-variant specification slides');
 
 console.log('✓ Client Quote Deck built successfully with Custom Room-Wise Variant and Room Finishes Table!');
 
