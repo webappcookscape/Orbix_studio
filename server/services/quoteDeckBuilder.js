@@ -260,6 +260,16 @@ function buildClientQuoteDeck(quoteRecord) {
 
   if (selectedByKey['custom']) {
     const customVq = selectedByKey['custom'];
+    const roomList = customVq.roomBreakdown || customVq.roomsSummary || [];
+    const uniqueSubKeys = [];
+    const seenSubKeys = new Set();
+    roomList.forEach((rm) => {
+      const nk = normalizeTemplateVariantKey(rm.variantKey || rm.variant || rm.variantLabel);
+      if (nk && nk !== 'custom' && variantMap[nk] && !seenSubKeys.has(nk)) {
+        seenSubKeys.add(nk);
+        uniqueSubKeys.push(nk);
+      }
+    });
     const customTpl = {
       key: 'custom',
       title: 'CUSTOM VARIANT (Room-Wise)',
@@ -268,14 +278,15 @@ function buildClientQuoteDeck(quoteRecord) {
       specTables: [
         {
           title: 'Room-Wise Custom Finishes',
-          rows: (customVq.roomBreakdown || customVq.roomsSummary || []).map((rm) => [
+          rows: roomList.map((rm) => [
             rm.name || 'Room',
             rm.variantLabel || rm.variant || 'Custom Finish',
             `${rm.itemCount || 0} Units`,
             `₹ ${(rm.roomSubtotal || 0).toLocaleString('en-IN')}`
           ])
         }
-      ]
+      ],
+      selectedSubVariantKeys: uniqueSubKeys
     };
     variantMap['custom'] = customTpl;
     templateOrder.push('custom');
@@ -345,7 +356,7 @@ function buildClientQuoteDeck(quoteRecord) {
       footer: footerText
     });
 
-    // 3b. Specification Slide (Slides 8 / 11 / 14 / 17 / 20)
+    // 3b. Specification Slide(s) (Slides 8 / 11 / 14 / 17 / 20)
     slides.push({
       id: `var_${idx}_specs`,
       type: 'specs_table',
@@ -357,6 +368,25 @@ function buildClientQuoteDeck(quoteRecord) {
       tables: tplVar.specTables || [],
       footer: footerText
     });
+
+    if (tplVar.key === 'custom' && Array.isArray(tplVar.selectedSubVariantKeys)) {
+      tplVar.selectedSubVariantKeys.forEach((subKey, subIdx) => {
+        const subTpl = variantMap[subKey];
+        if (!subTpl || !Array.isArray(subTpl.specTables) || !subTpl.specTables.length) return;
+        const subTitle = `${displayTitle} — ${subTpl.title}`;
+        slides.push({
+          id: `var_${idx}_specs_sub_${subIdx}`,
+          type: 'specs_table',
+          section: sectionLabel,
+          title: subTitle,
+          variantTitle: subTitle,
+          logoAsset,
+          logoRect,
+          tables: subTpl.specTables,
+          footer: footerText
+        });
+      });
+    }
 
     // 3c. Unit Snips Slide(s) (Inserted right after Specification and before Quotation, matching quotegenerator)
     const rawItems = Array.isArray(vq.items) ? vq.items : [];
