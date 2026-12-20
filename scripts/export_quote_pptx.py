@@ -511,17 +511,15 @@ def inject_quotation_tables_into_slide(slide_xml, variant_quote, payload, slide_
         orig_billable = round(float(comm.get('woodworkSubtotal') or 0) + float(comm.get('designAmount') or 0) + (float(comm.get('freightAmount') or 0) if frt_enabled else 0))
     comm_items.append(('Original Billable Value', fmt_inr(orig_billable), False, 'orig'))
     if float(comm.get('discountAmount') or 0) != 0:
-        ww_disc_amt = float(comm.get('discountAmount') or 0)
-        is_add = ww_disc_amt < 0
-        comm_items.append((
-            'Wood Work Adjustment' if is_add else 'Discount on Wood Work',
-            ('(+) ' if is_add else '(-) ') + fmt_inr(abs(ww_disc_amt)),
-            False,
-            'orig' if is_add else 'discount'
-        ))
+        ww_after = comm.get('woodworkAfterDiscount')
+        if ww_after is None:
+            ww_after = max(0, round(float(comm.get('woodworkSubtotal') or 0) - float(comm.get('discountAmount') or 0)))
+        comm_items.append(('Discount on Wood Work', fmt_inr(ww_after), False, 'discount'))
     if float(comm.get('adpAmount') or 0) > 0:
-        dc_disc_amt = float(comm.get('adpAmount') or 0)
-        comm_items.append(('Discount on Design Charge', '(-) ' + fmt_inr(dc_disc_amt), False, 'discount'))
+        dc_after = comm.get('designAfterDiscount')
+        if dc_after is None:
+            dc_after = max(0, round(float(comm.get('designAmount') or 0) - float(comm.get('adpAmount') or 0)))
+        comm_items.append(('Discount on Design Charge', fmt_inr(dc_after), False, 'discount'))
     comm_items.append(('Grand Total (Without GST)', fmt_inr(comm.get('netBeforeTax', 0)), False, 'normal'))
     if gst_enabled:
         comm_items.append(('GST', fmt_inr(comm.get('gstAmount', 0)), False, 'normal'))
