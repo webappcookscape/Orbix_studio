@@ -1341,11 +1341,13 @@
           btn.disabled = true;
           btn.textContent = '⏳ Saving & Approving...';
           try {
-            var variantDiscounts = state.variants.map(function (v) {
+            var variantDiscounts = state.variants.map(function (v, idx) {
+              var liveDiscEl = document.querySelector('.disc-input[data-idx="' + idx + '"][data-kind="discount"]');
+              var liveDiscVal = liveDiscEl ? Number(liveDiscEl.value) : Number(v.commercial.discountPercent);
               return {
                 tierKey: v.tierKey,
                 designPercent: Number(v.commercial.designPercent),
-                discountPercent: Number(v.commercial.discountPercent) || 0,
+                discountPercent: isFinite(liveDiscVal) ? liveDiscVal : 0,
                 adpPercent: Number(v.commercial.adpPercent) || 0,
                 additionalAccessories: Number(v.commercial.baseAdditionalAccessories) || 0,
                 additionalAccessoriesSet2: Number(v.commercial.baseAdditionalAccessoriesSet2) || 0,
