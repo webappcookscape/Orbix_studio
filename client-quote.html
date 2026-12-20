@@ -1572,7 +1572,7 @@
           var wwDiscAmt = Number(comm.discountAmount || 0);
           var isWwSurcharge = wwDiscAmt < 0;
           var wwDiscRow = [
-            (isWwSurcharge ? 'Wood Work Adjustment (+' + Math.abs(comm.discountPercent || 0) + '%)' : 'Discount on Wood Work (' + (comm.discountPercent || 0) + '%)'),
+            (isWwSurcharge ? 'Wood Work Adjustment' : 'Discount on Wood Work'),
             (isWwSurcharge ? '(+) ' : '(-) ') + fmtINR(Math.abs(wwDiscAmt))
           ];
           wwDiscRow._bg = isWwSurcharge ? '#EFF6FF' : '#FFF4E5';
@@ -1584,7 +1584,7 @@
         }
         if (Number(comm.adpAmount || 0) > 0) {
           var dcDiscAmt = Number(comm.adpAmount || 0);
-          var dcDiscRow = ['Discount on Design Charge (' + (comm.adpPercent || 60) + '%)', '(-) ' + fmtINR(dcDiscAmt)];
+          var dcDiscRow = ['Discount on Design Charge', '(-) ' + fmtINR(dcDiscAmt)];
           dcDiscRow._bg = '#FFF4E5';
           dcDiscRow._borderColor = '#EA580C';
           dcDiscRow._borderWidth = 1.2;
