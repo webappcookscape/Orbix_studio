@@ -6338,11 +6338,24 @@
           // 2. Second priority: Only if no furniture was clicked, check if a wall was clicked
           var wHit = GL.pickWall(e.clientX, e.clientY);
           if (wHit && wHit.wallId) {
+            if (GL.gizmoSet) GL.gizmoSet(null, null);
             if (window.OrbixUI && window.OrbixUI.editor) {
               window.OrbixUI.editor.selected = [{ type: 'wall', id: wHit.wallId }];
               if (window.OrbixUI.editor.render) window.OrbixUI.editor.render();
               if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector(window.OrbixUI.editor.selected);
             }
+          } else {
+            if (window.OrbixUI && typeof window.OrbixUI.highlight3DFurniture === 'function') {
+              window.OrbixUI.highlight3DFurniture(null);
+            } else if (GL.gizmoSet) {
+              GL.gizmoSet(null, null);
+            }
+          }
+        } else {
+          if (window.OrbixUI && typeof window.OrbixUI.highlight3DFurniture === 'function') {
+            window.OrbixUI.highlight3DFurniture(null);
+          } else if (GL.gizmoSet) {
+            GL.gizmoSet(null, null);
           }
         }
       }
@@ -6350,6 +6363,21 @@
     }
     stage.addEventListener("pointerup", up);
     stage.addEventListener("pointercancel", up);
+    window.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape" && e.key !== "Esc") return;
+      var viewDesign = document.getElementById("view-design");
+      if (!viewDesign || !viewDesign.classList.contains("is-on")) return;
+      if (window.OrbixUI && typeof window.OrbixUI.highlight3DFurniture === "function") {
+        window.OrbixUI.highlight3DFurniture(null);
+      } else if (GL.gizmoSet) {
+        GL.gizmoSet(null, null);
+      }
+      if (window.OrbixUI && window.OrbixUI.editor) {
+        window.OrbixUI.editor.selected = [];
+        if (window.OrbixUI.editor.render) window.OrbixUI.editor.render();
+        if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector([]);
+      }
+    });
     stage.addEventListener("wheel", function (e) {
       e.preventDefault();
       // Smooth linear zoom step (eliminates exponential jumps through walls)

@@ -2093,6 +2093,7 @@
             var dataUrl = ev.target.result;
             var img = new Image();
             img.onload = function () {
+              if (!self.editor.underlay) self.editor.underlay = {};
               self.editor.underlay.img = img;
               self.editor.underlay.dataUrl = dataUrl;
               self.editor.underlay.width = img.naturalWidth;
@@ -5858,8 +5859,12 @@
             }
           }
         });
-        if (gl.gizmoSet && furnId && selGroup) {
-          gl.gizmoSet(selGroup, furnId);
+        if (gl.gizmoSet) {
+          if (furnId && selGroup) {
+            gl.gizmoSet(selGroup, furnId);
+          } else {
+            gl.gizmoSet(null, null);
+          }
         }
       }
       var isLightSel = !!(selGroup && selGroup.userData && selGroup.userData.isPlacedLight);
@@ -5870,8 +5875,12 @@
         }
       }
       var is3DOn = isAny3DViewOn();
-      if (is3DOn && this.editor && furnId) {
-        this.editor.selected = [{ type: isLightSel ? 'light' : 'furniture', id: furnId }];
+      if (is3DOn && this.editor) {
+        if (furnId) {
+          this.editor.selected = [{ type: isLightSel ? 'light' : 'furniture', id: furnId }];
+        } else {
+          this.editor.selected = [];
+        }
         if (typeof this.renderInspector === 'function') {
           this.renderInspector(this.editor.selected);
         }
@@ -5995,7 +6004,10 @@
         }
         if (window.S && window.S.units && window.S.units[window.S.active]) {
           var curU = window.S.units[window.S.active];
-          if (curU && curU._furnId) this.highlight3DFurniture(curU._furnId);
+          var hasExplicitSel = !!(this.editor && Array.isArray(this.editor.selected) && this.editor.selected.some(function (s) {
+            return s && (s.type === 'furniture' || s.type === 'light') && s.id === (curU && curU._furnId);
+          }));
+          if (curU && curU._furnId && hasExplicitSel) this.highlight3DFurniture(curU._furnId);
         }
       } else if (changedFurnIds.length > 0) {
         if (!this._dirtyFurnIds) this._dirtyFurnIds = new Set();
