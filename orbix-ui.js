@@ -11320,8 +11320,6 @@
         if (this.editor && this.editor.selected && this.editor.selected.length > 0) {
           var selItem = this.editor.selected.find(function (it) { return it.type === 'furniture'; });
           if (selItem) selFurnId = selItem.id;
-        } else if (window.S && window.S.units && window.S.units[window.S.active]) {
-          selFurnId = window.S.units[window.S.active]._furnId;
         } else if (gl.getGizmoFurnId) {
           selFurnId = gl.getGizmoFurnId();
         }
