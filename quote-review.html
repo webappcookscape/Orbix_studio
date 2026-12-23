@@ -1343,7 +1343,7 @@
           btn.disabled = true;
           btn.textContent = '⏳ Saving & Approving...';
           try {
-            var variantDiscounts = state.variants.map(function (v) {
+            var variantDiscounts = state.variants.map(function (v, idx) {
               var liveDiscEl = document.querySelector('.disc-input[data-idx="' + idx + '"][data-kind="discount"]');
               var liveDiscVal = liveDiscEl ? Number(liveDiscEl.value) : Number(v.commercial.discountPercent);
               var liveAdpEl = document.querySelector('.disc-input[data-idx="' + idx + '"][data-kind="adp"]');
