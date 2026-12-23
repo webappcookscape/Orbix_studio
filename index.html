@@ -41,7 +41,7 @@
 <body>
   <!-- ARTIFACT-START -->
   <title>Studio@IB</title>
-  <link rel="stylesheet" href="style.css?v=70">
+  <link rel="stylesheet" href="style.css?v=101">
 
   <!-- ══════ FULL AUTH / LOGIN SCREEN ══════ -->
   <div id="authScreen" class="auth-screen" style="display:flex;">
@@ -160,9 +160,6 @@
           <span class="save-dot"></span>
           <span class="save-text">Auto-save 15s</span>
         </div>
-        <button type="button" id="forceSaveVpsBtn" class="autosave-pill"
-          style="background:#0f172a;color:#fff;border-color:#0f172a;cursor:pointer;"
-          title="Force save current project immediately to VPS">☁️ Force Save VPS</button>
         <div id="liveSyncPresencePill" class="live-sync-pill" hidden style="display:none !important;"
           title="Real-time multi-device collaboration active">
           <span class="live-pulse-dot"></span>
@@ -238,7 +235,13 @@
                   <span class="pcount-badge" id="projectCountLabel">Loading...</span>
                 </div>
               </div>
-              <div class="psection-acts">
+              <div class="psection-acts" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+                <button type="button" class="btn small" id="homeHelpBtn"
+                  title="How to use Studio@IB"
+                  onclick="var m=document.getElementById('homeHelpModal');if(m)m.style.display='flex';"
+                  style="padding:3px 10px;font-size:11.5px;font-weight:700;border-radius:9999px;background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
+                  <span>❓ Help</span>
+                </button>
                 <button class="btn primary big" id="homeCreateProjectBtn">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                     <line x1="12" y1="5" x2="12" y2="19" />
@@ -384,25 +387,12 @@
             <label>Saw Kerf
               <input type="number" id="facKerfMm" value="4" min="0" max="8" step="0.5" style="width:62px;">
             </label>
-            <label title="CNC Router controller / post-processor brand for sheet &amp; part exports">CNC Brand
-              <select id="facCncPost">
-                <option value="syntec" selected>Syntec CNC (.nc)</option>
-                <option value="ncstudio">NCStudio (.nc)</option>
-                <option value="richauto">RichAuto DSP (.nc)</option>
-                <option value="mach3">Mach3 / Mach4 (.tap)</option>
-                <option value="fanuc">Fanuc ISO (.nc)</option>
-                <option value="homag">Homag WoodWOP (.mpr)</option>
-                <option value="biesse">BiesseWorks (.cix)</option>
-                <option value="scm">SCM Xilog (.xxl)</option>
-                <option value="dxf">Layered DXF (.dxf)</option>
-              </select>
-            </label>
             <label>Room
               <select id="facRoomFilter">
                 <option value="all">All Rooms</option>
               </select>
             </label>
-            <label title="Subtract REHAU edge-band thickness (0.8/2.0mm) from Finished Size to get raw Cut Size">
+            <label title="Subtract PVC edge-band thickness (0.8/2.0mm) from Finished Size to get raw Cut Size">
               <input type="checkbox" id="facDeductEdge" checked> Deduct Edge Band
             </label>
             <label title="Pack parts onto saved reusable offcuts before opening new 8x4 sheets">
@@ -429,7 +419,6 @@
           <div class="factory-tabs" id="factorySubTabs">
             <button type="button" class="factory-tab is-on" data-ftab="layouts">📐 Cutting Layouts
               (2440&times;1220)</button>
-            <button type="button" class="factory-tab" data-ftab="stations">⚙️ 5-Station Floor</button>
             <button type="button" class="factory-tab" data-ftab="procurement">📦 Procurement BOM (Materials)</button>
             <button type="button" class="factory-tab" data-ftab="bom">📋 Part Cutlist &amp; CNC</button>
             <button type="button" class="factory-tab" data-ftab="labels">🏷️ Part Labels / Stickers</button>
@@ -857,17 +846,14 @@
           <div id="stage" role="region"
             aria-label="Cupboard preview — drag to orbit, scroll to zoom, tap a door to open it">
             <div id="world"></div>
-            <!-- Floating 3D Navigation Controls -->
-            <div class="stage-nav-overlay" id="stageNavOverlay">
-              <button type="button" class="stage-nav-btn" id="float3dZoomIn" title="Zoom In (+)">➕</button>
-              <button type="button" class="stage-nav-btn" id="float3dZoomOut" title="Zoom Out (-)">➖</button>
-              <button type="button" class="stage-nav-btn" id="float3dReset" title="Re-Centre (Home)">🎯</button>
-              <button type="button" class="stage-nav-btn" id="float3dPan"
-                title="Pan View (Right-Click Drag or Left-Click in Pan mode)">✋</button>
-              <button type="button" class="stage-nav-btn" id="float3dHardRefresh"
-                title="Hard Refresh 3D: Rebuild 3D scene from latest 2D Plan (Alt+R)"
-                style="background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;font-weight:bold;">🔄</button>
-            </div>
+            <button type="button" class="minibtn stagebar-collapse-btn" id="stagebarCollapseBtn"
+              title="Collapse Controls for Full 3D View [Shortcut: T]"
+              onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()"
+              style="position:absolute;top:10px;right:10px;z-index:30;background:rgba(255,255,255,0.92);color:#0f172a;border:1px solid rgba(0,123,167,0.35);font-weight:700;display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:8px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
+              <span>⇊ Full View</span>
+            </button>
+            <div id="studioZoomPctBadge" title="3D Camera Zoom Percentage"
+              style="position:absolute;bottom:10px;right:10px;z-index:25;pointer-events:none;background:rgba(10,11,16,0.78);color:#f8fafc;border:1px solid rgba(0,123,167,0.45);font-size:11px;font-weight:700;padding:3px 9px;border-radius:8px;backdrop-filter:blur(6px);letter-spacing:0.3px;">🔍 100%</div>
           </div>
 
           <!-- Floating Client Presentation HUD Overlay -->
@@ -948,26 +934,22 @@
               <div class="viewbtns">
                 <!-- Three Unified Rendering Modes in 3D Studio Toolbar -->
                 <div class="render-mode-group" id="renderModeGroup" title="Three Unified Rendering Modes">
-                  <span class="render-mode-label">Mode:</span>
-                  <button type="button" class="minibtn" id="modeDesignBtn"
-                    title="⚡ Design Mode: Lightweight standard materials, shadows disabled, maximum 60 FPS for fluid dragging, resizing, and cabinet positioning">⚡
-                    Design</button>
-                  <button type="button" class="minibtn is-on" id="modeRealisticBtn"
-                    title="✨ Realistic Mode: Real-time PBR preview, MeshPhysicalMaterial, PCF soft contact shadows, and studio HDRI environment reflection map">✨
-                    Realistic</button>
-                  <button type="button" class="minibtn" id="modeUltraBtn"
-                    title="🌟 Client Ultra Mode: High-resolution PCF soft shadow maps (4096×4096), ACES Filmic tone mapping (exposure 1.12), panoramic camera view, and presentation HUD overlay">🌟
-                    Client Ultra</button>
-                  <button type="button" class="minibtn" id="stagebarCloudRenderBtn"
-                    title="⚡ One-Click Cloud Raytracing with Blender Cycles on VPS (No local Blender needed)"
-                    style="background:linear-gradient(135deg,#0284c7,#0369a1);color:#ffffff;font-weight:700;border:none;box-shadow:0 2px 6px rgba(2,132,199,0.35);display:inline-flex;align-items:center;gap:4px;">
-                    ⚡ Cloud Render
-                  </button>
-                  <button type="button" class="minibtn" id="btnHardRefresh3D"
-                    title="Hard Refresh 3D (Alt+R): Purge 3D cache and rebuild clean scene from 2D Floor Plan"
-                    style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#0284c7;">
-                    🔄 Refresh 3D
-                  </button>
+                  <select id="renderModeSelect" class="floor-view-select" title="Rendering Modes"
+                    onchange="var b=document.getElementById(this.value);if(b)b.click();"
+                    style="padding:4px 10px;border-radius:8px;font-weight:600;cursor:pointer;">
+                    <option value="modeDesignBtn">⚡ Mode: Design</option>
+                    <option value="modeRealisticBtn" selected>✨ Mode: Realistic</option>
+                    <option value="modeUltraBtn">🌟 Mode: Client Ultra</option>
+                    <option value="stagebarCloudRenderBtn">⚡ Cloud Render</option>
+                    <option value="btnHardRefresh3D">🔄 Refresh 3D</option>
+                  </select>
+                  <span id="renderModeOptions" style="display:none;">
+                  <button type="button" class="minibtn" id="modeDesignBtn">⚡ Design</button>
+                  <button type="button" class="minibtn is-on" id="modeRealisticBtn">✨ Realistic</button>
+                  <button type="button" class="minibtn" id="modeUltraBtn">🌟 Client Ultra</button>
+                  <button type="button" class="minibtn" id="stagebarCloudRenderBtn">⚡ Cloud Render</button>
+                  <button type="button" class="minibtn" id="btnHardRefresh3D">🔄 Refresh 3D</button>
+                  </span>
                 </div>
 
                 <!-- 3D Building Storey Floor View Selector -->
@@ -979,44 +961,52 @@
                   </select>
                 </div>
 
-                <div
-                  style="display:inline-flex;align-items:center;gap:3px;background:rgba(0,0,0,0.04);padding:2px 4px;border-radius:6px;border:1px solid rgba(0,0,0,0.08);">
-                  <button class="minibtn is-on" id="viewFocusUnitBtn"
-                    title="Toggle between focusing on the active modular unit or viewing the full architectural home"
-                    style="background:#059669;color:#ffffff;font-weight:600;border-color:#047857;">🎯 Focus
-                    Unit</button>
-                  <button class="minibtn is-on" id="camRotateModeBtn"
-                    title="Rotate View: Left-click and drag anywhere to orbit 3D view smoothly"
-                    style="font-weight:600;">🔄 Rotate View</button>
-                  <button class="minibtn" id="camPanModeBtn"
-                    title="Move Centre: Left-click and drag to pan / move camera floor centre"
-                    style="font-weight:600;">✋ Move Centre</button>
-                  <button class="minibtn" id="camInteractModeBtn"
-                    title="Move Unit: Left-click and drag any unit to reposition it" style="font-weight:600;">📦
-                    Move Unit</button>
-                  <button class="minibtn is-on" id="camFreeMoveBtn"
-                    title="Free Move: Drag units freely anywhere in 3D without holding Shift. Click to toggle Magnet Wall Snap."
-                    style="font-weight:600;">🔓 Free Move</button>
-                  <button class="minibtn" id="camResetCentreBtn" title="Re-centre 3D camera on room centre"
-                    style="font-weight:600;">🎯 Re-Centre</button>
-                  <button class="minibtn" id="camZoomSelBtn" title="Zoom 3D camera to selected cabinet"
-                    style="font-weight:600;">🔍 Zoom to Selection</button>
+                <div class="nav-controls-group" id="navControlsGroup" title="Navigation & Move Controls">
+                  <select id="navControlsSelect" class="floor-view-select" title="Navigation & Move"
+                    onchange="var b=document.getElementById(this.value);if(b)b.click();"
+                    style="padding:4px 10px;border-radius:8px;font-weight:600;cursor:pointer;">
+                    <option value="" disabled selected>🧭 Navigation &amp; Move</option>
+                    <option value="viewFocusUnitBtn">🎯 Focus Unit</option>
+                    <option value="camRotateModeBtn">🔄 Rotate View</option>
+                    <option value="camPanModeBtn">✋ Move Centre</option>
+                    <option value="camInteractModeBtn">📦 Move Unit</option>
+                    <option value="camFreeMoveBtn">🔓 Free Move</option>
+                    <option value="camResetCentreBtn">🎯 Re-Centre</option>
+                    <option value="camZoomSelBtn">🔍 Zoom to Selection</option>
+                  </select>
+                  <span style="display:none;">
+                  <button class="minibtn is-on" id="viewFocusUnitBtn">🎯 Focus Unit</button>
+                  <button class="minibtn is-on" id="camRotateModeBtn">🔄 Rotate View</button>
+                  <button class="minibtn" id="camPanModeBtn">✋ Move Centre</button>
+                  <button class="minibtn" id="camInteractModeBtn">📦 Move Unit</button>
+                  <button class="minibtn is-on" id="camFreeMoveBtn">🔓 Free Move</button>
+                  <button class="minibtn" id="camResetCentreBtn">🎯 Re-Centre</button>
+                  <button class="minibtn" id="camZoomSelBtn">🔍 Zoom to Selection</button>
+                  </span>
                 </div>
 
-                <div
-                  style="display:inline-flex;align-items:center;gap:3px;background:rgba(0,0,0,0.04);padding:2px 4px;border-radius:6px;border:1px solid rgba(0,0,0,0.08);">
-                  <button class="minibtn" id="frontBtn" title="Front Elevation View">👁 Front</button>
-                  <button class="minibtn" id="isoBtn" title="3/4 Isometric Perspective">📐 3/4</button>
-                  <button class="minibtn" id="sideBtn" title="Side Elevation View">◨ Side</button>
-                  <button class="minibtn" id="topBtn"
-                    title="Architectural Top View (Shows 2D Door Openings & Swing Arcs)">🗺️ Top</button>
-                  <button class="minibtn" id="openBtn" aria-pressed="false"
-                    title="Open or Close All Shutters & Drawers">🚪 Open all</button>
-                  <button class="minibtn" id="presentBtn" aria-pressed="false" title="Fullscreen Presentation Mode">⛶
-                    Present</button>
-                  <button class="minibtn is-on" id="stagebarToggleRailBtn" aria-pressed="true"
-                    title="Toggle Unit Inspector Sidebar (Hide to maximize 3D canvas) [Shortcut: [ or Ctrl+B]"
-                    style="font-weight:600;">📑 Inspector</button>
+                <div class="view-preset-group" id="viewPresetGroup" title="Views &amp; Actions">
+                  <select id="viewPresetSelect" class="floor-view-select" title="Views &amp; Actions"
+                    onchange="var b=document.getElementById(this.value);if(b)b.click();"
+                    style="padding:4px 10px;border-radius:8px;font-weight:600;cursor:pointer;">
+                    <option value="" disabled selected>👁 Views &amp; Actions</option>
+                    <option value="frontBtn">👁 Front</option>
+                    <option value="isoBtn">📐 3/4</option>
+                    <option value="sideBtn">◨ Side</option>
+                    <option value="topBtn">🗺️ Top</option>
+                    <option value="openBtn">🚪 Open all</option>
+                    <option value="presentBtn">⛶ Present</option>
+                    <option value="stagebarToggleRailBtn">📑 Inspector</option>
+                  </select>
+                  <span style="display:none;">
+                  <button class="minibtn" id="frontBtn">👁 Front</button>
+                  <button class="minibtn" id="isoBtn">📐 3/4</button>
+                  <button class="minibtn" id="sideBtn">◨ Side</button>
+                  <button class="minibtn" id="topBtn">🗺️ Top</button>
+                  <button class="minibtn" id="openBtn" aria-pressed="false">🚪 Open all</button>
+                  <button class="minibtn" id="presentBtn" aria-pressed="false">⛶ Present</button>
+                  <button class="minibtn is-on" id="stagebarToggleRailBtn" aria-pressed="true">📑 Inspector</button>
+                  </span>
                 </div>
 
                 <div class="lighting-controls-group"
@@ -1042,20 +1032,22 @@
                       style="width:60px;cursor:pointer;vertical-align:middle;">
                     <span id="spotlightValLabel" style="font-size:10.5px;color:#475569;min-width:26px;">-1.5</span>
                   </span>
-                  <button type="button" class="minibtn" id="add3DLightBtn"
-                    title="Place Custom Light (Spot, Pendant, Linear LED, Sconce) anywhere in 3D"
-                    style="margin-left:4px;font-weight:700;">💡 + Light</button>
                 </div>
 
                 <!-- Time of Day Presets -->
-                <div class="tod-controls-group" id="todControlsGroup"
-                  style="display:inline-flex;align-items:center;gap:3px;background:rgba(255,255,255,0.92);padding:2px 4px;border-radius:6px;border:1px solid #cbd5e1;font-size:11.5px;font-weight:600;">
-                  <button type="button" class="minibtn is-on" id="todDayBtn" title="Daytime Sunlight (5400K)">☀️
-                    Day</button>
-                  <button type="button" class="minibtn" id="todEveBtn" title="Golden Hour Evening (3200K)">🌅
-                    Eve</button>
-                  <button type="button" class="minibtn" id="todNightBtn" title="Cozy Night Illumination (2700K)">🌙
-                    Night</button>
+                <div class="tod-controls-group" id="todControlsGroup" style="display:inline-flex;align-items:center;">
+                  <select id="todSelect" class="floor-view-select" title="Time of Day Presets"
+                    onchange="var b=document.getElementById(this.value);if(b)b.click();"
+                    style="padding:4px 10px;border-radius:8px;font-weight:600;cursor:pointer;">
+                    <option value="todDayBtn" selected>☀️ Time of Day: Day</option>
+                    <option value="todEveBtn">🌅 Time of Day: Eve</option>
+                    <option value="todNightBtn">🌙 Time of Day: Night</option>
+                  </select>
+                  <span style="display:none;">
+                  <button type="button" class="minibtn is-on" id="todDayBtn">☀️ Day</button>
+                  <button type="button" class="minibtn" id="todEveBtn">🌅 Eve</button>
+                  <button type="button" class="minibtn" id="todNightBtn">🌙 Night</button>
+                  </span>
                 </div>
 
                 <button type="button" class="minibtn" id="enscapeFxBtn" aria-pressed="false"
@@ -1108,11 +1100,6 @@
                   </div>
                 </div>
 
-                <button type="button" class="minibtn stagebar-collapse-btn" id="stagebarCollapseBtn"
-                  title="Collapse Controls for Full 3D View [Shortcut: T]"
-                  style="background:#f1f5f9;color:#334155;border-color:#cbd5e1;font-weight:700;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:4px;cursor:pointer;">
-                  <span>⇊ Full View</span>
-                </button>
               </div>
             </div>
 
@@ -1156,7 +1143,9 @@
                   <button class="minibtn" data-floor="tile_3" title="Floor Tile 3 (Teak Wood Plank Tile)">🪵 Tile
                     3</button>
                 </div>
-                <!-- 3D Dado Tile Option -->
+                <!-- 3D Dado Tile, Ceiling, Dado Model & Room Selector Box -->
+                <div class="room-dado-group"
+                  style="display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,0.92);padding:2px 6px;border-radius:8px;border:1px solid rgba(0,123,167,0.2);">
                 <button class="minibtn is-on" id="toggleDadoTileBtn"
                   title="Toggle Dado Tile / Backsplash on Kitchen & Bathroom Walls"
                   style="font-weight:600;display:inline-flex;align-items:center;gap:4px;background:#059669;color:#ffffff;border-color:#047857;">
@@ -1182,6 +1171,7 @@
                   style="background:#ffffff;color:#1e293b;font-weight:600;border:1px solid #cbd5e1;border-radius:4px;padding:3px 8px;cursor:pointer;">
                   <option value="all">🏠 All Rooms</option>
                 </select>
+                </div>
               </div>
               <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
                 <button class="minibtn" id="placeUnit3DBtn" title="Add Modular Unit to this 3D Room"
@@ -1911,6 +1901,10 @@
               <button type="button" class="plan-nav-btn" id="floatPlanZoomFit" title="Fit to Screen (Home)">⛶</button>
               <button type="button" class="plan-nav-btn" id="floatPlanPan"
                 title="Pan Canvas (Space+Drag or Right-Click Drag)">✋</button>
+              <button type="button" class="plan-nav-btn" id="floatPlanPanUp" title="Move View Up"
+                onclick="var ed=window.OrbixUI&&window.OrbixUI.editor;if(ed){if(ed.camera&&typeof ed.camera.y==='number')ed.camera.y+=120;else if(typeof ed.panY==='number')ed.panY+=120;if(ed.render)ed.render();}">▲</button>
+              <button type="button" class="plan-nav-btn" id="floatPlanPanDown" title="Move View Down"
+                onclick="var ed=window.OrbixUI&&window.OrbixUI.editor;if(ed){if(ed.camera&&typeof ed.camera.y==='number')ed.camera.y-=120;else if(typeof ed.panY==='number')ed.panY-=120;if(ed.render)ed.render();}">▼</button>
             </div>
           </div>
 
@@ -2023,6 +2017,23 @@
       </div>
     </div>
   </div>
+  </div>
+
+  <!-- ══════ MODAL: HOW TO USE STUDIO@IB ══════ -->
+  <div id="homeHelpModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(10,11,16,0.55);align-items:center;justify-content:center;padding:16px;"
+    onclick="if(event.target===this)this.style.display='none';">
+    <div class="modal-card" style="background:#ffffff;max-width:520px;width:100%;border-radius:16px;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,0.25);position:relative;">
+      <button type="button" onclick="document.getElementById('homeHelpModal').style.display='none';"
+        style="position:absolute;top:14px;right:16px;background:none;border:none;font-size:22px;cursor:pointer;color:#64748b;">&times;</button>
+      <h3 style="margin:0 0 6px;font-size:18px;color:#0f172a;">❓ How to Use Studio@IB</h3>
+      <p style="margin:0 0 14px;font-size:12.5px;color:#475569;">Quick workflow from 2D floor plan to 3D &amp; factory outputs:</p>
+      <ol style="margin:0;padding-left:18px;font-size:13px;line-height:1.7;color:#1e293b;">
+        <li><b>Create or Open a Project:</b> Click <b>+ Create New Project</b> or <b>Open 2D Plan</b> on any project card.</li>
+        <li><b>Draw Floor Plan (2D):</b> Add walls, doors, windows, and place modular units from <b>Furnish</b>.</li>
+        <li><b>Customize in 3D Studio:</b> Switch to <b>3D Studio</b> to click units, change dimensions, floor elevation, handles, and laminates.</li>
+        <li><b>Production &amp; Pricing:</b> Open <b>Production Studio</b>, <b>Cutlist &amp; Factory</b>, and <b>Pricing</b> for BOQ, nesting, and client quotes.</li>
+      </ol>
+    </div>
   </div>
 
   <!-- ══════ MODAL: CREATE NEW PROJECT ══════ -->
@@ -2271,10 +2282,7 @@
             <div class="form-group" style="margin-bottom:12px;">
               <label class="form-label">Role</label>
               <select id="newEmpRole" class="form-input">
-                <option value="fa">FA — Feasibility Architect (Home, 2D, 3D, Prod 3D, Pricing, Quotes)</option>
-                <option value="la">LA — Loading Architect (All Design + Prod Studio + Cutlist &amp; Factory)</option>
-                <option value="factory">Factory Employee (Home, Prod Studio, Prod 3D, Cutlist &amp; Factory)</option>
-                <option value="employee" selected>Employee (Standard Full Access)</option>
+                <option value="employee" selected>Employee (Home, 2D Plan, 3D, Pricing)</option>
                 <option value="admin">Admin (All Menus &amp; All Projects)</option>
               </select>
             </div>
@@ -2296,11 +2304,6 @@
             <select id="userListRoleFilter" class="form-input" style="padding:7px 8px;font-size:12.5px;">
               <option value="all">All Roles</option>
               <option value="admin">Admin</option>
-              <option value="fa">FA</option>
-              <option value="la">LA</option>
-              <option value="factory">Factory</option>
-              <option value="employee">Employee</option>
-            </select>
               <option value="employee">Employee</option>
             </select>
             <select id="userListDesigFilter" class="form-input" style="padding:7px 8px;font-size:12.5px;">
@@ -2369,10 +2372,7 @@
           <div class="form-group">
             <label class="form-label">Role</label>
             <select id="editUserRole" class="form-input">
-              <option value="fa">FA — Feasibility Architect (Home, 2D, 3D, Prod 3D, Pricing, Quotes)</option>
-              <option value="la">LA — Loading Architect (All Design + Prod Studio + Cutlist &amp; Factory)</option>
-              <option value="factory">Factory Employee (Home, Prod Studio, Prod 3D, Cutlist &amp; Factory)</option>
-              <option value="employee">Employee (Standard Full Access)</option>
+              <option value="employee">Employee (Home, 2D Plan, 3D, Pricing)</option>
               <option value="admin">Admin (All Menus &amp; All Projects)</option>
             </select>
           </div>
@@ -2748,41 +2748,29 @@
           </div>
           <div id="decorCategoryFilter" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
             <button type="button" class="btn decor-cat-pill is-active" data-cat="all"
-              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#15803d;color:#ffffff;border:none;cursor:pointer;">All
-              (134)</button>
+              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#15803d;color:#ffffff;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg><span class="decor-all-label">All (134)</span></button>
             <button type="button" class="btn decor-cat-pill" data-cat="Decor & Styling"
-              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;">🪞
-              Decor &amp; Styling</button>
+              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3"/><path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2H7v-2a2 2 0 0 0-4 0Z"/><path d="M5 18v2"/><path d="M19 18v2"/></svg>Decor &amp; Styling</button>
             <button type="button" class="btn decor-cat-pill" data-cat="Beds & Bedroom"
-              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;">🛏️
-              Beds</button>
+              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8"/><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M12 4v6"/><path d="M2 18h20"/></svg>Beds</button>
             <button type="button" class="btn decor-cat-pill" data-cat="Sofas & Seating"
-              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;">🛋️
-              Sofas</button>
+              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 11v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2H6v-2a2 2 0 0 0-4 0Z"/><path d="M4 18v2"/><path d="M20 18v2"/><path d="M12 4v9"/></svg>Sofas</button>
             <button type="button" class="btn decor-cat-pill" data-cat="Dining Tables"
-              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;">🪑
-              Dining</button>
+              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18"/><path d="M5 10v8"/><path d="M19 10v8"/><path d="M9 10v5a1 1 0 0 1-1 1H3"/><path d="M15 10v5a1 1 0 0 0 1 1h5"/></svg>Dining</button>
             <button type="button" class="btn decor-cat-pill" data-cat="Kitchen Appliances"
-              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;">🍳
-              Appliances</button>
+              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h3"/><path d="M17 6h.01"/><rect width="18" height="20" x="3" y="2" rx="2"/><circle cx="12" cy="13" r="5"/><path d="M12 18a2.5 2.5 0 0 0 0-5 2.5 2.5 0 0 1 0-5"/></svg>Appliances</button>
             <button type="button" class="btn decor-cat-pill" data-cat="Kitchen Styling"
-              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;">🥗
-              Kitchen Styling</button>
+              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>Kitchen Styling</button>
             <button type="button" class="btn decor-cat-pill" data-cat="Plants & Pots"
-              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;">🪴
-              Plants</button>
+              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>Plants</button>
             <button type="button" class="btn decor-cat-pill" data-cat="Partitions & Walls"
-              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;">🧱
-              Partitions</button>
+              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>Partitions</button>
             <button type="button" class="btn decor-cat-pill" data-cat="Lighting"
-              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;">💡
-              Lighting</button>
+              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>Lighting</button>
             <button type="button" class="btn decor-cat-pill" data-cat="Electronics & TV"
-              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;">📺
-              Electronics</button>
+              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>Electronics</button>
             <button type="button" class="btn decor-cat-pill" data-cat="Accents & Styling"
-              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;">✨
-              Accents</button>
+              style="font-size:11px;padding:4px 10px;border-radius:14px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>Accents</button>
           </div>
           <div id="decorPresetGrid" class="decor-preset-grid"
             style="display:grid;grid-template-columns:repeat(auto-fill, minmax(215px, 1fr));gap:12px;"></div>
@@ -3313,19 +3301,19 @@
     })();
   </script>
   <script src="orbix-unit-icons.js?v=63"></script>
-  <script src="orbix-projects.js?v=83"></script>
+  <script src="orbix-projects.js?v=75"></script>
   <script src="orbix-live-sync.js?v=63"></script>
-  <script src="orbix-decors-catalog.js?v=67"></script>
+  <script src="orbix-decors-catalog.js?v=81"></script>
   <script src="orbix-decors-parametric.js?v=67"></script>
   <script src="orbix-core.js?v=73"></script>
   <script src="engines/manufacturing/cabinet-decomposer.js?v=4"></script>
   <script src="engines/cutting/cutting-optimizer.js?v=5"></script>
-  <script src="orbix-factory.js?v=11"></script>
-  <script src="orbix-plan.js?v=78"></script>
-  <script src="orbix-3d.js?v=78"></script>
-  <script src="orbix-ui.js?v=81"></script>
+  <script src="orbix-factory.js?v=7"></script>
+  <script src="orbix-plan.js?v=79"></script>
+  <script src="orbix-3d.js?v=80"></script>
+  <script src="orbix-ui.js?v=93"></script>
   <script src="orbix-prod3d.js?v=2"></script>
-  <script src="app.js?v=79"></script>
+  <script src="app.js?v=95"></script>
   <script src="orbix-laminates-catalog.js?v=1"></script>
   <script src="pwa.js?v=69"></script>
   <!-- ARTIFACT-END -->

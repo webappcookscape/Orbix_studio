@@ -90,7 +90,7 @@
         '/boq': 'boq',
         '/quote': 'quote',
         '/quote-history': 'quote-history',
-        '/factory': 'factory',
+      '/factory': 'factory',
         '/logs': 'logs',
         '/gallery': 'gallery',
         '/kitchen': 'kitchen',
@@ -945,7 +945,6 @@
         self.loadAfterAuth();
       });
       this.startAutoSaveLoop();
-      this._ensureVpsRetryHooks();
       this.guardViews();
 
       if (typeof window !== 'undefined') {
@@ -987,27 +986,8 @@
       return String(this.currentUser.email || '').trim().toLowerCase() === 'admin@cookscape.com';
     },
 
-    getRoleLabel: function (role) {
-      var r = String(role || (this.currentUser && this.currentUser.role) || 'employee').trim().toLowerCase();
-      if (r === 'admin') return 'Admin';
-      if (r === 'fa') return 'FA';
-      if (r === 'la') return 'LA';
-      if (r === 'factory') return 'Factory';
-      return 'Employee';
-    },
-
     getAllowedViews: function () {
-      var r = String((this.currentUser && this.currentUser.role) || 'employee').trim().toLowerCase();
-      var views;
-      if (r === 'fa') {
-        views = ['home', 'plan', 'design', 'prod3d', 'boq', 'quote-history'];
-      } else if (r === 'la') {
-        views = ['home', 'plan', 'design', 'elev', 'prod3d', 'factory', 'boq', 'quote-history'];
-      } else if (r === 'factory') {
-        views = ['home', 'elev', 'prod3d', 'factory'];
-      } else {
-        views = ['home', 'plan', 'design', 'prod3d', 'factory', 'elev', 'boq', 'quote-history'];
-      }
+      var views = ['home', 'plan', 'design', 'prod3d', 'factory', 'elev', 'boq', 'quote-history'];
       if (this.isPrimaryLogsAdmin()) {
         views.push('logs');
       }
@@ -1250,7 +1230,7 @@
       // 3. Update topbar compact user avatar icon + role pill AND nearby quick popover menu
       var avatarEl = document.getElementById('userAvatarBtn');
       if (avatarEl && this.currentUser) {
-        var roleLabel = this.getRoleLabel(this.currentUser.role);
+        var roleLabel = isAdm ? 'Admin' : 'Employee';
         var roleClass = isAdm ? 'badge-admin' : 'badge-employee';
         var initials = this.currentUser.avatar || String(this.currentUser.name || 'US').trim().substring(0, 2).toUpperCase();
         avatarEl.innerHTML = '<span class="u-avatar ' + (isAdm ? 'is-admin-avatar' : '') + '">' +
@@ -1291,8 +1271,7 @@
       if (modalRole) modalRole.textContent = (this.currentUser ? (this.currentUser.designation || this.currentUser.role) : '') + ' • ' + (this.currentUser ? this.currentUser.company : '');
       var modalBadge = document.getElementById('curUserBadge');
       if (modalBadge) {
-        var roleLbl = this.getRoleLabel(this.currentUser && this.currentUser.role);
-        modalBadge.textContent = isAdm ? 'Admin (Full Access)' : roleLbl;
+        modalBadge.textContent = isAdm ? 'Admin (Full Access)' : 'Employee';
         modalBadge.className = 'role-badge ' + (isAdm ? 'admin' : 'employee');
       }
 
@@ -1736,6 +1715,10 @@
         })
         .catch(function (err) {
           if (fetchSeq !== self._lazyFetchSeq) return;
+          if (err && err.name === 'AbortError') {
+            self._lazyLoadingMore = false;
+            return;
+          }
           console.warn('[OrbixProjects] Projects API offline or VPS unreachable:', err.message);
           self._lazyLoadComplete = true;
           self._lazyLoadingMore = false;
@@ -2672,7 +2655,7 @@
         if (switchView !== false) {
           try {
             if (typeof window.setView === 'function') {
-              window.setView((self.currentUser && String(self.currentUser.role || '').toLowerCase() === 'factory') ? 'elev' : 'plan');
+              window.setView('plan');
             } else if (root.OrbixRouter && typeof root.OrbixRouter.navigateTo === 'function') {
               root.OrbixRouter.navigateTo('plan');
             }
@@ -3078,7 +3061,7 @@
       if (switchView !== false) {
         try {
           if (typeof window.setView === 'function') {
-            window.setView((self.currentUser && String(self.currentUser.role || '').toLowerCase() === 'factory') ? 'elev' : 'plan');
+            window.setView('plan');
           } else if (root.OrbixRouter && typeof root.OrbixRouter.navigateTo === 'function') {
             root.OrbixRouter.navigateTo('plan');
           }
@@ -3170,136 +3153,18 @@
     },
 
     setSaveIndicator: function (status, timeStr) {
-      var self = this;
       var el = document.getElementById('autoSaveIndicator');
       if (!el) return;
 
       if (status === 'saving') {
         el.className = 'autosave-pill saving';
-        el.innerHTML = '<span class="save-dot"></span><span class="save-text">Syncing to VPS...</span>';
+        el.innerHTML = '<span class="save-dot"></span><span class="save-text">Auto-saving...</span>';
       } else if (status === 'saved') {
         el.className = 'autosave-pill saved';
-        el.innerHTML = '<span class="save-dot"></span><span class="save-text">Saved to VPS ' + (timeStr || '') + '</span>';
-      } else if (status === 'retrying' || status === 'offline') {
-        if (this._isUnauthorized) {
-          el.className = 'autosave-pill retrying';
-          el.innerHTML = '<span class="save-dot" style="background:#DC2626;"></span><span class="save-text">Session expired — Re-login to sync</span>';
-        } else {
-          el.className = 'autosave-pill retrying';
-          el.innerHTML = '<span class="save-spinner"></span><span class="save-text">Network issue — Retrying VPS...</span><span class="retry-chip">Retry</span>';
-          el.title = 'Unable to reach VPS. Retrying automatically every 5s. Click to force push now.';
-          el.onclick = function () { self.forcePushToVps(); };
-        }
-      }
-    },
-
-    _ensureVpsRetryHooks: function () {
-      var self = this;
-      if (this._vpsRetryHooksBound || typeof window === 'undefined') return;
-      this._vpsRetryHooksBound = true;
-      var fsBtn = (typeof document !== 'undefined') ? document.getElementById('forceSaveVpsBtn') : null;
-      if (fsBtn && !fsBtn._boundForceVps) {
-        fsBtn._boundForceVps = true;
-        fsBtn.addEventListener('click', function () {
-          self._cloudSyncPaused = false;
-          self._isUnauthorized = false;
-          self.saveActiveProject({ immediate: true, force: true, changeAction: 'manual_force_save' });
-          if (typeof self.showToast === 'function') self.showToast('☁️ Force saving to VPS...', 'info');
-        });
-      }
-      window.addEventListener('online', function () {
-        if (self._hasPendingOfflineSave || self._pendingRetryPayload) {
-          self.forcePushToVps();
-        }
-      });
-      window.addEventListener('beforeunload', function (e) {
-        if (self._hasPendingOfflineSave || self._saveInFlight || self._vpsRetryTimer) {
-          e.preventDefault();
-          e.returnValue = '';
-        }
-      });
-    },
-
-    _showVpsSyncOverlay: function (isUnauth) {
-      if (typeof document === 'undefined' || !document.body) return;
-      var ov = document.getElementById('orbixVpsSyncOverlay');
-      if (!ov) {
-        ov = document.createElement('div');
-        ov.id = 'orbixVpsSyncOverlay';
-        ov.className = 'orbix-vps-overlay';
-        document.body.appendChild(ov);
-      }
-      var self = this;
-      if (isUnauth) {
-        ov.innerHTML = '<div class="orbix-vps-card">' +
-          '<div class="orbix-vps-spinner" style="border-top-color:#f59e0b;"></div>' +
-          '<h3>Session Expired</h3>' +
-          '<p>Your login session expired. Please sign in again to save your work to the VPS.</p>' +
-          '<button type="button" class="orbix-vps-btn" id="orbixOverlayReloginBtn">Sign In &amp; Sync</button>' +
-        '</div>';
-        var rb = document.getElementById('orbixOverlayReloginBtn');
-        if (rb) rb.onclick = function () { self._hideVpsSyncOverlay(); if (typeof self.showAuthModal === 'function') self.showAuthModal(); };
-      } else {
-        ov.innerHTML = '<div class="orbix-vps-card">' +
-          '<div class="orbix-vps-spinner"></div>' +
-          '<h3>Network Issue — Syncing to VPS</h3>' +
-          '<p>Connection to the VPS was interrupted. Holding changes safely and retrying automatically every 5 seconds...</p>' +
-          '<button type="button" class="orbix-vps-btn" id="orbixOverlayRetryBtn">Force Push to VPS Now</button>' +
-        '</div>';
-        var btn = document.getElementById('orbixOverlayRetryBtn');
-        if (btn) btn.onclick = function () { self.forcePushToVps(); };
-      }
-      ov.style.display = 'flex';
-    },
-
-    _hideVpsSyncOverlay: function () {
-      if (typeof document === 'undefined') return;
-      var ov = document.getElementById('orbixVpsSyncOverlay');
-      if (ov) ov.style.display = 'none';
-    },
-
-    _startVpsRetryLoop: function (payload) {
-      var self = this;
-      this._ensureVpsRetryHooks();
-      if (payload) this._pendingRetryPayload = payload;
-      this._hasPendingOfflineSave = true;
-      this.setSaveIndicator('retrying');
-      if (this._serverSaveFailures >= 2 || this._isUnauthorized || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
-        this._showVpsSyncOverlay(!!this._isUnauthorized);
-      }
-      if (this._vpsRetryTimer) return;
-      this._vpsRetryTimer = setInterval(function () {
-        if (!self._hasPendingOfflineSave && !self._pendingRetryPayload) {
-          self._stopVpsRetryLoop();
-          return;
-        }
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-        self.forcePushToVps();
-      }, 5000);
-    },
-
-    _stopVpsRetryLoop: function () {
-      if (this._vpsRetryTimer) {
-        clearInterval(this._vpsRetryTimer);
-        this._vpsRetryTimer = null;
-      }
-      this._pendingRetryPayload = null;
-      this._hideVpsSyncOverlay();
-    },
-
-    forcePushToVps: function () {
-      if (this._saveInFlight) return;
-      if (!this.currentUser || (!this._pendingRetryPayload && !this.activeProjectId)) {
-        this._hasPendingOfflineSave = false;
-        this._stopVpsRetryLoop();
-        return;
-      }
-      this._cloudSyncPaused = false;
-      this._isUnauthorized = false;
-      if (this._pendingRetryPayload) {
-        this._dispatchServerSave(this._pendingRetryPayload);
-      } else {
-        this.saveActiveProject({ immediate: true, force: true, changeAction: 'force_retry' });
+        el.innerHTML = '<span class="save-dot"></span><span class="save-text">Auto-saved ' + (timeStr || '') + '</span>';
+      } else if (status === 'offline') {
+        el.className = 'autosave-pill offline';
+        el.innerHTML = '<span class="save-dot"></span><span class="save-text">Saved locally</span>';
       }
     },
 
@@ -3436,12 +3301,6 @@
       var dateTime = pMeta.dateTime || pMeta.dateCreated || pDetails.dateTime || pDetails.dateCreated || '';
       var titleStr = pMeta.title || pData.title || '';
 
-      var cleanPutData = payload.data;
-      if (cleanPutData && typeof cleanPutData === 'object' && cleanPutData._revisions !== undefined) {
-        cleanPutData = Object.assign({}, cleanPutData);
-        delete cleanPutData._revisions;
-      }
-
       var putBody = {
         title: titleStr,
         client: clientName,
@@ -3450,7 +3309,7 @@
         bh_name: bhName,
         cp_code: cpCode,
         date_time: dateTime,
-        data: cleanPutData,
+        data: payload.data,
         units_count: payload.unitsCount,
         changeAction: payload.changeAction || 'autosave',
         allowEmptyPlan: !!payload.allowEmptyPlan
@@ -3458,7 +3317,6 @@
 
       OrbixProjects.apiFetch('/api/projects/' + payload.activeId, {
         method: 'PUT',
-        timeoutMs: 45000,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(putBody)
       })
@@ -3492,42 +3350,30 @@
         })
         .then(function (respData) {
           var respProj = respData && respData.project;
-          if (respProj && respProj._planPreserved && !payload.isClockRetry) {
+          if (respProj && respProj._planPreserved && !respData._clockRetryDone) {
             var srvMod = Number(respProj._latestLastModified || (respProj.data && respProj.data.plan && respProj.data.plan._lastModified) || 0);
             var curPlan = (window.OrbixUI && window.OrbixUI.project) ? window.OrbixUI.project : null;
             if (curPlan && srvMod > 0 && String(curPlan._projectId || '') === String(payload.activeId)) {
-              var nextMod = Math.max(curPlan._lastModified || 0, srvMod + 1);
-              curPlan._lastModified = nextMod;
-              if (payload.data && payload.data.plan) {
-                payload.data.plan._lastModified = nextMod;
-                if (payload.data.plan.plan) payload.data.plan.plan._lastModified = nextMod;
-              }
-              self._saveQueued = Object.assign({}, payload, { isClockRetry: true });
-              return;
+              curPlan._lastModified = Math.max(curPlan._lastModified || 0, srvMod + 1);
             }
           }
-          var wasRetrying = !!(self._vpsRetryTimer || self._hasPendingOfflineSave);
           self._serverSaveFailures = 0;
-          self._stopVpsRetryLoop();
           var d = new Date();
           var timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
           self.setSaveIndicator('saved', timeStr);
           self._hasPendingOfflineSave = false;
-          if (wasRetrying && typeof self.showToast === 'function') {
-            self.showToast('✓ Network restored — synced to VPS!', 'success');
-          }
           if (!self._saveQueued && payload.saveSeq >= self._saveSeq) {
             self._hasUnsavedChanges = false;
           }
         })
-        .catch(function (err) {
+        .catch(function () {
           self._serverSaveFailures = (self._serverSaveFailures || 0) + 1;
-          var errMsg = (err && (err.name || err.message)) ? ((err.name || 'Error') + ': ' + (err.message || '')) : 'unknown';
-          if (!self._lastOfflineLogged || Date.now() - self._lastOfflineLogged > 30000) {
+          if (!self._lastOfflineLogged || Date.now() - self._lastOfflineLogged > 120000) {
             self._lastOfflineLogged = Date.now();
-            console.warn('[AutoSave] VPS unreachable or error (' + errMsg + ') — retrying every 5s (local draft preserved)');
+            console.log('[AutoSave] Working in offline mode (draft saved locally in browser/app storage)');
           }
-          self._startVpsRetryLoop(payload);
+          self.setSaveIndicator('offline');
+          self._hasPendingOfflineSave = true;
         })
         .then(function () {
           self._saveInFlight = false;
@@ -3568,8 +3414,6 @@
       // ZERO-UNIT PROTECT GUARD (across all floors so switching to an empty upper floor never blocks saving):
       if (prevUnitsCount > 0 && newUnitsCount === 0 && !isExplicitClear) {
         console.warn('[OrbixProjects] Guarded saveActiveProject from accidental 0-unit overwrite for ' + activeId);
-        this._hasPendingOfflineSave = false;
-        this._stopVpsRetryLoop();
         return;
       }
 
@@ -3615,7 +3459,8 @@
         self._isUnauthorized = false;
       }
       if ((typeof navigator !== 'undefined' && navigator.onLine === false) || self._cloudSyncPaused || self._isUnauthorized) {
-        self._startVpsRetryLoop(null);
+        self.setSaveIndicator('offline');
+        self._hasPendingOfflineSave = true;
         return;
       }
 
@@ -4870,7 +4715,7 @@
             var appEl = document.getElementById('app');
             if (appEl) appEl.style.display = 'flex';
             if (typeof showToast === 'function') {
-              showToast('✓ Welcome back, ' + user.name + ' (' + self.getRoleLabel(user.role) + ')');
+              showToast('✓ Welcome back, ' + user.name + ' (' + (user.role === 'admin' ? 'Admin' : 'Employee') + ')');
             }
             var targetView = 'home';
             try {
@@ -5354,7 +5199,7 @@
       var filtered = allUsers.filter(function (u) {
         var uIsAdmin = (u.role || '').toLowerCase() === 'admin' || (u.role || '').toLowerCase().indexOf('admin') !== -1;
         if (roleVal === 'admin' && !uIsAdmin) return false;
-        if (roleVal !== 'all' && String(u.role || 'employee').toLowerCase() !== roleVal) return false;
+        if (roleVal === 'employee' && uIsAdmin) return false;
         if (desigVal !== 'all' && String(u.designation || '').trim().toLowerCase() !== desigVal) return false;
         if (searchVal) {
           var hay = [u.name, u.username, u.email, u.phone, u.designation, u.role].filter(Boolean).join(' ').toLowerCase();
@@ -5379,8 +5224,7 @@
       filtered.forEach(function (u) {
         var isCurrent = self.currentUser && self.currentUser.id === u.id;
         var uIsAdmin = (u.role || '').toLowerCase() === 'admin' || (u.role || '').toLowerCase().indexOf('admin') !== -1;
-        var uRoleLbl = self.getRoleLabel(u.role);
-        var roleBadgeHtml = '<span class="role-badge ' + (uIsAdmin ? 'admin' : 'employee') + '">' + uRoleLbl + '</span>';
+        var roleBadgeHtml = '<span class="role-badge ' + (uIsAdmin ? 'admin' : 'employee') + '">' + (uIsAdmin ? 'Admin' : 'Employee') + '</span>';
         var isPrimaryAdmin = u.id === 'usr_admin' || (u.email && u.email.toLowerCase() === 'admin@cookscape.com');
 
         var actionsHtml = '<div class="u-switch-actions">';
@@ -5460,8 +5304,7 @@
 
       var isPrimaryAdmin = u.id === 'usr_admin' || (u.email && u.email.toLowerCase() === 'admin@cookscape.com');
       if (roleEl) {
-        var rVal = String(u.role || 'employee').trim().toLowerCase();
-        roleEl.value = ['admin', 'fa', 'la', 'factory', 'employee'].indexOf(rVal) !== -1 ? rVal : 'employee';
+        roleEl.value = (u.role || '').toLowerCase() === 'admin' ? 'admin' : 'employee';
         roleEl.disabled = isPrimaryAdmin;
       }
 

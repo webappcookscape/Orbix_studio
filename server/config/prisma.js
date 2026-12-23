@@ -594,9 +594,6 @@ try {
 }
 
 let currentUrl = process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/cupboard_cad';
-if (currentUrl && !/connection_limit=/i.test(currentUrl)) {
-  currentUrl += (currentUrl.includes('?') ? '&' : '?') + 'connection_limit=30&pool_timeout=30';
-}
 const shouldSkipPostgres = process.env.SKIP_POSTGRES === 'true' || process.env.USE_JSON_STORE === 'true';
 
 // Active Prisma Client instance

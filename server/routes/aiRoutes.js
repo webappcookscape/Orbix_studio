@@ -10,6 +10,7 @@ const { requireAuth } = require('../middlewares/authMiddleware');
 router.use(requireAuth);
 
 router.post('/render', aiController.renderAI);
+router.post('/import-plan-image', aiController.importPlanImage);
 router.get('/config', aiController.getAIConfig);
 router.get('/key', aiController.getAIKey);
 

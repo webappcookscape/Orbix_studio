@@ -510,7 +510,7 @@ def inject_quotation_tables_into_slide(slide_xml, variant_quote, payload, slide_
     if orig_billable is None:
         orig_billable = round(float(comm.get('woodworkSubtotal') or 0) + float(comm.get('designAmount') or 0) + (float(comm.get('freightAmount') or 0) if frt_enabled else 0))
     comm_items.append(('Original Billable Value', fmt_inr(orig_billable), False, 'orig'))
-    if float(comm.get('discountAmount') or 0) != 0:
+    if float(comm.get('discountAmount') or 0) > 0:
         ww_after = comm.get('woodworkAfterDiscount')
         if ww_after is None:
             ww_after = max(0, round(float(comm.get('woodworkSubtotal') or 0) - float(comm.get('discountAmount') or 0)))

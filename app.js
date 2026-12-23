@@ -302,7 +302,7 @@
   }
   var S = {
     units: [],
-    active: 0,
+    active: -1,
     head: { dealer: "", place: "", dorder: "", cust: "", proc: "", order: "", date: "", sticker: "", supply: "MDF Boards Provided by Party" },
     frames: { h: 2400, w: 65, q: 10, col: "White", rate: 275 }
   };
@@ -2504,7 +2504,14 @@
         var base = new THREE.Mesh(cyl(9, 6, 20), metal); base.rotation.x = Math.PI / 2; base.position.set(hx, hy + 14, z + 3); add(base);
         var ring = new THREE.Mesh(new THREE.TorusGeometry(hd.len / 2, 4, 14, 40), metal); ring.position.set(hx, hy - 6, z + 10); add(ring);
       }
-      else if (k === "cup") { hx = h.cx + (h.hl ? h.w * 0.34 : -h.w * 0.34); var c = new THREE.Mesh(new THREE.BoxGeometry(34, hd.len, 14), metal); c.position.set(hx, hy, z + 7); add(c); }
+      else if (k === "cup") {
+        hx = h.cx + (h.hl ? h.w * 0.34 : -h.w * 0.34);
+        var c = new THREE.Mesh(new THREE.CylinderGeometry(18, 18, 12, 16, 1, false, 0, Math.PI), metal);
+        c.rotation.x = Math.PI / 2;
+        c.rotation.z = Math.PI / 2;
+        c.position.set(hx, hy, z + 6);
+        add(c);
+      }
       else if (k === "edge") {
         /* lip that hooks over the top edge of the front */
         var lip = new THREE.Mesh(new THREE.BoxGeometry(hd.len, 12, 24), metal); lip.position.set(h.cx, h.y + h.h - 6, z + 6); add(lip);
@@ -2514,7 +2521,26 @@
         hx = h.cx + (h.hl ? h.w * 0.36 : -h.w * 0.36);
         var slot = new THREE.Mesh(new THREE.BoxGeometry(hd.len, 26, 10), special("reveal")); slot.position.set(hx, hy, z - 4); g.add(slot);
       }
-      else { var pr = new THREE.Mesh(new THREE.BoxGeometry(h.w - 8, 30, 12), metalMat(h.fin === "chrome" ? "nickel" : h.fin)); pr.position.set(h.cx, h.y + h.h - 20, z + 4); add(pr); }
+      else {
+        var profMat = metalMat(h.fin === "chrome" ? "nickel" : h.fin);
+        var isVertProf = h.h > h.w * 1.1;
+        if (isVertProf) {
+          var pEdgeX = h.cx + (h.hl ? (h.w / 2 - 4) : (-h.w / 2 + 4));
+          var prV = new THREE.Mesh(new THREE.BoxGeometry(8, Math.max(40, h.h - 12), 16), profMat);
+          prV.position.set(pEdgeX, hy, z + 3);
+          add(prV);
+          var lipV = new THREE.Mesh(new THREE.BoxGeometry(14, Math.max(40, h.h - 12), 6), profMat);
+          lipV.position.set(pEdgeX, hy, z + 11);
+          add(lipV);
+        } else {
+          var prH = new THREE.Mesh(new THREE.BoxGeometry(Math.max(40, h.w - 6), 10, 16), profMat);
+          prH.position.set(h.cx, h.y + h.h - 6, z + 3);
+          add(prH);
+          var lipH = new THREE.Mesh(new THREE.BoxGeometry(Math.max(40, h.w - 6), 6, 6), profMat);
+          lipH.position.set(h.cx, h.y + h.h - 6, z + 11);
+          add(lipH);
+        }
+      }
       return g;
     }
     function clear() {
@@ -3046,6 +3072,10 @@
       var targetObjects = (homeObj && homeObj._cachedFurniture && homeObj._cachedFurniture.length > 0) ? homeObj._cachedFurniture : (homeObj ? homeObj.children : []);
       if (!targetObjects || targetObjects.length === 0) return null;
       var hits = ray.intersectObjects(targetObjects, true);
+      if ((!hits || hits.length === 0) && homeObj && homeObj.children && homeObj.children.length > 0) {
+        getHomeWallsAndFurniture(homeObj);
+        hits = ray.intersectObjects(homeObj.children, true);
+      }
       for (var i = 0; i < hits.length; i++) {
         var ho = hits[i].object;
         if (!ho || !ho.isMesh || !isVisObj(ho, scene)) continue;
@@ -3788,7 +3818,9 @@
       if (target.y < 0) target.y = 0;
       if (target.y > 6000) target.y = 6000;
       cam.pitch = Math.max(-85, Math.min(22, cam.pitch));
-      cam.zoom = Math.max(-0.82, Math.min(25.0, cam.zoom));
+      cam.zoom = Math.max(-0.92, Math.min(40.0, cam.zoom));
+    var zb = document.getElementById('studioZoomPctBadge');
+    if (zb) zb.textContent = '🔍 ' + Math.max(5, Math.round((1 + cam.zoom) * 100)) + '%';
       var yaw = cam.yaw * Math.PI / 180, el = (-cam.pitch) * Math.PI / 180;
       var safeZoom = Math.max(0.18, 1 + cam.zoom);
       var d = Math.min(45000, Math.max(50, dist / safeZoom));
@@ -5356,7 +5388,9 @@
       camRafId = null;
       if (GL.ok) {
         cam.pitch = Math.max(-85, Math.min(22, cam.pitch));
-        cam.zoom = Math.max(-0.82, Math.min(25.0, cam.zoom));
+        cam.zoom = Math.max(-0.92, Math.min(40.0, cam.zoom));
+    var zb = document.getElementById('studioZoomPctBadge');
+    if (zb) zb.textContent = '🔍 ' + Math.max(5, Math.round((1 + cam.zoom) * 100)) + '%';
         GL.apply(false, true);
       } else {
         camApply();
@@ -5366,7 +5400,9 @@
 
   function camApply() {
     cam.pitch = Math.max(-85, Math.min(22, cam.pitch));
-    cam.zoom = Math.max(-0.82, Math.min(25.0, cam.zoom));
+    cam.zoom = Math.max(-0.92, Math.min(40.0, cam.zoom));
+    var zb = document.getElementById('studioZoomPctBadge');
+    if (zb) zb.textContent = '🔍 ' + Math.max(5, Math.round((1 + cam.zoom) * 100)) + '%';
     if (GL.ok) { GL.apply(); return; }
     var s = scale * (1 + cam.zoom);
     world.style.transform = "rotateX(" + (-cam.pitch) + "deg) rotateY(" + cam.yaw + "deg) scale3d(" + s + "," + s + "," + s + ")";
@@ -6269,7 +6305,7 @@
       if (ids.length === 2) {
         var a = pts[ids[0]], b = pts[ids[1]];
         var d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-        if (lastD) cam.zoom = Math.max(-0.82, Math.min(25.0, cam.zoom + (d - lastD) * 0.004));
+        if (lastD) cam.zoom = Math.max(-0.92, Math.min(40.0, cam.zoom + (d - lastD) * 0.006));
         lastD = d;
       } else {
         var dx = e.clientX - prev.clientX;
@@ -6316,46 +6352,46 @@
         stage.classList.remove("grab");
         if (GL && GL.setInteractiveMode) GL.setInteractiveMode(false);
       }
-      if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && Date.now() - downAt.t < 500) {
+      if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 14 && Date.now() - downAt.t < 1200) {
         // 1. First priority: Check if a 3D furniture unit was clicked!
         var fHit = (GL.ok && GL.pickFurniture) ? GL.pickFurniture(e.clientX, e.clientY) : null;
         if (fHit && fHit.id) {
           var upSelType = fHit.isPlacedLight ? 'light' : 'furniture';
+          if (!fHit.isPlacedLight && S && Array.isArray(S.units)) {
+            for (var ui = 0; ui < S.units.length; ui++) {
+              if (S.units[ui] && S.units[ui]._furnId === fHit.id) {
+                S.active = ui;
+                break;
+              }
+            }
+            if (typeof renderRail === 'function') renderRail();
+            if (typeof renderLegend === 'function') renderLegend();
+            if (typeof renderFoot === 'function') renderFoot();
+          }
           if (window.OrbixUI) {
             if (window.OrbixUI.editor) {
               window.OrbixUI.editor.selected = [{ type: upSelType, id: fHit.id }];
               if (window.OrbixUI.editor.render) window.OrbixUI.editor.render();
               if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector(window.OrbixUI.editor.selected);
             }
-            if (!fHit.isPlacedLight && typeof window.OrbixUI.selectFurnitureIn3DStudio === 'function') {
-              window.OrbixUI.selectFurnitureIn3DStudio(fHit.id);
-            }
             if (typeof window.OrbixUI.highlight3DFurniture === 'function') {
               window.OrbixUI.highlight3DFurniture(fHit.id);
+              setTimeout(function () {
+                if (window.OrbixUI && typeof window.OrbixUI.highlight3DFurniture === 'function') {
+                  window.OrbixUI.highlight3DFurniture(fHit.id);
+                }
+              }, 60);
             }
           }
         } else if (GL.pickWall) {
           // 2. Second priority: Only if no furniture was clicked, check if a wall was clicked
           var wHit = GL.pickWall(e.clientX, e.clientY);
           if (wHit && wHit.wallId) {
-            if (GL.gizmoSet) GL.gizmoSet(null, null);
             if (window.OrbixUI && window.OrbixUI.editor) {
               window.OrbixUI.editor.selected = [{ type: 'wall', id: wHit.wallId }];
               if (window.OrbixUI.editor.render) window.OrbixUI.editor.render();
               if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector(window.OrbixUI.editor.selected);
             }
-          } else {
-            if (window.OrbixUI && typeof window.OrbixUI.highlight3DFurniture === 'function') {
-              window.OrbixUI.highlight3DFurniture(null);
-            } else if (GL.gizmoSet) {
-              GL.gizmoSet(null, null);
-            }
-          }
-        } else {
-          if (window.OrbixUI && typeof window.OrbixUI.highlight3DFurniture === 'function') {
-            window.OrbixUI.highlight3DFurniture(null);
-          } else if (GL.gizmoSet) {
-            GL.gizmoSet(null, null);
           }
         }
       }
@@ -6363,28 +6399,13 @@
     }
     stage.addEventListener("pointerup", up);
     stage.addEventListener("pointercancel", up);
-    window.addEventListener("keydown", function (e) {
-      if (e.key !== "Escape" && e.key !== "Esc") return;
-      var viewDesign = document.getElementById("view-design");
-      if (!viewDesign || !viewDesign.classList.contains("is-on")) return;
-      if (window.OrbixUI && typeof window.OrbixUI.highlight3DFurniture === "function") {
-        window.OrbixUI.highlight3DFurniture(null);
-      } else if (GL.gizmoSet) {
-        GL.gizmoSet(null, null);
-      }
-      if (window.OrbixUI && window.OrbixUI.editor) {
-        window.OrbixUI.editor.selected = [];
-        if (window.OrbixUI.editor.render) window.OrbixUI.editor.render();
-        if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector([]);
-      }
-    });
     stage.addEventListener("wheel", function (e) {
       e.preventDefault();
       // Smooth linear zoom step (eliminates exponential jumps through walls)
       var delta = -e.deltaY;
       if (e.deltaMode === 1) delta *= 16;
       else if (e.deltaMode === 2) delta *= 300;
-      var step = Math.sign(delta) * Math.min(0.18, Math.abs(delta) * 0.00085);
+      var step = Math.sign(delta) * Math.min(0.32, Math.abs(delta) * 0.0016);
 
       // Zoom toward mouse cursor position
       if (GL.ok && typeof THREE !== 'undefined') {
@@ -6411,9 +6432,12 @@
       }
 
       if (GL && GL.setInteractiveMode) GL.setInteractiveMode(true);
-      cam.zoom = Math.max(-0.82, Math.min(25.0, cam.zoom + step));
+      cam.zoom = Math.max(-0.92, Math.min(40.0, cam.zoom + step));
       scheduleCamApply();
-      if (GL && GL.setInteractiveMode) GL.setInteractiveMode(false);
+      if (window._zoomSettleTimer) clearTimeout(window._zoomSettleTimer);
+      window._zoomSettleTimer = setTimeout(function () {
+        if (GL && GL.setInteractiveMode) GL.setInteractiveMode(false);
+      }, 140);
     }, { passive: false });
 
     // Wire 3D Camera Controls: Rotate View, Move Centre, Move Unit, Re-Centre, Zoom to Selection
@@ -6771,6 +6795,19 @@
     if (!window._railKeyHandlerAttached) {
       window._railKeyHandlerAttached = true;
       window.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          var viewDesign = document.getElementById("view-design");
+          if (viewDesign && viewDesign.classList.contains("is-on")) {
+            S.active = -1;
+            if (window.OrbixUI) {
+              if (typeof window.OrbixUI.deselect3DFurniture === "function") window.OrbixUI.deselect3DFurniture();
+              if (typeof window.OrbixUI.highlight3DFurniture === "function") window.OrbixUI.highlight3DFurniture(null);
+            }
+            if (typeof clearSelect === "function") clearSelect();
+            renderRail();
+          }
+          return;
+        }
         var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
         if (tag === "input" || tag === "textarea" || tag === "select" || (e.target && e.target.isContentEditable)) return;
         if (e.key === "[" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b")) {
@@ -6848,6 +6885,19 @@
     if (!window._stagebarKeyHandlerAttached) {
       window._stagebarKeyHandlerAttached = true;
       window.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          var viewDesign = document.getElementById("view-design");
+          if (viewDesign && viewDesign.classList.contains("is-on")) {
+            S.active = -1;
+            if (window.OrbixUI) {
+              if (typeof window.OrbixUI.deselect3DFurniture === "function") window.OrbixUI.deselect3DFurniture();
+              if (typeof window.OrbixUI.highlight3DFurniture === "function") window.OrbixUI.highlight3DFurniture(null);
+            }
+            if (typeof clearSelect === "function") clearSelect();
+            renderRail();
+          }
+          return;
+        }
         var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
         if (tag === "input" || tag === "textarea" || tag === "select" || (e.target && e.target.isContentEditable)) return;
         if (e.key === "t" || e.key === "T" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j")) {
@@ -6864,6 +6914,19 @@
     if (!window._unitRotationKeyHandlerAttached) {
       window._unitRotationKeyHandlerAttached = true;
       window.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          var viewDesign = document.getElementById("view-design");
+          if (viewDesign && viewDesign.classList.contains("is-on")) {
+            S.active = -1;
+            if (window.OrbixUI) {
+              if (typeof window.OrbixUI.deselect3DFurniture === "function") window.OrbixUI.deselect3DFurniture();
+              if (typeof window.OrbixUI.highlight3DFurniture === "function") window.OrbixUI.highlight3DFurniture(null);
+            }
+            if (typeof clearSelect === "function") clearSelect();
+            renderRail();
+          }
+          return;
+        }
         var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
         if (tag === "input" || tag === "textarea" || tag === "select" || (e.target && e.target.isContentEditable)) return;
         // Elevation Tier Shortcuts: Alt + F (Floor Units)
@@ -6982,6 +7045,18 @@
     initRailCollapseControls();
     initStagebarCollapseControls();
 
+    var noneChip = el("uchip" + (S.active < 0 ? " is-on" : ""), uw, "button");
+    noneChip.textContent = "None";
+    noneChip.addEventListener("click", function () {
+      S.active = -1;
+      if (window.OrbixUI) {
+        if (typeof window.OrbixUI.deselect3DFurniture === 'function') window.OrbixUI.deselect3DFurniture();
+        if (typeof window.OrbixUI.highlight3DFurniture === 'function') window.OrbixUI.highlight3DFurniture(null);
+      }
+      if (typeof clearSelect === 'function') clearSelect();
+      renderRail();
+    });
+
     S.units.forEach(function (u, i) {
       var c = el("uchip" + (i === S.active ? " is-on" : ""), uw, "button");
       c.textContent = u.label || ("Unit " + (i + 1));
@@ -7061,6 +7136,36 @@
     var rC = el("row", g1);
     fld(rC, "Depth", u.D, function (v) { u.D = num(v, u.D); softAll(true); });
     fld(rC, "Board mm", u.T, function (v) { u.T = num(v, u.T); softAll(true); });
+    var rElev = el("row", g1);
+    fld(rElev, "Floor Elevation (mm)", u.elev || 0, function (v) {
+      u.elev = Math.max(0, num(v, 0));
+      if (u._furnId && window.OrbixUI) {
+        var plan = (typeof window.OrbixUI.getPlan === 'function') ? window.OrbixUI.getPlan() : (window.OrbixUI.project && window.OrbixUI.project.plan);
+        if (plan && plan.furniture) {
+          var match = plan.furniture.find(function (f) { return f.id === u._furnId; });
+          if (match) {
+            match.elevation = u.elev;
+            if (!match.pos) match.pos = { x: 0, y: 0, z: u.elev };
+            else match.pos.z = u.elev;
+          }
+        }
+      }
+      renderRail();
+      renderAll();
+      if (u._furnId && GL && GL.ok && GL.getScene) {
+        var scElev = GL.getScene();
+        var homeElev = scElev && scElev.getObjectByName ? scElev.getObjectByName('OrbixHome3D') : null;
+        if (homeElev) {
+          var targetElevObj = homeElev.getObjectByName('Furniture_' + u._furnId);
+          if (targetElevObj) {
+            targetElevObj.position.y = u.elev;
+            if (typeof targetElevObj.updateMatrixWorld === 'function') targetElevObj.updateMatrixWorld(true);
+            if (GL.gizmoMove) GL.gizmoMove(targetElevObj);
+            if (GL.settle) GL.settle();
+          }
+        }
+      }
+    });
 
     if (u.kind === "imported") {
       var gI = grp(r, "Imported job");
@@ -9023,7 +9128,7 @@
   function applyImport(res) {
     var units = res.units.filter(function (g) { return g.rows.length; }).map(makeImportedUnit);
     if (!units.length) return false;
-    S.units = units; S.active = 0;
+    S.units = units; S.active = -1;
     S.imported = { boards: res.boards, charges: res.charges, frames: res.frames, src: res.src, count: res.count, at: Date.now() };
     Object.keys(res.head || {}).forEach(function (k) { if (res.head[k]) S.head[k] = res.head[k]; });
     if (res.charges.cut) RATES.cut = res.charges.cut.rate;

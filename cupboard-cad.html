@@ -202,43 +202,6 @@ input,select{font:inherit;color:inherit}
 .autosave-pill.offline .save-dot{
   background:#F59E0B;
 }
-.autosave-pill.retrying{
-  background:#FEF2F2;border-color:#FCA5A5;color:#B91C1C;cursor:pointer;
-}
-.autosave-pill .save-spinner{
-  width:11px;height:11px;border-radius:50%;
-  border:2px solid rgba(185,28,28,0.25);border-top-color:#DC2626;
-  animation:orbixSpin .75s linear infinite;flex-shrink:0;
-}
-.autosave-pill .retry-chip{
-  background:#DC2626;color:#fff;border-radius:4px;padding:1px 5px;
-  font-size:10px;font-weight:700;margin-left:2px;
-}
-@keyframes orbixSpin{
-  to{transform:rotate(360deg)}
-}
-.orbix-vps-overlay{
-  position:fixed;inset:0;z-index:99999;
-  background:rgba(15,23,42,0.58);backdrop-filter:blur(4px);
-  display:flex;align-items:center;justify-content:center;padding:20px;
-}
-.orbix-vps-card{
-  background:#fff;border-radius:14px;padding:26px 30px;max-width:380px;width:100%;
-  text-align:center;box-shadow:0 24px 50px rgba(0,0,0,0.28);border:1px solid #e2e8f0;
-  font-family:var(--sans, system-ui, sans-serif);
-}
-.orbix-vps-spinner{
-  width:44px;height:44px;margin:0 auto 14px;border-radius:50%;
-  border:4px solid #e2e8f0;border-top-color:#dc2626;
-  animation:orbixSpin .75s linear infinite;
-}
-.orbix-vps-card h3{margin:0 0 6px;font-size:16px;font-weight:700;color:#0f172a;}
-.orbix-vps-card p{margin:0 0 16px;font-size:12.5px;color:#475569;line-height:1.45;}
-.orbix-vps-btn{
-  background:#dc2626;color:#fff;border:none;border-radius:8px;
-  padding:9px 18px;font-size:13px;font-weight:600;cursor:pointer;
-}
-.orbix-vps-btn:hover{background:#b91c1c;}
 @keyframes savePulse{
   from{transform:scale(.8);opacity:.5}
   to{transform:scale(1.3);opacity:1}
@@ -6260,9 +6223,6 @@ body.role-employee #adminCreateEmpBox,
           <span class="save-dot"></span>
           <span class="save-text">Auto-save 15s</span>
         </div>
-        <button type="button" id="forceSaveVpsBtn" class="autosave-pill"
-          style="background:#0f172a;color:#fff;border-color:#0f172a;cursor:pointer;"
-          title="Force save current project immediately to VPS">☁️ Force Save VPS</button>
         <div id="liveSyncPresencePill" class="live-sync-pill" hidden style="display:none !important;"
           title="Real-time multi-device collaboration active">
           <span class="live-pulse-dot"></span>
@@ -6484,25 +6444,12 @@ body.role-employee #adminCreateEmpBox,
             <label>Saw Kerf
               <input type="number" id="facKerfMm" value="4" min="0" max="8" step="0.5" style="width:62px;">
             </label>
-            <label title="CNC Router controller / post-processor brand for sheet &amp; part exports">CNC Brand
-              <select id="facCncPost">
-                <option value="syntec" selected>Syntec CNC (.nc)</option>
-                <option value="ncstudio">NCStudio (.nc)</option>
-                <option value="richauto">RichAuto DSP (.nc)</option>
-                <option value="mach3">Mach3 / Mach4 (.tap)</option>
-                <option value="fanuc">Fanuc ISO (.nc)</option>
-                <option value="homag">Homag WoodWOP (.mpr)</option>
-                <option value="biesse">BiesseWorks (.cix)</option>
-                <option value="scm">SCM Xilog (.xxl)</option>
-                <option value="dxf">Layered DXF (.dxf)</option>
-              </select>
-            </label>
             <label>Room
               <select id="facRoomFilter">
                 <option value="all">All Rooms</option>
               </select>
             </label>
-            <label title="Subtract REHAU edge-band thickness (0.8/2.0mm) from Finished Size to get raw Cut Size">
+            <label title="Subtract PVC edge-band thickness (0.8/2.0mm) from Finished Size to get raw Cut Size">
               <input type="checkbox" id="facDeductEdge" checked> Deduct Edge Band
             </label>
             <label title="Pack parts onto saved reusable offcuts before opening new 8x4 sheets">
@@ -6529,7 +6476,6 @@ body.role-employee #adminCreateEmpBox,
           <div class="factory-tabs" id="factorySubTabs">
             <button type="button" class="factory-tab is-on" data-ftab="layouts">📐 Cutting Layouts
               (2440&times;1220)</button>
-            <button type="button" class="factory-tab" data-ftab="stations">⚙️ 5-Station Floor</button>
             <button type="button" class="factory-tab" data-ftab="procurement">📦 Procurement BOM (Materials)</button>
             <button type="button" class="factory-tab" data-ftab="bom">📋 Part Cutlist &amp; CNC</button>
             <button type="button" class="factory-tab" data-ftab="labels">🏷️ Part Labels / Stickers</button>
@@ -8371,10 +8317,7 @@ body.role-employee #adminCreateEmpBox,
             <div class="form-group" style="margin-bottom:12px;">
               <label class="form-label">Role</label>
               <select id="newEmpRole" class="form-input">
-                <option value="fa">FA — Feasibility Architect (Home, 2D, 3D, Prod 3D, Pricing, Quotes)</option>
-                <option value="la">LA — Loading Architect (All Design + Prod Studio + Cutlist &amp; Factory)</option>
-                <option value="factory">Factory Employee (Home, Prod Studio, Prod 3D, Cutlist &amp; Factory)</option>
-                <option value="employee" selected>Employee (Standard Full Access)</option>
+                <option value="employee" selected>Employee (Home, 2D Plan, 3D, Pricing)</option>
                 <option value="admin">Admin (All Menus &amp; All Projects)</option>
               </select>
             </div>
@@ -8396,11 +8339,6 @@ body.role-employee #adminCreateEmpBox,
             <select id="userListRoleFilter" class="form-input" style="padding:7px 8px;font-size:12.5px;">
               <option value="all">All Roles</option>
               <option value="admin">Admin</option>
-              <option value="fa">FA</option>
-              <option value="la">LA</option>
-              <option value="factory">Factory</option>
-              <option value="employee">Employee</option>
-            </select>
               <option value="employee">Employee</option>
             </select>
             <select id="userListDesigFilter" class="form-input" style="padding:7px 8px;font-size:12.5px;">
@@ -8469,10 +8407,7 @@ body.role-employee #adminCreateEmpBox,
           <div class="form-group">
             <label class="form-label">Role</label>
             <select id="editUserRole" class="form-input">
-              <option value="fa">FA — Feasibility Architect (Home, 2D, 3D, Prod 3D, Pricing, Quotes)</option>
-              <option value="la">LA — Loading Architect (All Design + Prod Studio + Cutlist &amp; Factory)</option>
-              <option value="factory">Factory Employee (Home, Prod Studio, Prod 3D, Cutlist &amp; Factory)</option>
-              <option value="employee">Employee (Standard Full Access)</option>
+              <option value="employee">Employee (Home, 2D Plan, 3D, Pricing)</option>
               <option value="admin">Admin (All Menus &amp; All Projects)</option>
             </select>
           </div>
@@ -9378,7 +9313,7 @@ body.role-employee #adminCreateEmpBox,
         },
         loadClientQuote: function () {
           if (window.OrbixClientQuote) return Promise.resolve(true);
-          return loadScript('orbix-client-quote.js?v=65');
+          return loadScript('orbix-client-quote.js?v=64');
         },
         loadQuoteHistory: function () {
           if (window.OrbixQuoteHistory) return Promise.resolve(true);
@@ -9413,14 +9348,14 @@ body.role-employee #adminCreateEmpBox,
     })();
   </script>
   <script src="orbix-unit-icons.js?v=63"></script>
-  <script src="orbix-projects.js?v=83"></script>
+  <script src="orbix-projects.js?v=75"></script>
   <script src="orbix-live-sync.js?v=63"></script>
   <script src="orbix-decors-catalog.js?v=67"></script>
   <script src="orbix-decors-parametric.js?v=67"></script>
   <script src="orbix-core.js?v=73"></script>
   <script src="engines/manufacturing/cabinet-decomposer.js?v=4"></script>
   <script src="engines/cutting/cutting-optimizer.js?v=5"></script>
-  <script src="orbix-factory.js?v=11"></script>
+  <script src="orbix-factory.js?v=7"></script>
   <script src="orbix-plan.js?v=78"></script>
   <script src="orbix-3d.js?v=78"></script>
   <script src="orbix-ui.js?v=81"></script>

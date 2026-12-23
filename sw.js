@@ -3,7 +3,7 @@
    Offline CAD engine, cache-first app shell & resilient background sync
    ═══════════════════════════════════════════════════════════════════════════════ */
 
-const CACHE_NAME = 'orbix-studio-v103';
+const CACHE_NAME = 'orbix-studio-v89';
 const STATIC_ASSETS = [
   './',
   './logo.jpeg',
@@ -59,15 +59,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Never intercept or cache protected client quote portals, review links, or quote APIs
+  // Never intercept or cache protected client quote portals or quote APIs
   if (
     url.pathname.startsWith('/api/client-portal/') ||
     url.pathname.startsWith('/api/client-quotes') ||
-    url.pathname.startsWith('/api/quote-review') ||
     url.pathname === '/client-quote.html' ||
-    url.pathname === '/quote-review.html' ||
-    /^\/quote\/.+/.test(url.pathname) ||
-    /^\/quote-review\/.+/.test(url.pathname)
+    /^\/quote\/.+/.test(url.pathname)
   ) {
     event.respondWith(fetch(request, { cache: 'no-store' }));
     return;

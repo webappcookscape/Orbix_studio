@@ -98,11 +98,6 @@ function isExplicitDestructiveUpdate(updates) {
 function formatProject(p) {
   if (!p) return null;
   const d = (p.data && p.data.details) ? p.data.details : {};
-  let cleanData = p.data;
-  if (cleanData && typeof cleanData === 'object' && cleanData._revisions !== undefined) {
-    cleanData = Object.assign({}, cleanData);
-    delete cleanData._revisions;
-  }
   let dateVal = p.date_time || d.dateTime || d.dateCreated || '';
   if (!dateVal && p.createdAt) {
     dateVal = typeof p.createdAt.toISOString === 'function' ? p.createdAt.toISOString() : String(p.createdAt);
@@ -112,7 +107,6 @@ function formatProject(p) {
 
   return {
     ...p,
-    data: cleanData,
     title: p.title || p.name || '',
     name: p.name || p.title || '',
     owner_name: p.owner_name || p.ownerName || '',
@@ -204,7 +198,7 @@ class ProjectService {
           FROM projects
         `;
         let rows;
-        const isRestricted = !!(user && user.role !== 'admin' && user.role !== 'factory');
+        const isRestricted = !!(user && user.role !== 'admin');
         if (hasLimit) {
           if (isRestricted) {
             rows = await prisma.$queryRawUnsafe(
@@ -267,7 +261,7 @@ class ProjectService {
     }
 
     let where = {};
-    if (user && user.role !== 'admin' && user.role !== 'factory') {
+    if (user && user.role !== 'admin') {
       where = {
         OR: [
           { createdBy: user.id },
@@ -309,7 +303,7 @@ class ProjectService {
     if (!project) return null;
 
     // Authorization check
-    if (user && user.role !== 'admin' && user.role !== 'factory') {
+    if (user && user.role !== 'admin') {
       const isOwner = isProjectOwner(project, user);
       const isShared = project.isShared;
       if (!isOwner && !isShared) {
@@ -444,7 +438,6 @@ class ProjectService {
     }
 
     let planPreserved = false;
-    let latestLastModified = 0;
     const hasMetadataFieldUpdate = (
       updates.title !== undefined || updates.client !== undefined ||
       updates.contact_number !== undefined || updates.location !== undefined ||
@@ -453,7 +446,6 @@ class ProjectService {
     if ((updates.data !== undefined && updates.data && typeof updates.data === 'object') || hasMetadataFieldUpdate) {
       const existingData = (existing.data && typeof existing.data === 'object') ? existing.data : {};
       const existingStats = getPlanIntegrityStats(existingData);
-      latestLastModified = existingStats.lastModified || 0;
       const incomingStats = getPlanIntegrityStats(incomingData);
       const allowDestructive = isExplicitDestructiveUpdate(updates);
 
@@ -577,27 +569,14 @@ class ProjectService {
         });
       }
 
-      // Automatic Rolling Revision History (keep last 25 snapshots, strip any heavy base64 images)
-      const stripHeavyFromPlan = (pl) => {
-        if (!pl || typeof pl !== 'object') return null;
-        try {
-          return JSON.parse(JSON.stringify(pl, (k, v) => {
-            if (typeof v === 'string' && v.length > 4096 && (v.startsWith('data:image/') || /underlay|blueprint|preview|dataurl/i.test(k))) {
-              return undefined;
-            }
-            return v;
-          }));
-        } catch (_) {
-          return null;
-        }
-      };
+      // Automatic Rolling Revision History (keep last 5 snapshots)
       const revisions = Array.isArray(existingData._revisions) ? [...existingData._revisions] : [];
       const snapshot = {
         timestamp: Date.now(),
         savedAt: new Date().toISOString(),
         unitsCount: existingStats.furniture || existing.unitsCount || 0,
         wallsCount: existingStats.walls || 0,
-        plan: stripHeavyFromPlan(existingData.plan),
+        plan: existingData.plan || null,
         units: existingData.units || null,
         savedBy: user ? (user.name || user.username || user.id) : 'autosave'
       };
@@ -606,7 +585,7 @@ class ProjectService {
         const isTooRecent = lastRev && (Date.now() - lastRev.timestamp < 30000) && lastRev.unitsCount === snapshot.unitsCount && lastRev.wallsCount === snapshot.wallsCount;
         if (!isTooRecent) {
           revisions.unshift(snapshot);
-          if (revisions.length > 25) revisions.length = 25;
+          if (revisions.length > 5) revisions.length = 5;
         }
       }
       mergedData._revisions = revisions;
@@ -635,7 +614,7 @@ class ProjectService {
     const formatted = formatProject(updated);
     if (planPreserved) {
       formatted._planPreserved = true;
-      formatted._latestLastModified = latestLastModified;
+      formatted._latestLastModified = existingStats.lastModified || 0;
     }
     return formatted;
   }

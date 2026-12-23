@@ -680,7 +680,7 @@
     }
 
     .canvas-frame.is-quotation-slide::after {
-      content: 'Valid till January 3';
+      content: 'Valid till December 21';
       position: absolute;
       top: 50%;
       left: 50%;
@@ -1316,8 +1316,7 @@
         for (var i = 0; i < tables.length; i++) {
           var tbl = tables[i];
           var isMulti = tables.length > 1;
-          var colCount = (tbl[0] && tbl[0].length) || 2;
-          var ratios = colCount === 2 ? [0.34, 0.66] : (colCount === 4 ? [0.28, 0.36, 0.16, 0.20] : [0.5, 0.5]);
+          var ratios = (tbl[0] && tbl[0].length === 2) ? [0.34, 0.66] : [0.5, 0.5];
           y = drawTable(ctx, tbl, 54, y, CANVAS_W - 108, ratios, {
             fontSize: isMulti ? 13.5 : 12.0,
             padY: isMulti ? 9 : 6.2,
@@ -1569,7 +1568,7 @@
         origRow._textColor = '#1E3A8A';
         origRow._valColor = '#1D4ED8';
         cRows.push(origRow);
-        if (Number(comm.discountAmount || 0) !== 0) {
+        if (Number(comm.discountAmount || 0) > 0) {
           var wwAfter = comm.woodworkAfterDiscount !== undefined
             ? Number(comm.woodworkAfterDiscount)
             : Math.max(0, Math.round((Number(comm.woodworkSubtotal) || 0) - (Number(comm.discountAmount) || 0)));

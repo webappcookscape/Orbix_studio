@@ -603,7 +603,7 @@
         customCardWrap.innerHTML =
           '<label style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border:1.5px solid #0D9488;border-radius:8px;cursor:pointer;background:#F0FDFA;box-shadow:0 1px 3px rgba(13,148,136,0.12);">' +
           '  <span style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#0F766E;">' +
-          '    <input type="checkbox" class="cq-tier-chk" value="custom" checked> ' +
+          '    <input type="checkbox" class="cq-tier-chk" value="custom"> ' +
           '    <span>' +
           '      🎨 CUSTOM VARIANT (Room-Wise)' +
           '      <span style="display:block;font-weight:500;color:#0D9488;font-size:10.5px;">' +
@@ -636,7 +636,7 @@
 
         var html = '';
         projectRooms.forEach(function (rm) {
-          var selTier = currentTiers[rm.id] || currentTiers[rm.name] || 'CC GLOSSY';
+          var selTier = currentTiers[rm.id] || currentTiers[rm.name] || proj.rateCard.selectedTier || 'CC MATTE';
           html += '<div style="background:#fff;border:1px solid #E2E8F0;border-radius:6px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
             '  <div>' +
             '    <div style="font-size:12px;font-weight:700;color:#0F172A;">' + esc(rm.name) + '</div>' +

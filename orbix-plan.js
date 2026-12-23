@@ -5905,12 +5905,12 @@
   };
 
   PlanEditor.prototype.renderGrid = function (ctx) {
-    var minorGridMm = 100;
     var majorGridMm = 1000;
-    var minorPx = minorGridMm * this.zoom;
     var majorPx = majorGridMm * this.zoom;
-
-    if (majorPx < 20) return; // grid too dense, skip minor
+    while (majorPx < 28 && majorGridMm < 20000) {
+      majorGridMm *= 2;
+      majorPx = majorGridMm * this.zoom;
+    }
 
     var startWorld = this.screenToWorld({ x: 0, y: 0 });
     var endWorld = this.screenToWorld({ x: this.width, y: this.height });
@@ -5919,7 +5919,7 @@
     var yStart = Math.floor(startWorld.y / majorGridMm) * majorGridMm;
 
     // Draw Major Grid Lines
-    ctx.strokeStyle = '#EAE7E1';
+    ctx.strokeStyle = '#CBD5E1';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (var x = xStart; x <= endWorld.x; x += majorGridMm) {

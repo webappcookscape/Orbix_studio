@@ -44,15 +44,6 @@ function resolveAddonBrand(item) {
 function enrichCommercialAddons(comm) {
   if (!comm || typeof comm !== 'object') return {};
   const out = Object.assign({}, comm);
-  if (out.discountAmount === undefined && Number(out.discountPercent || 0) > 0) {
-    out.discountAmount = Math.round(Number(out.woodworkSubtotal || 0) * (Number(out.discountPercent) / 100));
-  }
-  if (out.adpAmount === undefined && Number(out.adpPercent || 0) > 0) {
-    out.adpAmount = Math.round(Number(out.designAmount || 0) * (Number(out.adpPercent) / 100));
-  }
-  if (out.totalSavings === undefined) {
-    out.totalSavings = Math.round(Number(out.discountAmount || 0) + Number(out.adpAmount || 0));
-  }
   if (Array.isArray(out.selectedAddons)) {
     out.selectedAddons = out.selectedAddons.map((it) => {
       if (!it || typeof it !== 'object') return it;
@@ -260,33 +251,22 @@ function buildClientQuoteDeck(quoteRecord) {
 
   if (selectedByKey['custom']) {
     const customVq = selectedByKey['custom'];
-    const roomList = customVq.roomBreakdown || customVq.roomsSummary || [];
-    const uniqueSubKeys = [];
-    const seenSubKeys = new Set();
-    roomList.forEach((rm) => {
-      const nk = normalizeTemplateVariantKey(rm.variantKey || rm.variant || rm.variantLabel);
-      if (nk && nk !== 'custom' && variantMap[nk] && !seenSubKeys.has(nk)) {
-        seenSubKeys.add(nk);
-        uniqueSubKeys.push(nk);
-      }
-    });
     const customTpl = {
       key: 'custom',
       title: 'CUSTOM VARIANT (Room-Wise)',
       shortTitle: 'Custom Variant',
       dividerAsset: (tpl.assets && tpl.assets.customDividerAsset) || 'slide_22.jpg',
-      specTables: roomList.length ? [
-        [
-          ['ROOM', 'SELECTED FINISH VARIANT', 'UNITS', 'AMOUNT'],
-          ...roomList.map((rm) => [
+      specTables: [
+        {
+          title: 'Room-Wise Custom Finishes',
+          rows: (customVq.roomBreakdown || customVq.roomsSummary || []).map((rm) => [
             rm.name || 'Room',
             rm.variantLabel || rm.variant || 'Custom Finish',
             `${rm.itemCount || 0} Units`,
             `₹ ${(rm.roomSubtotal || 0).toLocaleString('en-IN')}`
           ])
-        ]
-      ] : [],
-      selectedSubVariantKeys: uniqueSubKeys
+        }
+      ]
     };
     variantMap['custom'] = customTpl;
     templateOrder.push('custom');
@@ -356,39 +336,18 @@ function buildClientQuoteDeck(quoteRecord) {
       footer: footerText
     });
 
-    // 3b. Specification Slide(s) (Slides 8 / 11 / 14 / 17 / 20)
-    if (Array.isArray(tplVar.specTables) && tplVar.specTables.length > 0) {
-      slides.push({
-        id: `var_${idx}_specs`,
-        type: 'specs_table',
-        section: sectionLabel,
-        title: displayTitle,
-        variantTitle: displayTitle,
-        logoAsset,
-        logoRect,
-        tables: tplVar.specTables,
-        footer: footerText
-      });
-    }
-
-    if (tplVar.key === 'custom' && Array.isArray(tplVar.selectedSubVariantKeys)) {
-      tplVar.selectedSubVariantKeys.forEach((subKey, subIdx) => {
-        const subTpl = variantMap[subKey];
-        if (!subTpl || !Array.isArray(subTpl.specTables) || !subTpl.specTables.length) return;
-        const subTitle = `${displayTitle} — ${subTpl.title}`;
-        slides.push({
-          id: `var_${idx}_specs_sub_${subIdx}`,
-          type: 'specs_table',
-          section: sectionLabel,
-          title: subTitle,
-          variantTitle: subTitle,
-          logoAsset,
-          logoRect,
-          tables: subTpl.specTables,
-          footer: footerText
-        });
-      });
-    }
+    // 3b. Specification Slide (Slides 8 / 11 / 14 / 17 / 20)
+    slides.push({
+      id: `var_${idx}_specs`,
+      type: 'specs_table',
+      section: sectionLabel,
+      title: displayTitle,
+      variantTitle: displayTitle,
+      logoAsset,
+      logoRect,
+      tables: tplVar.specTables || [],
+      footer: footerText
+    });
 
     // 3c. Unit Snips Slide(s) (Inserted right after Specification and before Quotation, matching quotegenerator)
     const rawItems = Array.isArray(vq.items) ? vq.items : [];

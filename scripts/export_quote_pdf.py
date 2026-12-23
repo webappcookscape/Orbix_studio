@@ -765,7 +765,7 @@ def build_pdf(payload, out_path):
             'val_color': C_ORIG_VAL,
             'bold': False
         })
-        if float(comm.get('discountAmount') or 0) != 0:
+        if float(comm.get('discountAmount') or 0) > 0:
             ww_after = comm.get('woodworkAfterDiscount')
             if ww_after is None:
                 ww_after = max(0, round(float(comm.get('woodworkSubtotal') or 0) - float(comm.get('discountAmount') or 0)))

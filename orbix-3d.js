@@ -3708,7 +3708,23 @@
     }
 
     var hGroup = new THREE.Group();
-    var len = Math.min(maxLen || 160, 220);
+    var nominalLenMap = {
+      bar96: 96,
+      bar128: 128,
+      bar224: 224,
+      bar320: 320,
+      pull: 200,
+      ibh8: 203,
+      ibh10: 254,
+      edge: 160,
+      recess: 120,
+      cup: 96,
+      tbar: 50,
+      ring: 40,
+      knob: 32
+    };
+    var baseLen = nominalLenMap[ht] || 160;
+    var len = maxLen ? Math.min(baseLen, maxLen) : Math.min(baseLen, 320);
     if (!ArchitecturalRenderer._handleGeoCache) ArchitecturalRenderer._handleGeoCache = {};
     var gCache = ArchitecturalRenderer._handleGeoCache;
     var cachedGeo = function (key, makeFn) {
@@ -3747,6 +3763,24 @@
       stemMesh2.rotation.x = Math.PI / 2;
       stemMesh2.position.z = 7;
       hGroup.add(stemMesh2);
+    } else if (ht === 'ring') {
+      var rBaseGeo = cachedGeo('ring_base', function () { return new THREE.CylinderGeometry(9, 9, 6, 16); });
+      var rBase = new THREE.Mesh(rBaseGeo, handleMat);
+      rBase.rotation.x = Math.PI / 2;
+      rBase.position.set(0, 12, 3);
+      hGroup.add(rBase);
+
+      var rTorusGeo = cachedGeo('ring_torus', function () { return new THREE.TorusGeometry(16, 3.5, 12, 28); });
+      var rTorus = new THREE.Mesh(rTorusGeo, handleMat);
+      rTorus.position.set(0, -4, 9);
+      hGroup.add(rTorus);
+    } else if (ht === 'recess') {
+      var recW = isVertical ? 26 : Math.round(len);
+      var recH = isVertical ? Math.round(len) : 26;
+      var recGeo = cachedGeo('recess|' + recW + '|' + recH, function () { return new THREE.BoxGeometry(recW, recH, 6); });
+      var recMesh = new THREE.Mesh(recGeo, handleMat);
+      recMesh.position.z = 2;
+      hGroup.add(recMesh);
     } else if (ht === 'edge') {
       var ew = isVertical ? 10 : Math.round(len);
       var eh = isVertical ? Math.round(len) : 8;
@@ -3754,18 +3788,44 @@
       var edgeMesh = new THREE.Mesh(edgeGeo, handleMat);
       edgeMesh.position.z = 4;
       hGroup.add(edgeMesh);
-    } else if (ht === 'gprof' || ht === 'jprof' || ht === 'gola' || ht === 'profile') {
-      var pw = isVertical ? 8 : Math.round(len * 1.5);
-      var ph = isVertical ? Math.round(len * 1.5) : 8;
-      var profGeo = cachedGeo('prof|' + pw + '|' + ph, function () { return new THREE.BoxGeometry(pw, ph, 14); });
-      var profMesh = new THREE.Mesh(profGeo, handleMat);
-      profMesh.position.z = 2;
-      hGroup.add(profMesh);
+    } else if (ht === 'gprof' || ht === 'gola' || ht === 'profile') {
+      // G-Profile / Gola: recessed shadow channel + prominent front G-lip
+      var gSpan = Math.round(maxLen ? Math.max(len, maxLen) : len * 1.5);
+      var gw = isVertical ? 10 : gSpan;
+      var gh = isVertical ? gSpan : 14;
+      var gBackGeo = cachedGeo('gprof_back|' + gw + '|' + gh, function () { return new THREE.BoxGeometry(gw, gh, 16); });
+      var gBackMesh = new THREE.Mesh(gBackGeo, handleMat);
+      gBackMesh.position.z = 3;
+      hGroup.add(gBackMesh);
+
+      var gLipW = isVertical ? 16 : gSpan;
+      var gLipH = isVertical ? gSpan : 8;
+      var gLipGeo = cachedGeo('gprof_lip|' + gLipW + '|' + gLipH, function () { return new THREE.BoxGeometry(gLipW, gLipH, 6); });
+      var gLipMesh = new THREE.Mesh(gLipGeo, handleMat);
+      gLipMesh.position.set(isVertical ? 2 : 0, isVertical ? 0 : 3, 12);
+      hGroup.add(gLipMesh);
+    } else if (ht === 'jprof') {
+      // J-Profile: sleek flush J-groove with thin recessed lip
+      var jSpan = Math.round(maxLen ? Math.max(len, maxLen) : len * 1.5);
+      var jw = isVertical ? 6 : jSpan;
+      var jh = isVertical ? jSpan : 9;
+      var jGeo = cachedGeo('jprof|' + jw + '|' + jh, function () { return new THREE.BoxGeometry(jw, jh, 12); });
+      var jMesh = new THREE.Mesh(jGeo, handleMat);
+      jMesh.position.z = 2;
+      hGroup.add(jMesh);
+
+      var jLipW = isVertical ? 9 : jSpan;
+      var jLipH = isVertical ? jSpan : 4;
+      var jLipGeo = cachedGeo('jprof_lip|' + jLipW + '|' + jLipH, function () { return new THREE.BoxGeometry(jLipW, jLipH, 4); });
+      var jLipMesh = new THREE.Mesh(jLipGeo, handleMat);
+      jLipMesh.position.set(isVertical ? 1 : 0, isVertical ? 0 : -2, 8);
+      hGroup.add(jLipMesh);
     } else if (ht === 'cup') {
       var cupGeo = cachedGeo('cup', function () { return new THREE.CylinderGeometry(18, 18, 12, 16, 1, false, 0, Math.PI); });
       var cupMesh = new THREE.Mesh(cupGeo, handleMat);
       cupMesh.rotation.x = Math.PI / 2;
-      cupMesh.position.z = 8;
+      cupMesh.rotation.z = Math.PI / 2;
+      cupMesh.position.z = 6;
       hGroup.add(cupMesh);
     } else {
       // Standard Bar Pull / IBH
@@ -7408,9 +7468,11 @@
           drawerGroup.add(faciaMesh);
 
           // Drawer Pull Handle (Horizontal)
-          var dhGroup = ArchitecturalRenderer.createHandleMesh(handleType, handleMat, false, Math.min(180, (drawerW - 30) * 0.45));
+          var isProfDrawer = /^(gprof|jprof|gola|profile|edge)$/i.test(String(handleType || ''));
+          var dhLen = isProfDrawer ? Math.max(60, drawerW - 6) : Math.min(220, (drawerW - 30) * 0.65);
+          var dhGroup = ArchitecturalRenderer.createHandleMesh(handleType, handleMat, false, dhLen);
           if (dhGroup) {
-            dhGroup.position.set(0, 0, handleZ);
+            dhGroup.position.set(0, isProfDrawer ? (drawerH / 2 - 6) : 0, handleZ);
             dhGroup.userData = { isFurniturePart: true, isDrawer: true, drawerIdx: d, drawerGroup: drawerGroup, parentGroup: fg, furnitureId: furn.id };
             dhGroup.traverse(function (c) {
               if (c.isMesh) {
@@ -7566,10 +7628,11 @@
             hingeGroup.add(movDoor);
 
             // Shutter Pull Handle (Vertical, placed near the inner right opening edge of left door)
-            var hGroup = ArchitecturalRenderer.createHandleMesh(handleType, handleMat, true, Math.min(180, shH * 0.35));
+            var isProfL = /^(gprof|jprof|gola|profile|edge)$/i.test(String(handleType || ''));
+            var hGroup = ArchitecturalRenderer.createHandleMesh(handleType, handleMat, true, isProfL ? Math.max(120, shH - 12) : Math.max(40, shH - 40));
             if (hGroup) {
-              var handleX = movW - 35; // Near opening edge on the right of the door
-              var handleY = (isBase || drawersCount > 0) ? shH * 0.25 : 0;
+              var handleX = isProfL ? (movW - 4) : (movW - 35); // Flush on edge for profiles, 35mm inset for pulls
+              var handleY = isProfL ? 0 : ((isBase || drawersCount > 0) ? shH * 0.25 : 0);
               hGroup.position.set(handleX, handleY, 9);
               hGroup.userData = { isFurniturePart: true, isShutter: true, isSliding: false, shutterIdx: 0, hingeGroup: hingeGroup, parentGroup: fg, furnitureId: furn.id };
               hGroup.traverse(function (c) {
@@ -7614,10 +7677,11 @@
             hingeGroup.add(movDoor);
 
             // Shutter Pull Handle (Vertical, placed near the left/opening edge of the right door)
-            var hGroup = ArchitecturalRenderer.createHandleMesh(handleType, handleMat, true, Math.min(180, shH * 0.35));
+            var isProfR = /^(gprof|jprof|gola|profile|edge)$/i.test(String(handleType || ''));
+            var hGroup = ArchitecturalRenderer.createHandleMesh(handleType, handleMat, true, isProfR ? Math.max(120, shH - 12) : Math.max(40, shH - 40));
             if (hGroup) {
-              var handleX = -movW + 35; // Near opening edge!
-              var handleY = (isBase || drawersCount > 0) ? shH * 0.25 : 0;
+              var handleX = isProfR ? (-movW + 4) : (-movW + 35); // Flush on edge for profiles, 35mm inset for pulls
+              var handleY = isProfR ? 0 : ((isBase || drawersCount > 0) ? shH * 0.25 : 0);
               hGroup.position.set(handleX, handleY, 9);
               hGroup.userData = { isFurniturePart: true, isShutter: true, isSliding: false, shutterIdx: 0, hingeGroup: hingeGroup, parentGroup: fg, furnitureId: furn.id };
               hGroup.traverse(function (c) {
@@ -7680,11 +7744,13 @@
             });
             hingeGroup.add(hingedDoor);
 
-            // Shutter Pull Handle (Vertical)
-            var hGroup = ArchitecturalRenderer.createHandleMesh(handleType, handleMat, true, Math.min(180, shH * 0.35));
+            // Shutter Pull Handle (Horizontal top-edge for base profiles, Vertical for pulls/tall)
+            var isProfS = /^(gprof|jprof|gola|profile|edge)$/i.test(String(handleType || ''));
+            var isHorizProfS = isProfS && isBase;
+            var hGroup = ArchitecturalRenderer.createHandleMesh(handleType, handleMat, !isHorizProfS, isHorizProfS ? Math.max(60, shW - 4) : (isProfS ? Math.max(120, shH - 12) : Math.max(40, shH - 40)));
             if (hGroup) {
-              var handleX = hingeLeft ? (shW - 25) : (-shW + 25);
-              var handleY = (isBase || drawersCount > 0) ? shH * 0.25 : 0;
+              var handleX = isHorizProfS ? (hingeLeft ? (shW / 2) : (-shW / 2)) : (isProfS ? (hingeLeft ? (shW - 4) : (-shW + 4)) : (hingeLeft ? (shW - 25) : (-shW + 25)));
+              var handleY = isHorizProfS ? (shH / 2 - 5) : (isProfS ? 0 : ((isBase || drawersCount > 0) ? shH * 0.25 : 0));
               hGroup.position.set(handleX, handleY, 9);
               hGroup.userData = { isFurniturePart: true, isShutter: true, isSliding: false, shutterIdx: s, hingeGroup: hingeGroup, parentGroup: fg, furnitureId: furn.id };
               hGroup.traverse(function (c) {

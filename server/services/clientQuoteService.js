@@ -122,22 +122,18 @@ function recalculateVariantCommercial(comm, overrides) {
     : null;
 
   let designAmount = activeSlab ? activeSlab.fullDesignCharges : Math.round(woodwork * 0.09);
-  const defaultAdpP = activeSlab ? (activeSlab.discountPercent || 60) : 60;
-  const rawAdpP = (o.adpPercent !== undefined && o.adpPercent !== null && o.adpPercent !== '')
-    ? Number(o.adpPercent)
-    : ((c.adpPercent !== undefined && c.adpPercent !== null && c.adpPercent !== '') ? Number(c.adpPercent) : defaultAdpP);
-  let adpP = Math.max(0, Math.min(100, Number.isFinite(rawAdpP) ? rawAdpP : defaultAdpP));
+  let adpP = activeSlab ? (activeSlab.discountPercent || 60) : 60;
   let adpAmount = Math.round(designAmount * (adpP / 100));
   let designPercent = woodwork > 0 ? (Math.round((designAmount / woodwork) * 1000) / 10) : 9;
 
   const freightAmount = freightEnabled ? Math.round(woodwork * (freightPercent / 100)) : 0;
   const originalBillableValue = Math.round(woodwork + designAmount + freightAmount);
 
-  const discP = Math.max(-100, Math.min(100, Number(o.discountPercent !== undefined ? o.discountPercent : c.discountPercent) || 0));
+  const discP = Math.max(0, Math.min(100, Number(o.discountPercent !== undefined ? o.discountPercent : c.discountPercent) || 0));
   const discountAmount = Math.round(woodwork * (discP / 100));
   const woodworkAfterDiscount = Math.max(0, woodwork - discountAmount);
   const designAfterDiscount = Math.max(0, designAmount - adpAmount);
-  const totalSavings = Math.max(0, discountAmount + adpAmount);
+  const totalSavings = discountAmount + adpAmount;
   const hasDiscount = totalSavings > 0;
 
   // Core Modular Proposal (Without Add-ons / Accessories & Appliances so they don't distort final discounted value)

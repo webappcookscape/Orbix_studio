@@ -8246,8 +8246,7 @@
     { id: 'cloths_holder', name: 'CLOTHS HOLDER', category: 'Wardrobe Accessories', brand: 'HETTICH', rate: 5272.20, hettichRate: 5272.20 },
     { id: 'wardrobe_ironing_board', name: 'WARDROBE PULLOUT IROING BOARD', category: 'Wardrobe Accessories', brand: 'LIVSMART', rate: 23948.58, ebcoRate: 12027.75, hettichRate: 23948.58 },
     { id: 'g_profile_handle_1m', name: 'G PROFILE HANDLE 1 meter', category: 'Profiles & Handles', brand: 'CUSTOM', rate: 1250.00, ebcoRate: 1250.00, hettichRate: 1250.00, minRate: 950, maxRate: 1850, unit: 'meter', unitLabel: 'meter(s)', step: 0.5, isCustom: true },
-    { id: 'golden_strip', name: 'GOLDEN STRIP', category: 'Profiles & Handles', brand: 'CUSTOM', rate: 850.00, ebcoRate: 850.00, hettichRate: 850.00, minRate: 450, maxRate: 1500, unit: 'meter', unitLabel: 'meter(s)', step: 0.5, isCustom: true },
-    { id: 'foldable_fitting', name: 'FOLDABLE FITTING', category: 'Hardware & Fittings', brand: 'CUSTOM', rate: 1850.00, ebcoRate: 1850.00, hettichRate: 1850.00 }
+    { id: 'golden_strip', name: 'GOLDEN STRIP', category: 'Profiles & Handles', brand: 'CUSTOM', rate: 850.00, ebcoRate: 850.00, hettichRate: 850.00, minRate: 450, maxRate: 1500, unit: 'meter', unitLabel: 'meter(s)', step: 0.5, isCustom: true }
   ];
 
   var COOKSCAPE_CUSTOM_ADDONS_PAIRS = [

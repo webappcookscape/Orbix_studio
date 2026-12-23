@@ -14,6 +14,7 @@
     peers: [],
     reconnectAttempts: 0,
     reconnectTimer: null,
+    stabilityTimer: null,
     broadcastDebounceTimer: null,
     isApplyingRemoteChange: false,
 
@@ -55,6 +56,9 @@
     connect: function () {
       var self = this;
       if (typeof WebSocket === 'undefined') return;
+      if (typeof window !== 'undefined' && /\/login\/?$/i.test(window.location.pathname || '')) {
+        return;
+      }
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         self.scheduleReconnect();
         return;
@@ -75,8 +79,13 @@
         self.socket = new WebSocket(wsUrl);
 
         self.socket.onopen = function () {
-          console.log('[LiveSync] Connected to real-time collaboration server.');
-          self.reconnectAttempts = 0;
+          if (self.reconnectAttempts === 0) {
+            console.log('[LiveSync] Connected to real-time collaboration server.');
+          }
+          if (self.stabilityTimer) clearTimeout(self.stabilityTimer);
+          self.stabilityTimer = setTimeout(function () {
+            self.reconnectAttempts = 0;
+          }, 5000);
           self.updatePresenceUI();
 
           // If we already have an active project open, join it immediately
@@ -95,8 +104,15 @@
           }
         };
 
-        self.socket.onclose = function () {
+        self.socket.onclose = function (event) {
+          if (self.stabilityTimer) {
+            clearTimeout(self.stabilityTimer);
+            self.stabilityTimer = null;
+          }
           self.updatePresenceUI(0);
+          if (event && (event.code === 1008 || event.code === 4001 || event.code === 4401)) {
+            return;
+          }
           self.scheduleReconnect();
         };
 

@@ -200,43 +200,6 @@ input,select{font:inherit;color:inherit}
 .autosave-pill.offline .save-dot{
   background:#F59E0B;
 }
-.autosave-pill.retrying{
-  background:#FEF2F2;border-color:#FCA5A5;color:#B91C1C;cursor:pointer;
-}
-.autosave-pill .save-spinner{
-  width:11px;height:11px;border-radius:50%;
-  border:2px solid rgba(185,28,28,0.25);border-top-color:#DC2626;
-  animation:orbixSpin .75s linear infinite;flex-shrink:0;
-}
-.autosave-pill .retry-chip{
-  background:#DC2626;color:#fff;border-radius:4px;padding:1px 5px;
-  font-size:10px;font-weight:700;margin-left:2px;
-}
-@keyframes orbixSpin{
-  to{transform:rotate(360deg)}
-}
-.orbix-vps-overlay{
-  position:fixed;inset:0;z-index:99999;
-  background:rgba(15,23,42,0.58);backdrop-filter:blur(4px);
-  display:flex;align-items:center;justify-content:center;padding:20px;
-}
-.orbix-vps-card{
-  background:#fff;border-radius:14px;padding:26px 30px;max-width:380px;width:100%;
-  text-align:center;box-shadow:0 24px 50px rgba(0,0,0,0.28);border:1px solid #e2e8f0;
-  font-family:var(--sans, system-ui, sans-serif);
-}
-.orbix-vps-spinner{
-  width:44px;height:44px;margin:0 auto 14px;border-radius:50%;
-  border:4px solid #e2e8f0;border-top-color:#dc2626;
-  animation:orbixSpin .75s linear infinite;
-}
-.orbix-vps-card h3{margin:0 0 6px;font-size:16px;font-weight:700;color:#0f172a;}
-.orbix-vps-card p{margin:0 0 16px;font-size:12.5px;color:#475569;line-height:1.45;}
-.orbix-vps-btn{
-  background:#dc2626;color:#fff;border:none;border-radius:8px;
-  padding:9px 18px;font-size:13px;font-weight:600;cursor:pointer;
-}
-.orbix-vps-btn:hover{background:#b91c1c;}
 @keyframes savePulse{
   from{transform:scale(.8);opacity:.5}
   to{transform:scale(1.3);opacity:1}
@@ -6138,3 +6101,477 @@ body.role-employee #adminCreateEmpBox,
 .factory-yield-pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #dcfce7; color: #166534; }
 .factory-yield-pill.mid { background: #fef3c7; color: #92400e; }
 .factory-yield-pill.low { background: #fee2e2; color: #991b1b; }
+
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   MODERN SAAS / CAD THEME — JET BLACK, CERULEAN BLUE & NEON ROSE
+   ═══════════════════════════════════════════════════════════════════════════════ */
+:root {
+  --jet-black: #0a0b10;
+  --jet-card: #12151f;
+  --jet-elevated: #191d2b;
+  --jet-border: rgba(148, 163, 184, 0.16);
+  --cerulean: #007ba7;
+  --cerulean-bright: #0ea5e9;
+  --neon-rose: #ff1e7a;
+}
+
+/* Sleek Topbar */
+.topbar {
+  background: rgba(10, 11, 16, 0.96) !important;
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(0, 123, 167, 0.3) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+}
+.topbar .tool-name {
+  color: #f8fafc !important;
+  letter-spacing: 0.4px;
+}
+.topbar .vtab {
+  color: #94a3b8 !important;
+  border-radius: 8px !important;
+  font-weight: 500 !important;
+  transition: all 0.18s ease !important;
+}
+.topbar .vtab:hover {
+  color: #ffffff !important;
+  background: rgba(0, 123, 167, 0.18) !important;
+}
+.topbar .vtab.is-on {
+  background: linear-gradient(135deg, rgba(255, 30, 122, 0.22), rgba(0, 123, 167, 0.25)) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 30, 122, 0.55) !important;
+  box-shadow: 0 0 14px rgba(255, 30, 122, 0.22) !important;
+}
+
+/* Modern Rounded Buttons */
+.btn,
+.plan-tool-btn,
+.seg-btn,
+button.chip {
+  border-radius: 8px !important;
+  font-weight: 500 !important;
+  transition: all 0.16s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* Primary Action Buttons */
+.btn.primary,
+#createNewProjBtn,
+.proj-open-btn,
+.open-proj-btn {
+  background: linear-gradient(135deg, var(--neon-rose) 0%, var(--cerulean) 100%) !important;
+  border: none !important;
+  color: #ffffff !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 14px rgba(255, 30, 122, 0.28) !important;
+}
+.btn.primary:hover,
+#createNewProjBtn:hover,
+.proj-open-btn:hover,
+.open-proj-btn:hover,
+.open-proj-btn:hover * {
+  transform: translateY(-1px);
+  color: #ffffff !important;
+  background: linear-gradient(135deg, var(--neon-rose) 0%, var(--cerulean) 100%) !important;
+  filter: brightness(1.08);
+  box-shadow: 0 6px 20px rgba(0, 123, 167, 0.38) !important;
+}
+
+/* Active Toolbar & Segment Pills */
+.plan-tool-btn.is-active,
+.seg-btn.is-on,
+button.chip.is-on {
+  background: var(--cerulean) !important;
+  color: #ffffff !important;
+  border-color: var(--cerulean-bright) !important;
+  box-shadow: 0 2px 10px rgba(0, 123, 167, 0.35) !important;
+}
+
+/* Handle Cards */
+.hbtn {
+  border-radius: 10px !important;
+  transition: all 0.15s ease !important;
+}
+.hbtn.is-on {
+  border-color: var(--neon-rose) !important;
+  box-shadow: 0 0 0 1px var(--neon-rose), 0 4px 14px rgba(255, 30, 122, 0.2) !important;
+}
+
+/* Modern Project Cards */
+.proj-card {
+  border-radius: 14px !important;
+  border: 1px solid rgba(0, 123, 167, 0.2) !important;
+  border-top: 3px solid var(--cerulean) !important;
+  box-shadow: 0 4px 16px rgba(10, 11, 16, 0.06) !important;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease !important;
+}
+.proj-card:hover {
+  transform: translateY(-2px);
+  border-top-color: var(--neon-rose) !important;
+  box-shadow: 0 12px 28px rgba(10, 11, 16, 0.12), 0 0 0 1px rgba(0, 123, 167, 0.35) !important;
+}
+.proj-card.is-active-proj {
+  border-top-color: var(--neon-rose) !important;
+  box-shadow: 0 0 0 2px rgba(255, 30, 122, 0.3), 0 12px 28px rgba(0, 123, 167, 0.22) !important;
+}
+
+
+/* ── Modern Containers & Boxes ── */
+.panel,
+.projects-shell,
+.auth-card,
+.modal-card {
+  border-radius: 16px !important;
+  border: 1px solid rgba(0, 123, 167, 0.2) !important;
+  box-shadow: 0 10px 30px rgba(10, 11, 16, 0.08) !important;
+}
+
+.grp {
+  border-radius: 12px !important;
+  border: 1px solid rgba(0, 123, 167, 0.16) !important;
+  box-shadow: 0 2px 10px rgba(10, 11, 16, 0.04) !important;
+}
+
+.plan-toolbar,
+.stage-bar,
+.footbar {
+  border-radius: 10px !important;
+  border-color: rgba(0, 123, 167, 0.18) !important;
+}
+
+.proj-client-box,
+.search-box,
+.filter-bar {
+  border-radius: 10px !important;
+  border-color: rgba(0, 123, 167, 0.2) !important;
+}
+
+
+/* ── All Projects Container Box: Light Grey Fill ── */
+.projects-section,
+#homeProjectsSection {
+  background: #f1f5f9 !important;
+}
+
+
+/* ── Vibrant & Colorful UI Polish ── */
+.projects-section,
+#homeProjectsSection {
+  background: linear-gradient(135deg, #eef6ff 0%, #fdf2f8 100%) !important;
+  border: 1px solid rgba(0, 123, 167, 0.22) !important;
+}
+
+.proj-card {
+  border-top: 4px solid #007ba7 !important;
+  background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 55%, #fdf2f8 100%) !important;
+  border-radius: 14px !important;
+}
+
+.proj-card:hover {
+  border-top-color: #ff1e7a !important;
+  background: linear-gradient(135deg, #ffffff 0%, #e0f2fe 55%, #fce7f3 100%) !important;
+  box-shadow: 0 14px 32px rgba(0, 123, 167, 0.18), 0 0 0 1px rgba(255, 30, 122, 0.35) !important;
+}
+
+.pfilter-btn.is-active,
+.ppagination .ppage-btn.is-active,
+.proj-filter-tab.is-active,
+.proj-tab.is-active,
+.pagination .page-btn.is-active {
+  background: linear-gradient(135deg, #ff1e7a 0%, #007ba7 100%) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 12px rgba(255, 30, 122, 0.28) !important;
+}
+
+
+/* ── Global Website Vibe: Same Soft Gradient + Cerulean & Neon Rose Accents Across All Views ── */
+#app,
+.view,
+.plan-wrap,
+.boq-wrap,
+.factory-wrap,
+.quote-wrap,
+.elev-wrap {
+  background: linear-gradient(135deg, #eef6ff 0%, #fdf2f8 100%) !important;
+}
+
+.rail,
+.studio-rail,
+.grp,
+.plan-toolbar,
+.stage-bar,
+.footbar,
+.modal-card,
+.auth-card,
+.boq-card,
+.stat-card {
+  background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 58%, #fdf2f8 100%) !important;
+  border-color: rgba(0, 123, 167, 0.2) !important;
+}
+
+.grp-h,
+.rail-h {
+  color: #0f172a !important;
+  border-bottom: 1px solid rgba(0, 123, 167, 0.14) !important;
+}
+
+
+/* ── Compact Balanced 3D Studio Toolbar ── */
+.stagebar {
+  padding: 4px 8px !important;
+}
+.viewbtns {
+  gap: 3px !important;
+  row-gap: 3px !important;
+}
+.viewbtns .minibtn,
+.viewbtns .floor-view-select {
+  padding: 2px 5px !important;
+  font-size: 10px !important;
+  min-height: 22px !important;
+}
+.viewbtns .floor-view-select {
+  max-width: 145px !important;
+}
+.viewbtns > * {
+  order: 1;
+}
+.viewbtns #todControlsGroup {
+  order: 1;
+}
+.viewbtns #stagebarCollapseBtn {
+  order: 2;
+}
+.viewbtns .lighting-controls-group {
+  order: 3;
+  margin-left: 0 !important;
+  flex-basis: 100% !important;
+}
+
+.room-dado-group {
+  margin-left: auto !important;
+  padding: 2px 4px !important;
+  gap: 3px !important;
+}
+.room-dado-group .minibtn,
+.room-dado-group select {
+  padding: 2px 5px !important;
+  font-size: 10px !important;
+  min-height: 22px !important;
+}
+
+/* ── Keep Entire Third Line (.finishes-row) on One Single Horizontal Line ── */
+.stagebar-row.finishes-row,
+.stagebar-row.finishes-row > div:first-child {
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+  align-items: center !important;
+}
+.stagebar-row.finishes-row .minibtn,
+.stagebar-row.finishes-row select {
+  padding: 2px 5px !important;
+  font-size: 10px !important;
+  min-height: 22px !important;
+  white-space: nowrap !important;
+}
+.stagebar-row.finishes-row #dadoTileStyleSelect {
+  max-width: 140px !important;
+}
+.stagebar-row.finishes-row #wallCutoffSelect {
+  max-width: 150px !important;
+}
+
+/* ── Smooth Scrollable Unit Chips List for 20+ Units ── */
+#units,
+.units,
+#unitChips,
+.unitbar-chips,
+.unit-chips {
+  max-height: 148px !important;
+  overflow-y: auto !important;
+  scroll-behavior: smooth !important;
+}
+
+/* ── Home Page: Reduce Top Gap & Widen Workspace Container ── */
+#view-home {
+  padding-top: 0 !important;
+}
+.home {
+  padding: 14px 20px 40px !important;
+  gap: 16px !important;
+  max-width: 1400px !important;
+  width: 100% !important;
+}
+#sharedCopyAlertContainer:empty {
+  display: none !important;
+  margin: 0 !important;
+}
+#homeProjectsSection {
+  margin-top: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+}
+
+/* ── Global Smoothness & Responsiveness ── */
+html {
+  scroll-behavior: smooth;
+}
+button, .btn, .minibtn, .uchip, .vtab, .proj-card, select, input {
+  touch-action: manipulation;
+}
+.proj-card, .uchip, .hbtn, .vtab, .btn, .minibtn {
+  will-change: transform, box-shadow;
+}
+
+
+
+/* ══════ FLOATING 3D NAVIGATION WIDGET (VIEW CUBE + MOVEMENT BALL) ══════ */
+.nav3d-widget {
+  position: absolute;
+  top: 46px;
+  right: 10px;
+  z-index: 28;
+  width: 96px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  background: rgba(10, 11, 16, 0.78);
+  border: 1px solid rgba(0, 123, 167, 0.45);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  user-select: none;
+  touch-action: none;
+}
+.nav3d-cube-scene {
+  width: 48px;
+  height: 48px;
+  perspective: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.nav3d-cube {
+  width: 38px;
+  height: 38px;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.08s linear;
+}
+.nav3d-face {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: rgba(30, 41, 59, 0.9);
+  color: #f8fafc;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  backface-visibility: visible;
+}
+.nav3d-face:hover { background: rgba(0, 123, 167, 0.92); color: #ffffff; }
+.nav3d-front  { transform: rotateY(0deg) translateZ(19px); }
+.nav3d-back   { transform: rotateY(180deg) translateZ(19px); }
+.nav3d-right  { transform: rotateY(90deg) translateZ(19px); }
+.nav3d-left   { transform: rotateY(-90deg) translateZ(19px); }
+.nav3d-top    { transform: rotateX(90deg) translateZ(19px); }
+.nav3d-bottom { transform: rotateX(-90deg) translateZ(19px); }
+
+.nav3d-mode-toggle {
+  display: flex;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+}
+.nav3d-mode-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 3px 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.nav3d-mode-btn.is-active {
+  background: #007ba7;
+  color: #ffffff;
+}
+
+.nav3d-ball-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  touch-action: none;
+}
+.nav3d-axis-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.nav3d-ball {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #e2e8f0, #475569 70%, #0f172a);
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  cursor: grab;
+  touch-action: none;
+}
+.nav3d-ball:active { cursor: grabbing; transform: scale(0.95); }
+.nav3d-axis {
+  border: none;
+  border-radius: 4px;
+  font-size: 8px;
+  font-weight: 800;
+  color: #ffffff;
+  padding: 2px 5px;
+  cursor: grab;
+  touch-action: none;
+  line-height: 1.1;
+}
+.nav3d-axis:active { cursor: grabbing; }
+.nav3d-axis-x { background: #ef4444; }
+.nav3d-axis-y { background: #22c55e; }
+.nav3d-axis-z { background: #3b82f6; }
+
+
+/* ── Solid Light Red Buttons (No Gradient) ── */
+.btn.primary,
+#homeCreateProjectBtn,
+#createNewProjBtn,
+.proj-open-btn,
+.open-proj-btn,
+.pfilter-btn.is-active,
+.ppagination .ppage-btn.is-active {
+  background: #f87171 !important;
+  color: #ffffff !important;
+  border-color: #f87171 !important;
+  box-shadow: 0 2px 8px rgba(248, 113, 113, 0.25) !important;
+}
+.btn.primary:hover,
+#homeCreateProjectBtn:hover,
+#createNewProjBtn:hover,
+.proj-open-btn:hover,
+.open-proj-btn:hover,
+.open-proj-btn:hover * {
+  background: #ef4444 !important;
+  color: #ffffff !important;
+  border-color: #ef4444 !important;
+}

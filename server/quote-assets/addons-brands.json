@@ -482,13 +482,6 @@
       "ebcoRate": 850,
       "hettichRate": 850,
       "grassRate": null
-    },
-    "foldable_fitting": {
-      "brand": "CUSTOM",
-      "rate": 1850,
-      "ebcoRate": 1850,
-      "hettichRate": 1850,
-      "grassRate": null
     }
   },
   "byName": {
@@ -973,13 +966,6 @@
       "rate": 850,
       "ebcoRate": 850,
       "hettichRate": 850,
-      "grassRate": null
-    },
-    "foldable fitting": {
-      "brand": "CUSTOM",
-      "rate": 1850,
-      "ebcoRate": 1850,
-      "hettichRate": 1850,
       "grassRate": null
     }
   }

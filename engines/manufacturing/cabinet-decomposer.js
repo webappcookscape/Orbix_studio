@@ -409,7 +409,7 @@
       var rft08 = Math.ceil(edge08Mm / 304.8);
       var rate08 = Number(customRates.edge08) || 12;
       items.push({
-        key: 'eb_08', category: 'Edge Banding', material: 'REHAU Edge Band 0.8mm',
+        key: 'eb_08', category: 'Edge Banding', material: 'PVC Edge Band 0.8mm',
         spec: 'Carcass Edges (' + Math.ceil(edge08Mm / 50000) + ' roll/50m)',
         qty: rft08, unit: 'R.ft', wastagePct: 5, rate: rate08, amount: Math.round(rft08 * rate08)
       });
@@ -418,7 +418,7 @@
       var rft20 = Math.ceil(edge20Mm / 304.8);
       var rate20 = Number(customRates.edge20) || 22;
       items.push({
-        key: 'eb_20', category: 'Edge Banding', material: 'REHAU Edge Band 2.0mm',
+        key: 'eb_20', category: 'Edge Banding', material: 'PVC Edge Band 2.0mm',
         spec: 'Shutter Edges (' + Math.ceil(edge20Mm / 50000) + ' roll/50m)',
         qty: rft20, unit: 'R.ft', wastagePct: 5, rate: rate20, amount: Math.round(rft20 * rate20)
       });
