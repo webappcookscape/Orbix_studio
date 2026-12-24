@@ -2499,13 +2499,6 @@
             cache: 'no-store'
           });
           var info = await res.json();
-          if (!info.exists || !info.active) {
-            els.metaTitle.textContent = info.projectName || info.title || 'Quotation Unavailable';
-            els.metaCode.textContent = info.reason || 'This quotation link is inactive.';
-            els.loginForm.style.display = 'none';
-            showError(info.reason || 'Quotation link is invalid, expired, or revoked.');
-            return;
-          }
           var clientLabel = (info.clientName || '').trim();
           var projectLabel = (info.projectName || info.title || '').trim();
           var refLabel = (info.quoteCode || '').trim();
@@ -2524,7 +2517,17 @@
               els.metaRefCode.textContent = refLabel;
               els.metaRefRow.style.display = 'flex';
             }
-          } else {
+          }
+          if (!info.exists || !info.active) {
+            if (!clientLabel && !projectLabel && !refLabel) {
+              els.metaTitle.textContent = info.projectName || info.title || 'Quotation Unavailable';
+              els.metaCode.textContent = info.reason || 'This quotation link is inactive.';
+            }
+            els.loginForm.style.display = 'none';
+            showError(info.reason || 'Quotation link is invalid, expired, or revoked.');
+            return;
+          }
+          if (!clientLabel && !projectLabel && !refLabel) {
             els.metaTitle.textContent = 'Cookscape Interior Quotation';
             els.metaCode.textContent = 'Verified Protected Quote Link';
           }

@@ -646,7 +646,7 @@ function checkQuoteActiveStatus(rec) {
   if (!rec) return { active: false, reason: 'Quotation link not found.' };
   if (rec.isRevoked) return { active: false, reason: 'This quotation link has been revoked by the designer.' };
   if (rec.securitySettings && rec.securitySettings.clientLinkDisabled) {
-    return { active: false, reason: 'This quotation link has been disabled by the Business Head. Please contact your Cookscape designer or Business Head.' };
+    return { active: false, reason: 'This quotation link is currently disabled. To enable the link, please contact Cookscape authority.' };
   }
   const wf = getWorkflowMeta(rec);
   if (wf.approvalStatus !== 'approved' || !wf.clientLinkActivated) {
