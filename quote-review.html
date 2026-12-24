@@ -1254,6 +1254,8 @@
         var headNameVal = state.approvedByDraft !== null ? state.approvedByDraft : (r.approvedBy || 'Business Head');
         var headRemVal = state.approvalRemarksDraft !== null ? state.approvalRemarksDraft : (r.approvalRemarks || '');
 
+        var isClientLinkDisabled = Boolean(r.clientLinkDisabled);
+
         // 3. Head Approval Confirmation (Full width)
         html += '<section class="approval-box">' +
           '<h3>' + (isApproved ? 'Update Approved Variants / Discounts &amp; Re-Approve' : 'Head Approval Confirmation') + '</h3>' +
@@ -1263,7 +1265,15 @@
           '  <div class="field"><label for="headRemarksInput">Approval Remarks (Optional)</label><input id="headRemarksInput" type="text" value="' + esc(headRemVal) + '" placeholder="e.g. Approved 5% discount on woodwork"></div>' +
           '</div>' +
           '<div id="approveErr" style="display:none;color:#B91C1C;font-size:13px;margin-bottom:10px;font-weight:600;"></div>' +
-          '<button type="button" class="approve-btn" id="approveBtn">' + (isApproved ? '✅ Save Updated Variants, Discounts &amp; Re-Approve' : '✅ Approve Quotation &amp; Unlock Client Link') + '</button>' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">' +
+          '  <button type="button" class="approve-btn" id="approveBtn">' + (isApproved ? '✅ Save Updated Variants, Discounts &amp; Re-Approve' : '✅ Approve Quotation &amp; Unlock Client Link') + '</button>' +
+          '  <button type="button" id="toggleClientLinkBtn" style="padding:12px 18px;border-radius:10px;font-weight:700;font-size:13.5px;cursor:pointer;border:1.5px solid ' + (isClientLinkDisabled ? '#16A34A' : '#DC2626') + ';background:' + (isClientLinkDisabled ? '#ECFDF5' : '#FEF2F2') + ';color:' + (isClientLinkDisabled ? '#166534' : '#B91C1C') + ';">' +
+               (isClientLinkDisabled ? '✅ Re-enable Client Link Access' : '🚫 Disable Client Link Access') +
+             '</button>' +
+          '</div>' +
+          (isClientLinkDisabled
+            ? '<div style="margin-top:10px;padding:9px 12px;border-radius:8px;background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;font-size:12.5px;font-weight:600;">🚫 Client link access is currently DISABLED by Business Head. The client cannot open or view this quotation until re-enabled.</div>'
+            : '') +
           '</section>';
 
         html += '</div>'; // end .review-flow
@@ -1394,6 +1404,35 @@
             btn.textContent = isApproved ? '✅ Save Updated Variants, Discounts & Re-Approve' : '✅ Approve Quotation & Unlock Client Link';
           }
         });
+
+        var toggleLinkBtn = document.getElementById('toggleClientLinkBtn');
+        if (toggleLinkBtn) {
+          toggleLinkBtn.addEventListener('click', async function () {
+            var nextDisabled = !Boolean(state.review && state.review.clientLinkDisabled);
+            var errEl = document.getElementById('approveErr');
+            errEl.style.display = 'none';
+            toggleLinkBtn.disabled = true;
+            toggleLinkBtn.textContent = nextDisabled ? '⏳ Disabling...' : '⏳ Re-enabling...';
+            try {
+              var res = await fetch('/api/quote-review/' + encodeURIComponent(reviewToken) + '/toggle-client-link', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ disabled: nextDisabled })
+              });
+              var data = await res.json();
+              if (!res.ok || !data.success) {
+                throw new Error(data.error || 'Failed to update client link access');
+              }
+              state.review = data.review;
+              renderPage();
+            } catch (err) {
+              errEl.textContent = err.message || 'Unable to update client link access.';
+              errEl.style.display = 'block';
+              toggleLinkBtn.disabled = false;
+              toggleLinkBtn.textContent = nextDisabled ? '🚫 Disable Client Link Access' : '✅ Re-enable Client Link Access';
+            }
+          });
+        }
       }
 
       async function loadReview() {

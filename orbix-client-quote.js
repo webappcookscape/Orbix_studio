@@ -972,7 +972,8 @@
           var isExpired = q.expiresAt && new Date(q.expiresAt).getTime() < Date.now();
           var revNum = totalCount - idx;
 
-          var accentBorder = q.isRevoked
+          var isClientDisabled = Boolean(q.clientLinkDisabled || (q.securitySettings && q.securitySettings.clientLinkDisabled));
+          var accentBorder = (q.isRevoked || isClientDisabled)
             ? '#DC2626'
             : (isExpired ? '#D97706' : (isActivated ? '#0F766E' : (isApproved ? '#16A34A' : '#F59E0B')));
           var cardBg = isHistoryItem ? '#F1F5F9' : '#FFFFFF';
@@ -983,8 +984,8 @@
 
           var clientBadge = '';
           if (isActivated) {
-            var cBg = q.isRevoked ? '#DC2626' : (isExpired ? '#D97706' : '#0F766E');
-            var cLbl = q.isRevoked ? 'Revoked' : (isExpired ? 'Expired' : 'Client Link Active');
+            var cBg = (q.isRevoked || isClientDisabled) ? '#DC2626' : (isExpired ? '#D97706' : '#0F766E');
+            var cLbl = q.isRevoked ? 'Revoked' : (isClientDisabled ? 'Disabled by Head' : (isExpired ? 'Expired' : 'Client Link Active'));
             clientBadge = ' <span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;color:#fff;background:' + cBg + ';">' + cLbl + '</span>';
           }
 
@@ -1038,6 +1039,7 @@
               '  <button type="button" class="btn small cq-btn-pdf" data-id="' + esc(q.id) + '" data-client="' + esc(q.clientName) + '" style="background:#1E3A8A;color:#fff;border-color:#1E3A8A;">📄 Full PDF</button>' +
               '  <button type="button" class="btn small cq-act-pass" data-id="' + esc(q.id) + '" data-user="' + esc(q.clientUsername) + '">🔑 Reset Pass</button>' +
               '  <button type="button" class="btn small cq-act-toggle" data-id="' + esc(q.id) + '" data-revoked="' + (q.isRevoked ? '1' : '0') + '">' + (q.isRevoked ? '✅ Reactivate' : '⛔ Revoke') + '</button>' +
+              '  <button type="button" class="btn small cq-act-disable-link" data-id="' + esc(q.id) + '" data-disabled="' + (isClientDisabled ? '1' : '0') + '" style="border-color:' + (isClientDisabled ? '#16A34A' : '#DC2626') + ';background:' + (isClientDisabled ? '#ECFDF5' : '#FEF2F2') + ';color:' + (isClientDisabled ? '#166534' : '#B91C1C') + ';">' + (isClientDisabled ? '✅ Re-enable Client Link' : '🚫 Disable Client Link') + '</button>' +
               '  <button type="button" class="btn small cq-act-del" data-id="' + esc(q.id) + '" style="color:#B91C1C;border-color:#FECACA;">🗑 Delete</button>' +
               '</div>' +
               '<div class="cq-pass-edit-pane" style="display:none;margin-top:9px;background:#FFFBEB;border:1px solid #FCD34D;border-radius:7px;padding:9px 11px;">' +
@@ -1146,6 +1148,19 @@
               headers: { 'Content-Type': 'application/json' },
               credentials: 'same-origin',
               body: JSON.stringify({ isRevoked: !curRev })
+            });
+            OrbixClientQuote.loadExistingList(body, projectId);
+          });
+        });
+        listEl.querySelectorAll('.cq-act-disable-link').forEach(function (b) {
+          b.addEventListener('click', async function () {
+            var qId = this.getAttribute('data-id');
+            var curDis = this.getAttribute('data-disabled') === '1';
+            await apiCall('/api/client-quotes/' + encodeURIComponent(qId), {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify({ clientLinkDisabled: !curDis })
             });
             OrbixClientQuote.loadExistingList(body, projectId);
           });

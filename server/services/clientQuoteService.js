@@ -266,6 +266,7 @@ function sanitizeRecordForManager(rec) {
     approvedBy: wf.approvedBy,
     approvalRemarks: wf.approvalRemarks,
     clientLinkActivated: wf.clientLinkActivated,
+    clientLinkDisabled: Boolean(rec.securitySettings && rec.securitySettings.clientLinkDisabled),
     lastWhatsappAlert: wf.lastWhatsappAlert,
     title: rec.title,
     quoteCode: rec.quoteCode,
@@ -644,6 +645,9 @@ async function persistRecordUpdate(rec) {
 function checkQuoteActiveStatus(rec) {
   if (!rec) return { active: false, reason: 'Quotation link not found.' };
   if (rec.isRevoked) return { active: false, reason: 'This quotation link has been revoked by the designer.' };
+  if (rec.securitySettings && rec.securitySettings.clientLinkDisabled) {
+    return { active: false, reason: 'This quotation link has been disabled by the Business Head. Please contact your Cookscape designer or Business Head.' };
+  }
   const wf = getWorkflowMeta(rec);
   if (wf.approvalStatus !== 'approved' || !wf.clientLinkActivated) {
     return { active: false, reason: 'This quotation is awaiting Head approval before client viewing.' };
@@ -1075,6 +1079,9 @@ class ClientQuoteService {
       approvedAt: wf.approvedAt,
       approvedBy: wf.approvedBy,
       approvalRemarks: wf.approvalRemarks,
+      clientLinkActivated: wf.clientLinkActivated,
+      clientLinkDisabled: Boolean(rec.securitySettings && rec.securitySettings.clientLinkDisabled),
+      clientLinkDisabledAt: (rec.securitySettings && rec.securitySettings.clientLinkDisabledAt) || null,
       title: rec.title,
       quoteCode: rec.quoteCode,
       clientName: rec.clientName,
@@ -1207,6 +1214,32 @@ class ClientQuoteService {
       at: nowIso,
       ip: maskIp(ip),
       detail: `Approved by ${approvedBy} (${varNamesSummary})${approvalRemarks ? ' — ' + approvalRemarks.slice(0, 60) : ''}`
+    });
+    if (rec.accessLogs.length > MAX_AUDIT_LOGS) rec.accessLogs = rec.accessLogs.slice(-MAX_AUDIT_LOGS);
+
+    await persistRecordUpdate(rec);
+    return this.getReviewPayload(reviewToken);
+  }
+
+  async toggleClientLinkByReviewToken(reviewToken, disabled, ip) {
+    const rec = await findByReviewToken(reviewToken);
+    if (!rec) throw makeError('Review link not found or invalid.', 404);
+    if (rec.isRevoked) throw makeError('This quotation review link has been revoked.', 403);
+
+    const nowIso = new Date().toISOString();
+    const isDisabled = Boolean(disabled);
+    rec.securitySettings = Object.assign({}, rec.securitySettings || {}, {
+      clientLinkDisabled: isDisabled,
+      clientLinkDisabledAt: isDisabled ? nowIso : null
+    });
+    rec.accessLogs = Array.isArray(rec.accessLogs) ? rec.accessLogs : [];
+    rec.accessLogs.push({
+      event: isDisabled ? 'client_link_disabled' : 'client_link_enabled',
+      at: nowIso,
+      ip: maskIp(ip),
+      detail: isDisabled
+        ? 'Client link access disabled by Business Head'
+        : 'Client link access re-enabled by Business Head'
     });
     if (rec.accessLogs.length > MAX_AUDIT_LOGS) rec.accessLogs = rec.accessLogs.slice(-MAX_AUDIT_LOGS);
 
@@ -1613,6 +1646,12 @@ class ClientQuoteService {
     }
 
     if (typeof updates.isRevoked === 'boolean') rec.isRevoked = updates.isRevoked;
+    if (typeof updates.clientLinkDisabled === 'boolean') {
+      rec.securitySettings = Object.assign({}, rec.securitySettings || {}, {
+        clientLinkDisabled: updates.clientLinkDisabled,
+        clientLinkDisabledAt: updates.clientLinkDisabled ? new Date().toISOString() : null
+      });
+    }
     if (updates.clientUsername && String(updates.clientUsername).trim().length >= 2) {
       rec.clientUsername = String(updates.clientUsername).trim();
     }

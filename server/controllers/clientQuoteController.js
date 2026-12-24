@@ -295,6 +295,16 @@ class ClientQuoteController {
     }
   }
 
+  async toggleClientLinkByToken(req, res, next) {
+    try {
+      const disabled = Boolean(req.body && req.body.disabled);
+      const review = await clientQuoteService.toggleClientLinkByReviewToken(req.params.reviewToken, disabled, req.ip);
+      res.json({ success: true, review });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   // ── Isolated Client Quote Portal Handlers (/api/client-portal/:token) ──
 
   async getPortalInfo(req, res, next) {
