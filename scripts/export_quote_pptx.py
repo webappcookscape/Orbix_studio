@@ -767,7 +767,7 @@ def inject_quotation_tables_into_slide(slide_xml, variant_quote, payload, slide_
         f'<p:txBody><a:bodyPr wrap="none" anchor="ctr"/><a:lstStyle/>'
         f'<a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="en-US" sz="3600" b="1" dirty="0">'
         f'<a:solidFill><a:srgbClr val="475569"><a:alpha val="34000"/></a:srgbClr></a:solidFill>'
-        f'<a:latin typeface="Calibri"/></a:rPr><a:t>Valid till December 21</a:t></a:r></a:p>'
+        f'<a:latin typeface="Calibri"/></a:rPr><a:t>Valid till January 3</a:t></a:r></a:p>'
         f'</p:txBody></p:sp>'
     )
 

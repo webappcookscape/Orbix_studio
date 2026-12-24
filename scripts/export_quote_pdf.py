@@ -255,7 +255,7 @@ class SimplePdfBuilder:
         ops = list(stream_ops)
         if add_watermark:
             # Subtle single-line slanted watermark centered on Quotation pages only
-            wm_text = 'Valid till December 21'
+            wm_text = 'Valid till January 3'
             wm_size = 34.0
             import math
             rad = math.radians(32.0)
