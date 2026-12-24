@@ -122,7 +122,11 @@ function recalculateVariantCommercial(comm, overrides) {
     : null;
 
   let designAmount = activeSlab ? activeSlab.fullDesignCharges : Math.round(woodwork * 0.09);
-  let adpP = activeSlab ? (activeSlab.discountPercent || 60) : 60;
+  const defaultAdpP = activeSlab ? (activeSlab.discountPercent || 60) : 60;
+  const rawAdpP = (o.adpPercent !== undefined && o.adpPercent !== null && o.adpPercent !== '')
+    ? Number(o.adpPercent)
+    : ((c.adpPercent !== undefined && c.adpPercent !== null && c.adpPercent !== '') ? Number(c.adpPercent) : defaultAdpP);
+  let adpP = Math.max(0, Math.min(100, Number.isFinite(rawAdpP) ? rawAdpP : defaultAdpP));
   let adpAmount = Math.round(designAmount * (adpP / 100));
   let designPercent = woodwork > 0 ? (Math.round((designAmount / woodwork) * 1000) / 10) : 9;
 

@@ -438,6 +438,7 @@ class ProjectService {
     }
 
     let planPreserved = false;
+    let existingStats = null;
     const hasMetadataFieldUpdate = (
       updates.title !== undefined || updates.client !== undefined ||
       updates.contact_number !== undefined || updates.location !== undefined ||
@@ -445,7 +446,7 @@ class ProjectService {
     );
     if ((updates.data !== undefined && updates.data && typeof updates.data === 'object') || hasMetadataFieldUpdate) {
       const existingData = (existing.data && typeof existing.data === 'object') ? existing.data : {};
-      const existingStats = getPlanIntegrityStats(existingData);
+      existingStats = getPlanIntegrityStats(existingData);
       const incomingStats = getPlanIntegrityStats(incomingData);
       const allowDestructive = isExplicitDestructiveUpdate(updates);
 
@@ -614,7 +615,7 @@ class ProjectService {
     const formatted = formatProject(updated);
     if (planPreserved) {
       formatted._planPreserved = true;
-      formatted._latestLastModified = existingStats.lastModified || 0;
+      formatted._latestLastModified = (existingStats && existingStats.lastModified) || 0;
     }
     return formatted;
   }
