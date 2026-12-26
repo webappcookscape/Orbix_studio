@@ -2501,13 +2501,33 @@
       isDivider: !!wall.isDivider,
       mid: { x: (start.x + wall.end.x) / 2, y: (start.y + wall.end.y) / 2 }
     };
+    var wallBorderMat = this._wallBorderMat;
+    if (!wallBorderMat) {
+      wallBorderMat = new THREE.LineBasicMaterial({
+        color: 0x000000
+      });
+      this._wallBorderMat = wallBorderMat;
+    }
+    var wallBorderTargets = [];
     group.traverse(function (child) {
       if (child.isMesh) {
         child.userData = child.userData || {};
         child.userData.isWall = true;
         child.userData.wallId = wall.id;
+        if (child.material === wallMat && child.geometry && !child.userData.isSkirting && !child.userData.isDado) {
+          wallBorderTargets.push(child);
+        }
       }
     });
+    for (var bi = 0; bi < wallBorderTargets.length; bi++) {
+      var wTarget = wallBorderTargets[bi];
+      var borderGeo = new THREE.EdgesGeometry(wTarget.geometry, 15);
+      var borderLines = new THREE.LineSegments(borderGeo, wallBorderMat);
+      borderLines.renderOrder = 2;
+      borderLines.userData = { isWallBorder: true, wallId: wall.id };
+      borderLines.raycast = function () {};
+      wTarget.add(borderLines);
+    }
     return group;
   };
 
