@@ -7834,6 +7834,28 @@
       // Placed modular unit is always visible inside 3D architectural room
       fg.visible = true;
 
+      // Add crisp solid black architectural outlines matching walls
+      if (!this._furnBorderMat) {
+        this._furnBorderMat = new THREE.LineBasicMaterial({ color: 0x000000 });
+        this._furnBorderMat.userData = { isSharedCachedMaterial: true };
+      }
+      var furnBorderTargets = [];
+      fg.traverse(function (child) {
+        if (child.isMesh && child.geometry && !child.userData.isGltfMesh && !child.userData.isFurnitureBorder) {
+          if (child.material && child.material.transparent && child.material.opacity < 0.35) return;
+          furnBorderTargets.push(child);
+        }
+      });
+      for (var fbi = 0; fbi < furnBorderTargets.length; fbi++) {
+        var fTarget = furnBorderTargets[fbi];
+        var fBorderGeo = new THREE.EdgesGeometry(fTarget.geometry, 25);
+        var fBorderLines = new THREE.LineSegments(fBorderGeo, this._furnBorderMat);
+        fBorderLines.renderOrder = 2;
+        fBorderLines.userData = { isFurnitureBorder: true, furnitureId: furn && furn.id };
+        fBorderLines.raycast = function () {};
+        fTarget.add(fBorderLines);
+      }
+
       return fg;
     } catch (err) {
       console.error('[Orbix 3D] Error building furniture mesh for', (furn && (furn.name || furn.id)), err);
