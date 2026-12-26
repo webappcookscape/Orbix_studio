@@ -73,7 +73,7 @@
   // Realistic Granite & Stone Countertop Material Generator
   ArchitecturalRenderer.getCountertopMaterial = function (counterColorName, dims) {
     dims = dims || { W: 600, D: 600 };
-    counterColorName = counterColorName || 'granite_kashmir_white';
+    counterColorName = counterColorName || 'granite_black_galaxy';
     var MatClass = (typeof THREE.MeshPhysicalMaterial === 'function') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
 
     // Check if texture exists in ORBIX_COUNTERTOP_TEXTURES
@@ -2506,6 +2506,7 @@
       wallBorderMat = new THREE.LineBasicMaterial({
         color: 0x000000
       });
+      wallBorderMat.userData = { isSharedCachedMaterial: true };
       this._wallBorderMat = wallBorderMat;
     }
     var wallBorderTargets = [];
@@ -2514,14 +2515,15 @@
         child.userData = child.userData || {};
         child.userData.isWall = true;
         child.userData.wallId = wall.id;
-        if (child.material === wallMat && child.geometry && !child.userData.isSkirting && !child.userData.isDado) {
+        if (child.geometry && !child.userData.isSkirting && !child.userData.isDado && !child.userData.isWallBorder && !child.userData.isTopViewDoorPlan) {
+          if (child.material && child.material.transparent && child.material.opacity < 0.35) return;
           wallBorderTargets.push(child);
         }
       }
     });
     for (var bi = 0; bi < wallBorderTargets.length; bi++) {
       var wTarget = wallBorderTargets[bi];
-      var borderGeo = new THREE.EdgesGeometry(wTarget.geometry, 15);
+      var borderGeo = new THREE.EdgesGeometry(wTarget.geometry, 20);
       var borderLines = new THREE.LineSegments(borderGeo, wallBorderMat);
       borderLines.renderOrder = 2;
       borderLines.userData = { isWallBorder: true, wallId: wall.id };
@@ -7006,7 +7008,7 @@
       var handleMat = ArchitecturalRenderer.getHandleMaterial(handleFinish);
 
       // Countertop
-      var counterColorName = (furn.unitConfig && furn.unitConfig.counter) || (isKitchen ? 'granite_kashmir_white' : (isBase ? 'granite_kashmir_white' : 'none'));
+      var counterColorName = (furn.unitConfig && furn.unitConfig.counter) || (isKitchen ? 'granite_black_galaxy' : (isBase ? 'granite_black_galaxy' : 'none'));
       var counterMat = ArchitecturalRenderer.getCountertopMaterial(counterColorName, dims);
 
       var isTvOrVanity = (cat === 'tv_unit' || cat === 'vanity' || (name && (name.indexOf('tv') !== -1 || name.indexOf('vanity') !== -1)));

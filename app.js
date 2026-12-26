@@ -6252,41 +6252,7 @@
       }
     }, true);
 
-    // Double-click on 3D furniture unit: Open/close shutter or drawer (fallback: focus unit if no shutter clicked)
-    stage.addEventListener("dblclick", function (e) {
-      if (GL.ok && GL.pick && GL.pick(e.clientX, e.clientY, true)) {
-        return;
-      }
-      if (GL.ok && GL.pickFurniture) {
-        var fHit = GL.pickFurniture(e.clientX, e.clientY);
-        if (fHit && fHit.id) {
-          // Focus 3D camera right on this particular unit!
-          if (fHit.object) {
-            var box = new THREE.Box3().setFromObject(fHit.object);
-            var center = new THREE.Vector3();
-            if (!box.isEmpty()) {
-              box.getCenter(center);
-            } else if (fHit.hitPoint) {
-              center.copy(fHit.hitPoint);
-            }
-            if (center) {
-              GL.setTarget(center.x, center.y, center.z);
-              cam.zoom = Math.max(cam.zoom, 0.45);
-              camApply();
-            }
-          }
-
-          var dblType = fHit.isPlacedLight ? 'light' : 'furniture';
-          if (window.OrbixUI && window.OrbixUI.editor) {
-            window.OrbixUI.editor.selected = [{ type: dblType, id: fHit.id }];
-            if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector(window.OrbixUI.editor.selected);
-          }
-          if (typeof window.toast === 'function') {
-            window.toast((fHit.isPlacedLight ? '💡 Focused on Light: ' : '🎯 Focused on Unit: ') + (fHit.object.name || fHit.id));
-          }
-        }
-      }
-    });
+    // Double-click handled cleanly in pointerup (single click selects, double click toggles doors/sliding/drawers once)
 
     // Main camera orbit & pan listeners
     stage.addEventListener("pointerdown", function (e) {
@@ -6340,6 +6306,74 @@
       scheduleCamApply();
     });
 
+    var _furnClickTimer = null;
+    var _lastFurnClickId = null;
+    var _lastFurnClickTime = 0;
+
+    function toggleUnitDoors3D(furnId) {
+      var ui = window.OrbixUI;
+      if (!ui) return;
+      var plan = (typeof ui.getPlan === 'function') ? ui.getPlan() : (ui.project && ui.project.plan);
+      if (!plan || !Array.isArray(plan.furniture)) return;
+      var fn = null;
+      for (var i = 0; i < plan.furniture.length; i++) {
+        if (plan.furniture[i] && plan.furniture[i].id === furnId) { fn = plan.furniture[i]; break; }
+      }
+      if (!fn) return;
+      var cfg = fn.unitConfig || {};
+      var sCount = Math.max(parseInt(cfg.shutters, 10) || 0, Array.isArray(fn.shutterStates) ? fn.shutterStates.length : 0, 2);
+      var dCount = Math.max(parseInt(cfg.drawers, 10) || 0, Array.isArray(fn.drawerStates) ? fn.drawerStates.length : 0, 3);
+      if (!Array.isArray(fn.shutterStates)) fn.shutterStates = [];
+      if (!Array.isArray(fn.drawerStates)) fn.drawerStates = [];
+      var anyOpen = false;
+      for (var s = 0; s < sCount; s++) {
+        if (fn.shutterStates[s]) { anyOpen = true; break; }
+      }
+      if (!anyOpen) {
+        for (var d = 0; d < dCount; d++) {
+          if (fn.drawerStates[d]) { anyOpen = true; break; }
+        }
+      }
+      var nextState = !anyOpen;
+      for (var k = 0; k < sCount; k++) fn.shutterStates[k] = nextState;
+      for (var m = 0; m < dCount; m++) fn.drawerStates[m] = nextState;
+      if (typeof ui.saveToLocalStorage === 'function') ui.saveToLocalStorage();
+      if (typeof ui.render3DHome === 'function') ui.render3DHome(true, undefined, fn.id);
+      if (ui.editor && ui.editor.selected && ui.editor.selected.some(function (sel) { return sel.id === fn.id; })) {
+        if (typeof ui.renderInspector === 'function') ui.renderInspector(ui.editor.selected);
+      }
+    }
+
+    function selectUnit3D(fHit) {
+      var upSelType = fHit.isPlacedLight ? 'light' : 'furniture';
+      if (!fHit.isPlacedLight && S && Array.isArray(S.units)) {
+        for (var ui = 0; ui < S.units.length; ui++) {
+          if (S.units[ui] && S.units[ui]._furnId === fHit.id) {
+            S.active = ui;
+            break;
+          }
+        }
+        if (typeof renderRail === 'function') renderRail();
+        if (typeof renderLegend === 'function') renderLegend();
+        if (typeof renderFoot === 'function') renderFoot();
+      }
+      if (window.OrbixUI) {
+        if (window.OrbixUI.editor) {
+          window.OrbixUI.editor.selected = [{ type: upSelType, id: fHit.id }];
+          if (window.OrbixUI.editor.render) window.OrbixUI.editor.render();
+          if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector(window.OrbixUI.editor.selected);
+        }
+        if (typeof window.OrbixUI.highlight3DFurniture === 'function') {
+          window.OrbixUI.highlight3DFurniture(fHit.id);
+          setTimeout(function () {
+            if (window.OrbixUI && typeof window.OrbixUI.highlight3DFurniture === 'function') {
+              window.OrbixUI.highlight3DFurniture(fHit.id);
+            }
+          }, 60);
+        }
+      }
+    }
+
     function up(e) {
       if (camRafId) {
         cancelAnimationFrame(camRafId);
@@ -6356,42 +6390,39 @@
         // 1. First priority: Check if a 3D furniture unit was clicked!
         var fHit = (GL.ok && GL.pickFurniture) ? GL.pickFurniture(e.clientX, e.clientY) : null;
         if (fHit && fHit.id) {
-          var upSelType = fHit.isPlacedLight ? 'light' : 'furniture';
-          if (!fHit.isPlacedLight && S && Array.isArray(S.units)) {
-            for (var ui = 0; ui < S.units.length; ui++) {
-              if (S.units[ui] && S.units[ui]._furnId === fHit.id) {
-                S.active = ui;
-                break;
-              }
-            }
-            if (typeof renderRail === 'function') renderRail();
-            if (typeof renderLegend === 'function') renderLegend();
-            if (typeof renderFoot === 'function') renderFoot();
-          }
-          if (window.OrbixUI) {
-            if (window.OrbixUI.editor) {
-              window.OrbixUI.editor.selected = [{ type: upSelType, id: fHit.id }];
-              if (window.OrbixUI.editor.render) window.OrbixUI.editor.render();
-              if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector(window.OrbixUI.editor.selected);
-            }
-            if (typeof window.OrbixUI.highlight3DFurniture === 'function') {
-              window.OrbixUI.highlight3DFurniture(fHit.id);
-              setTimeout(function () {
-                if (window.OrbixUI && typeof window.OrbixUI.highlight3DFurniture === 'function') {
-                  window.OrbixUI.highlight3DFurniture(fHit.id);
-                }
-              }, 60);
+          if (fHit.isPlacedLight) {
+            selectUnit3D(fHit);
+          } else {
+            var now = Date.now();
+            if (_furnClickTimer && _lastFurnClickId === fHit.id && (now - _lastFurnClickTime) < 300) {
+              // Double click: Toggle doors / sliding / drawers open or close
+              clearTimeout(_furnClickTimer);
+              _furnClickTimer = null;
+              _lastFurnClickId = null;
+              toggleUnitDoors3D(fHit.id);
+            } else {
+              // Single click: Select unit immediately
+              if (_furnClickTimer) clearTimeout(_furnClickTimer);
+              _lastFurnClickId = fHit.id;
+              _lastFurnClickTime = now;
+              selectUnit3D(fHit);
+              _furnClickTimer = setTimeout(function () {
+                _furnClickTimer = null;
+              }, 300);
             }
           }
         } else if (GL.pickWall) {
           // 2. Second priority: Only if no furniture was clicked, check if a wall was clicked
           var wHit = GL.pickWall(e.clientX, e.clientY);
           if (wHit && wHit.wallId) {
+            if (GL.gizmoSet) GL.gizmoSet(null, null);
             if (window.OrbixUI && window.OrbixUI.editor) {
               window.OrbixUI.editor.selected = [{ type: 'wall', id: wHit.wallId }];
               if (window.OrbixUI.editor.render) window.OrbixUI.editor.render();
               if (window.OrbixUI.renderInspector) window.OrbixUI.renderInspector(window.OrbixUI.editor.selected);
             }
+          } else if (GL.gizmoSet) {
+            GL.gizmoSet(null, null);
           }
         }
       }
