@@ -1248,7 +1248,8 @@
                 credentials: 'same-origin',
                 body: JSON.stringify(payload)
               });
-              if (!res || !res.success) throw new Error((res && res.error) || 'Failed to update expiry');
+              var data = await res.json();
+              if (!res.ok || !data.success) throw new Error((data && data.error) || 'Failed to update expiry');
               OrbixClientQuote.loadExistingList(body, projectId);
             } catch (err) {
               if (errEl) { errEl.textContent = err.message || 'Unable to update expiration date.'; errEl.style.display = 'block'; }
