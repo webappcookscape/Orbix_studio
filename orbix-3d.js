@@ -5576,6 +5576,29 @@
     fg.position.set(posX, elev, posY);
     fg.rotation.y = -(furn.rotY || 0);
     fg.visible = true;
+
+    // Add crisp solid black architectural outlines for Only Shutter units
+    if (!this._furnBorderMat) {
+      this._furnBorderMat = new THREE.LineBasicMaterial({ color: 0x000000 });
+      this._furnBorderMat.userData = { isSharedCachedMaterial: true };
+    }
+    var osBorderTargets = [];
+    fg.traverse(function (child) {
+      if (child.isMesh && child.geometry && !child.userData.isGltfMesh && !child.userData.isFurnitureBorder) {
+        if (child.material && child.material.transparent && child.material.opacity < 0.35) return;
+        osBorderTargets.push(child);
+      }
+    });
+    for (var osbi = 0; osbi < osBorderTargets.length; osbi++) {
+      var osTarget = osBorderTargets[osbi];
+      var osBorderGeo = new THREE.EdgesGeometry(osTarget.geometry, 25);
+      var osBorderLines = new THREE.LineSegments(osBorderGeo, this._furnBorderMat);
+      osBorderLines.renderOrder = 2;
+      osBorderLines.userData = { isFurnitureBorder: true, furnitureId: furn && furn.id };
+      osBorderLines.raycast = function () {};
+      osTarget.add(osBorderLines);
+    }
+
     return fg;
   };
 
@@ -5825,6 +5848,29 @@
     fg.position.set(posX, elev, posY);
     fg.rotation.y = -(furn.rotY || 0);
     fg.visible = true;
+
+    // Add crisp solid black architectural outlines for Only Shutter units
+    if (!this._furnBorderMat) {
+      this._furnBorderMat = new THREE.LineBasicMaterial({ color: 0x000000 });
+      this._furnBorderMat.userData = { isSharedCachedMaterial: true };
+    }
+    var osBorderTargets = [];
+    fg.traverse(function (child) {
+      if (child.isMesh && child.geometry && !child.userData.isGltfMesh && !child.userData.isFurnitureBorder) {
+        if (child.material && child.material.transparent && child.material.opacity < 0.35) return;
+        osBorderTargets.push(child);
+      }
+    });
+    for (var osbi = 0; osbi < osBorderTargets.length; osbi++) {
+      var osTarget = osBorderTargets[osbi];
+      var osBorderGeo = new THREE.EdgesGeometry(osTarget.geometry, 25);
+      var osBorderLines = new THREE.LineSegments(osBorderGeo, this._furnBorderMat);
+      osBorderLines.renderOrder = 2;
+      osBorderLines.userData = { isFurnitureBorder: true, furnitureId: furn && furn.id };
+      osBorderLines.raycast = function () {};
+      osTarget.add(osBorderLines);
+    }
+
     return fg;
   };
 
@@ -5931,6 +5977,25 @@
     var hingeY = actualPlinthH + 3 + shH / 2;
     var frontZ = baseD / 2 - 9;
     var frameZ = frontZ - 12.5;
+
+    // Visual-only default backing box for Only Shutter units (fixed neutral color, never affects pricing/BOQ)
+    if (baseD > 50) {
+      var osBoxD = Math.max(40, baseD - 18);
+      if (!this._osDefaultBoxMat) {
+        this._osDefaultBoxMat = new THREE.MeshStandardMaterial({
+          color: 0xCBD5E1,
+          roughness: 0.78,
+          metalness: 0.04
+        });
+        this._osDefaultBoxMat.userData = { isSharedCachedMaterial: true, isFixedOSBoxMat: true };
+      }
+      var osBoxMesh = new THREE.Mesh(new THREE.BoxGeometry(W, bodyH, osBoxD), this._osDefaultBoxMat);
+      osBoxMesh.position.set(0, actualPlinthH + bodyH / 2, -baseD / 2 + osBoxD / 2);
+      osBoxMesh.castShadow = true;
+      osBoxMesh.receiveShadow = true;
+      osBoxMesh.userData = { isFurniturePart: true, isVisualOnlyOSBox: true, parentGroup: fg, furnitureId: furn.id };
+      fg.add(osBoxMesh);
+    }
 
     // Slim perimeter mounting frame (25mm reveal)
     var frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7, metalness: 0.1 });
@@ -6077,6 +6142,29 @@
     fg.position.set(posX, elev, posY);
     fg.rotation.y = -(furn.rotY || 0);
     fg.visible = true;
+
+    // Add crisp solid black architectural outlines for Only Shutter units
+    if (!this._furnBorderMat) {
+      this._furnBorderMat = new THREE.LineBasicMaterial({ color: 0x000000 });
+      this._furnBorderMat.userData = { isSharedCachedMaterial: true };
+    }
+    var osBorderTargets = [];
+    fg.traverse(function (child) {
+      if (child.isMesh && child.geometry && !child.userData.isGltfMesh && !child.userData.isFurnitureBorder) {
+        if (child.material && child.material.transparent && child.material.opacity < 0.35) return;
+        osBorderTargets.push(child);
+      }
+    });
+    for (var osbi = 0; osbi < osBorderTargets.length; osbi++) {
+      var osTarget = osBorderTargets[osbi];
+      var osBorderGeo = new THREE.EdgesGeometry(osTarget.geometry, 25);
+      var osBorderLines = new THREE.LineSegments(osBorderGeo, this._furnBorderMat);
+      osBorderLines.renderOrder = 2;
+      osBorderLines.userData = { isFurnitureBorder: true, furnitureId: furn && furn.id };
+      osBorderLines.raycast = function () {};
+      osTarget.add(osBorderLines);
+    }
+
     return fg;
   };
 
@@ -6911,6 +6999,29 @@
     fg.position.set(posX, elev, posY);
     fg.rotation.y = -(furn.rotY || 0);
     fg.visible = true;
+
+    // Add crisp solid black architectural outlines for Only Shutter units
+    if (!this._furnBorderMat) {
+      this._furnBorderMat = new THREE.LineBasicMaterial({ color: 0x000000 });
+      this._furnBorderMat.userData = { isSharedCachedMaterial: true };
+    }
+    var osBorderTargets = [];
+    fg.traverse(function (child) {
+      if (child.isMesh && child.geometry && !child.userData.isGltfMesh && !child.userData.isFurnitureBorder) {
+        if (child.material && child.material.transparent && child.material.opacity < 0.35) return;
+        osBorderTargets.push(child);
+      }
+    });
+    for (var osbi = 0; osbi < osBorderTargets.length; osbi++) {
+      var osTarget = osBorderTargets[osbi];
+      var osBorderGeo = new THREE.EdgesGeometry(osTarget.geometry, 25);
+      var osBorderLines = new THREE.LineSegments(osBorderGeo, this._furnBorderMat);
+      osBorderLines.renderOrder = 2;
+      osBorderLines.userData = { isFurnitureBorder: true, furnitureId: furn && furn.id };
+      osBorderLines.raycast = function () {};
+      osTarget.add(osBorderLines);
+    }
+
     return fg;
   };
 

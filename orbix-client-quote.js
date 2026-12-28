@@ -1031,16 +1031,37 @@
               '  </div>' +
               '</div>';
           } else {
+            var expDateVal = q.expiresAt ? new Date(q.expiresAt).toISOString().slice(0, 10) : '';
+            var defaultNextExp = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
             step2Html =
-              '<div style="font-size:11.5px;color:#475569;margin-top:5px;">Client Login User: <code style="background:#E2E8F0;padding:1px 5px;border-radius:4px;">' + esc(q.clientUsername) + '</code> &bull; Views: <b>' + q.viewCount + '</b>' + (q.expiresAt ? (' &bull; Expires: ' + new Date(q.expiresAt).toLocaleDateString('en-IN')) : ' &bull; No Expiry') + (q.lastViewedAt ? (' &bull; Last Opened: ' + new Date(q.lastViewedAt).toLocaleString('en-IN')) : '') + '</div>' +
+              '<div style="font-size:11.5px;color:#475569;margin-top:5px;">Client Login User: <code style="background:#E2E8F0;padding:1px 5px;border-radius:4px;">' + esc(q.clientUsername) + '</code> &bull; Views: <b>' + q.viewCount + '</b>' + (q.expiresAt ? (' &bull; Expires: <b style="color:' + (isExpired ? '#DC2626' : '#0F172A') + ';">' + new Date(q.expiresAt).toLocaleDateString('en-IN') + (isExpired ? ' (Expired)' : '') + '</b>') : ' &bull; No Expiry') + (q.lastViewedAt ? (' &bull; Last Opened: ' + new Date(q.lastViewedAt).toLocaleString('en-IN')) : '') + '</div>' +
               '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">' +
               '  <button type="button" class="btn small cq-act-copy" data-url="' + esc(q.shareUrl) + '" style="background:#166534;color:#fff;border-color:#166534;">📋 Copy Client Link</button>' +
               '  <button type="button" class="btn small cq-btn-pptx" data-id="' + esc(q.id) + '" data-client="' + esc(q.clientName) + '" style="background:#08231B;color:#fff;border-color:#08231B;">📊 Full PPTX</button>' +
               '  <button type="button" class="btn small cq-btn-pdf" data-id="' + esc(q.id) + '" data-client="' + esc(q.clientName) + '" style="background:#1E3A8A;color:#fff;border-color:#1E3A8A;">📄 Full PDF</button>' +
+              '  <button type="button" class="btn small cq-act-expiry" data-id="' + esc(q.id) + '" style="' + (isExpired ? 'background:#D97706;color:#fff;border-color:#B45309;font-weight:700;' : 'background:#F0F9FF;color:#0369A1;border-color:#7DD3FC;') + '">' + (isExpired ? '🔄 Reactivate &amp; Set Expiry' : '📅 Set Expiry') + '</button>' +
               '  <button type="button" class="btn small cq-act-pass" data-id="' + esc(q.id) + '" data-user="' + esc(q.clientUsername) + '">🔑 Reset Pass</button>' +
               '  <button type="button" class="btn small cq-act-toggle" data-id="' + esc(q.id) + '" data-revoked="' + (q.isRevoked ? '1' : '0') + '">' + (q.isRevoked ? '✅ Reactivate' : '⛔ Revoke') + '</button>' +
               '  <button type="button" class="btn small cq-act-disable-link" data-id="' + esc(q.id) + '" data-disabled="' + (isClientDisabled ? '1' : '0') + '" style="border-color:' + (isClientDisabled ? '#16A34A' : '#DC2626') + ';background:' + (isClientDisabled ? '#ECFDF5' : '#FEF2F2') + ';color:' + (isClientDisabled ? '#166534' : '#B91C1C') + ';">' + (isClientDisabled ? '✅ Re-enable Client Link' : '🚫 Disable Client Link') + '</button>' +
               '  <button type="button" class="btn small cq-act-del" data-id="' + esc(q.id) + '" style="color:#B91C1C;border-color:#FECACA;">🗑 Delete</button>' +
+              '</div>' +
+              '<div class="cq-expiry-edit-pane" style="display:none;margin-top:9px;background:#F0F9FF;border:1px solid #7DD3FC;border-radius:7px;padding:9px 11px;">' +
+              '  <div style="font-size:11.5px;font-weight:700;color:#0369A1;margin-bottom:6px;">📅 ' + (isExpired ? 'Reactivate Expired Quote &amp; Set New Expiration Date:' : 'Update Expiration Date:') + '</div>' +
+              '  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
+              '    <select class="cq-exp-preset" style="padding:6px 8px;border:1px solid #CBD5E1;border-radius:5px;font-size:12px;">' +
+              '      <option value="custom">Custom Date</option>' +
+              '      <option value="7">Extend 7 Days</option>' +
+              '      <option value="15">Extend 15 Days</option>' +
+              '      <option value="30">Extend 30 Days</option>' +
+              '      <option value="90">Extend 90 Days</option>' +
+              '      <option value="365">Extend 1 Year</option>' +
+              '      <option value="0">No Expiry</option>' +
+              '    </select>' +
+              '    <input type="date" class="cq-exp-date" value="' + esc(isExpired ? defaultNextExp : (expDateVal || defaultNextExp)) + '" style="padding:5px 8px;border:1px solid #CBD5E1;border-radius:5px;font-size:12px;">' +
+              '    <button type="button" class="btn small cq-btn-save-expiry" data-id="' + esc(q.id) + '" style="background:#16A34A;color:#fff;border-color:#15803D;font-weight:700;">✅ Save &amp; Activate</button>' +
+              '    <button type="button" class="btn small cq-btn-cancel-expiry" style="background:#fff;border-color:#CBD5E1;color:#475569;">Cancel</button>' +
+              '  </div>' +
+              '  <div class="cq-exp-err-msg" style="color:#B91C1C;font-size:11px;margin-top:4px;display:none;"></div>' +
               '</div>' +
               '<div class="cq-pass-edit-pane" style="display:none;margin-top:9px;background:#FFFBEB;border:1px solid #FCD34D;border-radius:7px;padding:9px 11px;">' +
               '  <div style="font-size:11.5px;font-weight:700;color:#92400E;margin-bottom:6px;">🔑 Reset Client Password for <code>' + esc(q.clientUsername) + '</code>:</div>' +
@@ -1163,6 +1184,77 @@
               body: JSON.stringify({ clientLinkDisabled: !curDis })
             });
             OrbixClientQuote.loadExistingList(body, projectId);
+          });
+        });
+        listEl.querySelectorAll('.cq-act-expiry').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var card = this.closest('.cq-quote-card');
+            if (!card) return;
+            var pane = card.querySelector('.cq-expiry-edit-pane');
+            if (pane) pane.style.display = (pane.style.display === 'none' || !pane.style.display) ? 'block' : 'none';
+          });
+        });
+        listEl.querySelectorAll('.cq-btn-cancel-expiry').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var pane = this.closest('.cq-expiry-edit-pane');
+            if (pane) pane.style.display = 'none';
+          });
+        });
+        listEl.querySelectorAll('.cq-exp-preset').forEach(function (sel) {
+          sel.addEventListener('change', function () {
+            var pane = this.closest('.cq-expiry-edit-pane');
+            var dateInp = pane && pane.querySelector('.cq-exp-date');
+            if (!dateInp) return;
+            var v = this.value;
+            if (v === '0') {
+              dateInp.disabled = true;
+              dateInp.value = '';
+            } else if (v === 'custom') {
+              dateInp.disabled = false;
+            } else {
+              dateInp.disabled = false;
+              var days = parseInt(v, 10);
+              if (days > 0) {
+                dateInp.value = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+              }
+            }
+          });
+        });
+        listEl.querySelectorAll('.cq-btn-save-expiry').forEach(function (b) {
+          b.addEventListener('click', async function () {
+            var qId = this.getAttribute('data-id');
+            var pane = this.closest('.cq-expiry-edit-pane');
+            var sel = pane && pane.querySelector('.cq-exp-preset');
+            var dateInp = pane && pane.querySelector('.cq-exp-date');
+            var errEl = pane && pane.querySelector('.cq-exp-err-msg');
+            if (errEl) errEl.style.display = 'none';
+            var payload = { isRevoked: false, clientLinkDisabled: false };
+            if (sel && sel.value === '0') {
+              payload.expiresAt = null;
+            } else if (dateInp && dateInp.value) {
+              payload.expiresAt = dateInp.value;
+            } else if (sel && sel.value !== 'custom') {
+              payload.expiryDays = Number(sel.value);
+            } else {
+              if (errEl) { errEl.textContent = 'Please select a valid expiration date.'; errEl.style.display = 'block'; }
+              return;
+            }
+            this.disabled = true;
+            this.textContent = '⏳ Saving...';
+            try {
+              var res = await apiCall('/api/client-quotes/' + encodeURIComponent(qId), {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify(payload)
+              });
+              if (!res || !res.success) throw new Error((res && res.error) || 'Failed to update expiry');
+              OrbixClientQuote.loadExistingList(body, projectId);
+            } catch (err) {
+              if (errEl) { errEl.textContent = err.message || 'Unable to update expiration date.'; errEl.style.display = 'block'; }
+              this.disabled = false;
+              this.textContent = '✅ Save & Activate';
+            }
           });
         });
         listEl.querySelectorAll('.cq-btn-act-gen-rnd').forEach(function (b) {

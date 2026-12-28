@@ -1660,7 +1660,19 @@ class ClientQuoteService {
       if (pw.length < 4) throw makeError('Password must be at least 4 characters', 400);
       rec.passwordHash = await bcrypt.hash(pw, 10);
     }
-    if (updates.expiryDays !== undefined) {
+    if (updates.expiresAt !== undefined) {
+      if (updates.expiresAt === null || updates.expiresAt === '') {
+        rec.expiresAt = null;
+      } else {
+        const parsedExp = new Date(updates.expiresAt);
+        if (isNaN(parsedExp.getTime())) throw makeError('Invalid expiration date', 400);
+        // Set to end of selected day if date-only string (YYYY-MM-DD)
+        if (/^\d{4}-\d{2}-\d{2}$/.test(String(updates.expiresAt).trim())) {
+          parsedExp.setHours(23, 59, 59, 999);
+        }
+        rec.expiresAt = parsedExp.toISOString();
+      }
+    } else if (updates.expiryDays !== undefined) {
       const days = Number(updates.expiryDays);
       rec.expiresAt = days > 0 ? new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString() : null;
     }

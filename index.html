@@ -941,16 +941,19 @@
                     <option value="modeRealisticBtn" selected>✨ Mode: Realistic</option>
                     <option value="modeUltraBtn">🌟 Mode: Client Ultra</option>
                     <option value="stagebarCloudRenderBtn">⚡ Cloud Render</option>
-                    <option value="btnHardRefresh3D">🔄 Refresh 3D</option>
                   </select>
                   <span id="renderModeOptions" style="display:none;">
                   <button type="button" class="minibtn" id="modeDesignBtn">⚡ Design</button>
                   <button type="button" class="minibtn is-on" id="modeRealisticBtn">✨ Realistic</button>
                   <button type="button" class="minibtn" id="modeUltraBtn">🌟 Client Ultra</button>
                   <button type="button" class="minibtn" id="stagebarCloudRenderBtn">⚡ Cloud Render</button>
-                  <button type="button" class="minibtn" id="btnHardRefresh3D">🔄 Refresh 3D</button>
                   </span>
                 </div>
+                <button type="button" class="minibtn" id="btnHardRefresh3D"
+                  title="Hard Refresh 3D (Alt+R): Purge 3D cache and rebuild clean scene from 2D Floor Plan"
+                  style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#0284c7;">
+                  🔄 Refresh 3D
+                </button>
 
                 <!-- 3D Building Storey Floor View Selector -->
                 <div style="display:inline-flex;align-items:center;gap:4px;">
@@ -3266,7 +3269,7 @@
         },
         loadClientQuote: function () {
           if (window.OrbixClientQuote) return Promise.resolve(true);
-          return loadScript('orbix-client-quote.js?v=66');
+          return loadScript('orbix-client-quote.js?v=67');
         },
         loadQuoteHistory: function () {
           if (window.OrbixQuoteHistory) return Promise.resolve(true);
@@ -3310,7 +3313,7 @@
   <script src="engines/cutting/cutting-optimizer.js?v=5"></script>
   <script src="orbix-factory.js?v=7"></script>
   <script src="orbix-plan.js?v=79"></script>
-  <script src="orbix-3d.js?v=85"></script>
+  <script src="orbix-3d.js?v=86"></script>
   <script src="orbix-ui.js?v=93"></script>
   <script src="orbix-prod3d.js?v=2"></script>
   <script src="app.js?v=98"></script>
