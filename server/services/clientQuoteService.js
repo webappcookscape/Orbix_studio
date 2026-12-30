@@ -691,13 +691,17 @@ function getVariantSortRank(key) {
 
 function formatVariantForReview(v) {
   const comm = recalculateVariantCommercial(v.commercial || {});
+  const isCustom = Boolean(v.isCustomVariant || canonicalVariantKey(v) === 'custom');
+  const normRooms = quoteDeckBuilder.normalizeRoomsSummary(v.roomsSummary || v.roomBreakdown || []);
   return {
-    tierKey: v.tierKey,
-    tierTitle: v.tierTitle || v.tierKey,
-    isCustomVariant: Boolean(v.isCustomVariant || canonicalVariantKey(v) === 'custom'),
+    tierKey: isCustom ? 'custom' : v.tierKey,
+    tierTitle: isCustom ? 'CUSTOM VARIANT (Room-Wise)' : (v.tierTitle || v.tierKey),
+    isCustomVariant: isCustom,
+    roomTiers: v.roomTiers || {},
     roomScopeLabel: v.roomScopeLabel || 'All Rooms',
     currencySymbol: v.currencySymbol || '₹',
-    roomsSummary: quoteDeckBuilder.normalizeRoomsSummary(v.roomsSummary || []),
+    roomsSummary: normRooms,
+    roomBreakdown: normRooms,
     commercial: comm,
     grandTotal: Math.round(Number(comm.grandTotal ?? v.grandTotal ?? 0))
   };

@@ -245,28 +245,47 @@ function buildClientQuoteDeck(quoteRecord) {
   // Keep selected variants in exact Master-Template.pptx order
   const selectedByKey = {};
   for (const vq of variantQuotes) {
-    const tk = normalizeTemplateVariantKey(vq.tierKey || vq.tierName || vq.tierTitle);
+    const tk = (vq && vq.isCustomVariant) ? 'custom' : normalizeTemplateVariantKey(vq.tierKey || vq.tierName || vq.tierTitle);
     if (tk && !selectedByKey[tk]) selectedByKey[tk] = vq;
   }
 
   if (selectedByKey['custom']) {
     const customVq = selectedByKey['custom'];
+    const customRooms = normalizeRoomsSummary(customVq.roomBreakdown || customVq.roomsSummary || []);
+    const roomRows = customRooms.map((rm) => [
+      rm.name || 'Room',
+      rm.variantLabel || rm.variant || 'Custom Finish',
+      `${rm.itemCount || 0} Units`,
+      `₹ ${Math.round(Number(rm.roomSubtotal || 0)).toLocaleString('en-IN')}`
+    ]);
+    const customSpecTables = [
+      [
+        ['ROOM / AREA', 'SELECTED VARIANT', 'UNITS', 'AMOUNT'],
+        ...(roomRows.length ? roomRows : [['All Rooms', 'Custom Finish', `${(customVq.items || []).length} Units`, `₹ ${Math.round(Number((customVq.commercial && customVq.commercial.woodworkSubtotal) || 0)).toLocaleString('en-IN')}`]])
+      ]
+    ];
+    // Append the actual Master-Template specification tables for each unique variant used in Custom Variant
+    const usedSubVariantKeys = new Set();
+    customRooms.forEach((rm) => {
+      const rk = normalizeTemplateVariantKey(rm.variant || rm.variantLabel);
+      if (rk && rk !== 'custom' && variantMap[rk]) usedSubVariantKeys.add(rk);
+    });
+    usedSubVariantKeys.forEach((rk) => {
+      const subTpl = variantMap[rk];
+      if (subTpl && Array.isArray(subTpl.specTables)) {
+        subTpl.specTables.forEach((st) => {
+          if (Array.isArray(st) && st.length > 0) {
+            customSpecTables.push(st);
+          }
+        });
+      }
+    });
     const customTpl = {
       key: 'custom',
       title: 'CUSTOM VARIANT (Room-Wise)',
       shortTitle: 'Custom Variant',
       dividerAsset: (tpl.assets && tpl.assets.customDividerAsset) || 'slide_22.jpg',
-      specTables: [
-        {
-          title: 'Room-Wise Custom Finishes',
-          rows: (customVq.roomBreakdown || customVq.roomsSummary || []).map((rm) => [
-            rm.name || 'Room',
-            rm.variantLabel || rm.variant || 'Custom Finish',
-            `${rm.itemCount || 0} Units`,
-            `₹ ${(rm.roomSubtotal || 0).toLocaleString('en-IN')}`
-          ])
-        }
-      ]
+      specTables: customSpecTables
     };
     variantMap['custom'] = customTpl;
     templateOrder.push('custom');
