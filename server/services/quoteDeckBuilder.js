@@ -270,8 +270,12 @@ function buildClientQuoteDeck(quoteRecord) {
       const rk = normalizeTemplateVariantKey(rm.variant || rm.variantLabel);
       if (rk && rk !== 'custom' && variantMap[rk]) usedSubVariantKeys.add(rk);
     });
+    const customDividerAssets = [];
     usedSubVariantKeys.forEach((rk) => {
       const subTpl = variantMap[rk];
+      if (subTpl && subTpl.dividerAsset) {
+        customDividerAssets.push({ title: subTpl.title || rk, asset: subTpl.dividerAsset });
+      }
       if (subTpl && Array.isArray(subTpl.specTables)) {
         subTpl.specTables.forEach((st) => {
           if (Array.isArray(st) && st.length > 0) {
@@ -284,7 +288,8 @@ function buildClientQuoteDeck(quoteRecord) {
       key: 'custom',
       title: 'CUSTOM VARIANT (Room-Wise)',
       shortTitle: 'Custom Variant',
-      dividerAsset: (tpl.assets && tpl.assets.customDividerAsset) || 'slide_22.jpg',
+      dividerAsset: (customDividerAssets[0] && customDividerAssets[0].asset) || (tpl.assets && tpl.assets.customDividerAsset) || '',
+      dividerAssets: customDividerAssets,
       specTables: customSpecTables
     };
     variantMap['custom'] = customTpl;
@@ -344,16 +349,30 @@ function buildClientQuoteDeck(quoteRecord) {
     const displayTitle = tplVar.title;
     const sectionLabel = orderedVariants.length > 1 ? `Option ${idx + 1}: ${displayTitle}` : displayTitle;
 
-    // 3a. Divider Slide (Slides 7 / 10 / 13 / 16 / 19)
-    slides.push({
-      id: `var_${idx}_divider`,
-      type: 'image_slide',
-      section: sectionLabel,
-      title: `${displayTitle}`,
-      asset: tplVar.dividerAsset,
-      showFooter: true,
-      footer: footerText
-    });
+    // 3a. Divider Slide(s) (Dynamic for Custom Variant so only actually selected variant images appear)
+    if (Array.isArray(tplVar.dividerAssets) && tplVar.dividerAssets.length > 0) {
+      tplVar.dividerAssets.forEach((da, dIdx) => {
+        slides.push({
+          id: `var_${idx}_divider_${dIdx}`,
+          type: 'image_slide',
+          section: sectionLabel,
+          title: `${displayTitle} — ${da.title}`,
+          asset: da.asset,
+          showFooter: true,
+          footer: footerText
+        });
+      });
+    } else if (tplVar.dividerAsset) {
+      slides.push({
+        id: `var_${idx}_divider`,
+        type: 'image_slide',
+        section: sectionLabel,
+        title: `${displayTitle}`,
+        asset: tplVar.dividerAsset,
+        showFooter: true,
+        footer: footerText
+      });
+    }
 
     // 3b. Specification Slide (Slides 8 / 11 / 14 / 17 / 20)
     slides.push({
