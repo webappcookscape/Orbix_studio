@@ -10695,6 +10695,7 @@
           self.project.commercialCharges[key] = val;
           refreshCommercialDom();
           self.saveToLocalStorage();
+          if (typeof self.queueAutoSave === 'function') self.queueAutoSave(500, 'update_commercial');
         });
       });
       // Enable / Disable toggles for Accessories, Appliances, Freight & GST
@@ -10712,6 +10713,7 @@
           }
           refreshCommercialDom();
           self.saveToLocalStorage();
+          if (typeof self.queueAutoSave === 'function') self.queueAutoSave(400, 'update_commercial_toggle');
         });
       });
 
@@ -10745,6 +10747,7 @@
           self.openAddonsPickerModal(function () {
             self.renderBOQ(true);
             self.saveToLocalStorage();
+            if (typeof self.queueAutoSave === 'function') self.queueAutoSave(200, 'update_accessories_set1');
           }, 1);
         });
       }
@@ -10755,6 +10758,7 @@
           self.openAddonsPickerModal(function () {
             self.renderBOQ(true);
             self.saveToLocalStorage();
+            if (typeof self.queueAutoSave === 'function') self.queueAutoSave(200, 'update_accessories_set2');
           }, 2);
         });
       }
@@ -10765,6 +10769,7 @@
           self.openCustomAddonsConfiguratorModal(function () {
             self.renderBOQ(true);
             self.saveToLocalStorage();
+            if (typeof self.queueAutoSave === 'function') self.queueAutoSave(200, 'update_custom_addons');
           });
         });
       }
