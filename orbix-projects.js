@@ -3110,6 +3110,47 @@
         self.autoSaveWorkingProject();
       }, 15000);
       console.log('[Orbix Studio] Auto-save loop initialized (every 15s)');
+      var forceBtn = document.getElementById('forceSaveVpsBtn');
+      if (forceBtn && !forceBtn._orbixBound) {
+        forceBtn._orbixBound = true;
+        forceBtn.addEventListener('click', function () {
+          if (!window.OrbixUI || !window.OrbixUI.project) {
+            if (typeof window.toast === 'function') window.toast('Open a project first before saving to VPS.');
+            return;
+          }
+          var origText = forceBtn.textContent;
+          forceBtn.disabled = true;
+          forceBtn.textContent = '⏳ Saving...';
+          try {
+            var p = self.saveActiveProject({
+              plan: window.OrbixUI.project,
+              units: (window.S && Array.isArray(window.S.units)) ? window.S.units : [],
+              immediate: true,
+              force: true,
+              changeAction: 'manual_force_save'
+            });
+            Promise.resolve(p).then(function () {
+              forceBtn.textContent = '✅ Saved to VPS';
+              setTimeout(function () {
+                forceBtn.textContent = origText;
+                forceBtn.disabled = false;
+              }, 2200);
+            }).catch(function () {
+              forceBtn.textContent = '❌ Save Failed';
+              setTimeout(function () {
+                forceBtn.textContent = origText;
+                forceBtn.disabled = false;
+              }, 2500);
+            });
+          } catch (err) {
+            forceBtn.textContent = '❌ Save Failed';
+            setTimeout(function () {
+              forceBtn.textContent = origText;
+              forceBtn.disabled = false;
+            }, 2500);
+          }
+        });
+      }
     },
 
     autoSaveWorkingProject: function () {
