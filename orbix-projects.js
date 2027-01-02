@@ -2867,6 +2867,7 @@
             if (!serverHasRichWorkButLocalEmpty && !serverHasMoreWork && (localNewer || serverEmptyButLocalHasWork || serverMissingWalls)) {
               planToLoad = parsedLocal;
               self._isAwaitingHydration = false;
+              if (typeof self.markProjectDirty === 'function') self.markProjectDirty(activeId);
               if (!loadOpts.isHydration || !inMemSameProj || inMemStats.total !== localStats.total) {
                 console.log('[Orbix Studio] Restored project-specific local draft (' + localStats.walls + ' walls, ' + localStats.furniture + ' units) for ' + activeId + '.');
               }
